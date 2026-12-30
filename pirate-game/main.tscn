@@ -14,6 +14,12 @@
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="13"]
 [ext_resource type="Resource" path="res://ship/sloop.tres" id="14"]
+[ext_resource type="PackedScene" path="res://loot/crate.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://loot/bottle.tscn" id="16"]
+[ext_resource type="Script" path="res://world/discoveries.gd" id="17"]
+[ext_resource type="PackedScene" path="res://ui/market.tscn" id="18"]
+[ext_resource type="PackedScene" path="res://ui/map_shop.tscn" id="19"]
+[ext_resource type="PackedScene" path="res://ui/map_screen.tscn" id="20"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.184, 0.514, 0.769, 1)
@@ -42,7 +48,7 @@ fog_depth_end = 1900.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
-player_ship = ExtResource("14")
+first_ship = ExtResource("14")
 
 [node name="Weather" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "ocean")]
 environment = SubResource("environment")
@@ -68,8 +74,15 @@ script = ExtResource("3")
 
 [node name="Flotsam" type="Node3D" parent="."]
 script = ExtResource("4")
-chest_scene = ExtResource("6")
-planks_scene = ExtResource("7")
+stock = Dictionary[PackedScene, int]({
+ExtResource("6"): 2,
+ExtResource("15"): 4,
+ExtResource("7"): 3
+})
+bottle_scene = ExtResource("16")
+
+[node name="Discoveries" type="Node3D" parent="."]
+script = ExtResource("17")
 
 [node name="Player" parent="." instance=ExtResource("13")]
 
@@ -86,10 +99,19 @@ visible = false
 
 [node name="SpawnMenu" parent="UI" instance=ExtResource("11")]
 
+[node name="Market" parent="UI" instance=ExtResource("18")]
+visible = false
+
+[node name="MapShop" parent="UI" instance=ExtResource("19")]
+visible = false
+
 [node name="Shipyard" parent="UI" instance=ExtResource("10")]
 visible = false
 
 [node name="PauseMenu" parent="UI" instance=ExtResource("12")]
+visible = false
+
+[node name="MapScreen" parent="UI" instance=ExtResource("20")]
 visible = false
 
 [node name="Curtain" type="ColorRect" parent="UI"]

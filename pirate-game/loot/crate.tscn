@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://loot/loot.gd" id="1"]
+[ext_resource type="Shader" path="res://loot/beam.gdshader" id="2"]
+[ext_resource type="Script" path="res://loot/good.gd" id="3"]
+[ext_resource type="Resource" path="res://loot/goods/sugar.tres" id="4"]
+[ext_resource type="Resource" path="res://loot/goods/rum.tres" id="5"]
+[ext_resource type="Resource" path="res://loot/goods/spices.tres" id="6"]
+[ext_resource type="Resource" path="res://loot/goods/silk.tres" id="7"]
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.68, 0.5, 0.31, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="frame"]
+albedo_color = Color(0.42, 0.29, 0.17, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="box"]
+size = Vector3(1.5, 1.1, 1.5)
+
+[sub_resource type="BoxMesh" id="edge"]
+size = Vector3(1.66, 0.2, 1.66)
+
+[sub_resource type="BoxMesh" id="post"]
+size = Vector3(0.22, 1.1, 1.62)
+
+[sub_resource type="ShaderMaterial" id="beam_material"]
+render_priority = 0
+shader = ExtResource("2")
+shader_parameter/beam_color = Color(0.45, 0.78, 1, 1)
+shader_parameter/strength = 0.9
+
+[sub_resource type="CylinderMesh" id="beam_mesh"]
+top_radius = 0.7
+bottom_radius = 0.7
+height = 1.0
+radial_segments = 16
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[node name="Crate" type="Node3D"]
+script = ExtResource("1")
+goods = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+
+[node name="Body" type="Node3D" parent="."]
+transform = Transform3D(0.985, 0.174, 0, -0.171, 0.97, -0.174, -0.03, 0.171, 0.985, 0, 0.25, 0)
+
+[node name="Box" type="MeshInstance3D" parent="Body"]
+material_override = SubResource("wood")
+mesh = SubResource("box")
+
+[node name="TopEdge" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+material_override = SubResource("frame")
+mesh = SubResource("edge")
+
+[node name="BottomEdge" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+material_override = SubResource("frame")
+mesh = SubResource("edge")
+
+[node name="LeftPost" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.66, 0, 0)
+material_override = SubResource("frame")
+mesh = SubResource("post")
+
+[node name="RightPost" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.66, 0, 0)
+material_override = SubResource("frame")
+mesh = SubResource("post")
+
+[node name="Beam" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 26, 0, 0, 0, 1, 0, 13, 0)
+material_override = SubResource("beam_material")
+cast_shadow = 0
+mesh = SubResource("beam_mesh")

@@ -41,6 +41,7 @@ var _coast_noise := FastNoiseLite.new()
 var _hill_noise := FastNoiseLite.new()
 var _clear: Array[Vector3] = [] # x, z, radius of places where nothing should grow
 var _body: StaticBody3D
+var _trunks := PackedVector2Array() # where trees and boulders are
 
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func rebuild() -> void:
 	_heights.clear()
 	_make_heights()
 	_clear.clear()
+	_trunks.clear()
 	_body = StaticBody3D.new()
 	add_part(_body, "Body")
 	_make_ground()
@@ -111,16 +113,9 @@ func shore(direction: Vector2) -> float:
 	return away
 
 
-## The island's outline at a height, measured from the middle. Used to draw maps.
-func outline(points: int, height := 0.0) -> PackedVector2Array:
-	var line := PackedVector2Array()
-	for i in points:
-		var direction := Vector2.from_angle(TAU * i / points)
-		var away := _reach()
-		while away > 0.0 and ground(direction.x * away, direction.y * away) < height:
-			away -= 2.0
-		line.append(direction * maxf(away, 0.0))
-	return line
+## How many metres a map of the island should cover.
+func chart_width() -> float:
+	return _reach() * 2.0 + 24.0
 
 
 ## Stops anything growing here. Villages and other features call this.
@@ -136,13 +131,23 @@ func is_clear(x: float, z: float, size: float) -> bool:
 
 
 ## A random dry, fairly level spot that isn't taken, or the middle if there isn't one.
-func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, room := 1.0) -> Vector3:
+func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, room := 1.0, away_from_trees := 0.0) -> Vector3:
 	for attempt in 60:
 		var spot := Vector2.from_angle(random.randf() * TAU) * sqrt(random.randf()) * radius * 1.2
 		var height := ground(spot.x, spot.y)
-		if height > lowest and height < highest and steepness(spot.x, spot.y) < 0.55 and is_clear(spot.x, spot.y, room):
-			return Vector3(spot.x, height, spot.y)
+		if height < lowest or height > highest or steepness(spot.x, spot.y) > 0.55 or not is_clear(spot.x, spot.y, room):
+			continue
+		if away_from_trees > 0.0 and _is_by_a_tree(spot, away_from_trees):
+			continue
+		return Vector3(spot.x, height, spot.y)
 	return on_ground(0.0, 0.0)
+
+
+func _is_by_a_tree(spot: Vector2, room: float) -> bool:
+	for trunk in _trunks:
+		if trunk.distance_to(spot) < room:
+			return true
+	return false
 
 
 ## Adds something solid. The shape is measured from the middle of the island.
@@ -178,6 +183,19 @@ func _make_heights() -> void:
 	for iz in _side:
 		for ix in _side:
 			_heights[iz * _side + ix] = _height(ix * CELL - _half, iz * CELL - _half)
+	for child in get_children():
+		if child is Sight and child.level > 0.0:
+			_make_level(Vector2(child.position.x, child.position.z), child.level)
+
+
+## Flattens the ground around a spot, with a gentle slope up or down to the rest.
+func _make_level(middle: Vector2, size: float) -> void:
+	var height := ground(middle.x, middle.y)
+	for iz in _side:
+		for ix in _side:
+			var away := middle.distance_to(Vector2(ix * CELL - _half, iz * CELL - _half))
+			var i := iz * _side + ix
+			_heights[i] = lerpf(height, _heights[i], smoothstep(size, size * 1.7, away))
 
 
 func _height(x: float, z: float) -> float:
@@ -201,7 +219,7 @@ func _height(x: float, z: float) -> float:
 	if crater:
 		var cone := clampf(1.0 - away / (radius * 0.9), 0.0, 1.0)
 		var rim := 0.8 # how far up the cone the crater starts
-		height += hill_height * (pow(cone, 1.5) if cone < rim else pow(rim, 1.5) - (cone - rim) * 2.2)
+		height += hill_height * (pow(cone, 1.5) if cone < rim else pow(rim, 1.5) - (cone - rim) * 1.15)
 		height += _hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 3.0 * hills
 	else:
 		height += hills * hill_height * clampf(0.5 + 0.9 * _hill_noise.get_noise_2d(x, z), 0.05, 1.2)
@@ -312,6 +330,7 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 			trunk.radius = solid_radius * size
 			trunk.height = 4.0 if kind != Plants.Kind.BOULDER else 1.4 * size
 			add_solid(trunk, Transform3D(Basis.IDENTITY, spot + Vector3.UP * trunk.height * 0.4))
+			_trunks.append(Vector2(spot.x, spot.z))
 	for variant in 3:
 		if spots[variant].is_empty():
 			continue

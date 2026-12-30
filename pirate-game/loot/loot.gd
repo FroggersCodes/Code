@@ -1,17 +1,25 @@
 class_name Loot
 extends Node3D
-## Something worth grabbing. To invent new loot, duplicate chest.tscn or planks.tscn,
-## then change these numbers in the Inspector.
+## Something floating in the sea that's worth grabbing. To invent new loot, duplicate one of
+## the scenes in this folder and change these numbers in the Inspector.
 
 @export var gold_min := 0
 @export var gold_max := 0
 ## Hull repaired when you pick it up.
 @export var repair := 0.0
+## One of these goes in your hold.
+@export var goods: Array[Good] = []
+## A message in a bottle, with a treasure map inside.
+@export var has_scroll := false
+
+var good: Good # the one that's in this crate
 
 @onready var _beam: MeshInstance3D = $Beam
 
 
 func _ready() -> void:
+	if goods:
+		good = goods.pick_random()
 	rotation.y = randf() * TAU
 	_beam.scale.y = 0.1
 	create_tween().tween_property(_beam, "scale:y", 26.0, 1.5)

@@ -1,9 +1,15 @@
 class_name Shipyard
-extends Control
-## The shipwright: pick a ship and its colours.
+extends Shop
+## The shipwright, who sells ships and upgrades and paints yours for free.
 
-signal design_changed(type: ShipType, paint: Color, cloth: Color)
-signal closed
+signal ship_changed
+
+const UPGRADES: Dictionary[String, String] = {
+	"hull": "Stronger hull",
+	"sails": "Faster sails",
+	"guns": "More cannons",
+	"hold": "Bigger hold",
+}
 
 ## Add another ShipType here and it gets its own button.
 @export var ships: Array[ShipType] = []
@@ -24,72 +30,76 @@ signal closed
 	"Sky": Color("8fbfd9"),
 }
 
-var _type: ShipType
-var _paint: Color
-var _cloth: Color
 
-@onready var _description: Label = %Description
-@onready var _done: Button = %Done
-
-
-func _ready() -> void:
-	_type = ships[0]
-	_paint = paints.values()[0]
-	_cloth = cloths.values()[0]
-	_add_ship_buttons()
-	_add_swatches(%Paints, paints, func(color: Color) -> void: _paint = color)
-	_add_swatches(%Cloths, cloths, func(color: Color) -> void: _cloth = color)
-	_done.pressed.connect(func() -> void:
-		hide()
-		closed.emit())
-
-
-func open() -> void:
+func open(for_captain: Captain) -> void:
+	captain = for_captain
 	show()
-	_done.grab_focus()
-	_refresh()
+	refresh()
+	%Leave.grab_focus()
 
 
-func _refresh() -> void:
-	_description.text = _type.description
-	%Speed.value = _type.top_speed / 15.0
-	%Turning.value = _type.turn_rate / 48.0
-	%Strength.value = _type.max_hull / 160.0
-	design_changed.emit(_type, _paint, _cloth)
-
-
-func _add_ship_buttons() -> void:
-	var group := ButtonGroup.new()
+func refresh() -> void:
+	super()
+	_empty(%Ships)
 	for type in ships:
-		var button := Button.new()
-		button.text = type.display_name
+		var mine := type in captain.owned
+		var button := _button(type.display_name if mine else "%s\n%d gold" % [type.display_name, type.price],
+				mine or captain.gold >= type.price, _take_ship.bind(type))
 		button.toggle_mode = true
-		button.button_group = group
-		button.button_pressed = type == _type
+		button.button_pressed = type == captain.ship
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.pressed.connect(func() -> void:
-			_type = type
-			_refresh())
 		%Ships.add_child(button)
+	%Description.text = captain.ship.description
+	%Speed.value = captain.ship.top_speed * (1.0 + 0.08 * captain.upgrades.sails) / 16.0
+	%Turning.value = captain.ship.turn_rate / 48.0
+	%Strength.value = captain.ship.max_hull * (1.0 + 0.25 * captain.upgrades.hull) / 245.0
+	%Guns.value = (captain.ship.guns + captain.upgrades.guns) / 7.0
+	%Hold.value = captain.hold_size() / 36.0
+
+	_empty(%Upgrades)
+	for kind in UPGRADES:
+		var level := captain.upgrades[kind]
+		var price := captain.upgrade_price(kind)
+		var pips := "●".repeat(level) + "○".repeat(Captain.UPGRADE_PRICES.size() - level)
+		_add_row(%Upgrades, UPGRADES[kind], pips, [
+			_button("%d gold" % price if price > 0 else "Maxed", price > 0 and captain.gold >= price, _upgrade.bind(kind)),
+		])
+	_empty(%Paints)
+	_add_swatches(%Paints, paints, captain.paint, func(color: Color) -> void: captain.paint = color)
+	_empty(%Cloths)
+	_add_swatches(%Cloths, cloths, captain.cloth, func(color: Color) -> void: captain.cloth = color)
 
 
-func _add_swatches(row: Container, colors: Dictionary[String, Color], choose: Callable) -> void:
-	var group := ButtonGroup.new()
+func _take_ship(type: ShipType) -> void:
+	captain.take_ship(type)
+	_ship_done()
+
+
+func _upgrade(kind: String) -> void:
+	captain.buy_upgrade(kind)
+	_ship_done()
+
+
+func _ship_done() -> void:
+	ship_changed.emit()
+	_trade_done()
+
+
+func _add_swatches(row: Container, colors: Dictionary[String, Color], current: Color, choose: Callable) -> void:
 	for color_name in colors:
 		var color := colors[color_name]
 		var button := Button.new()
 		button.tooltip_text = color_name
 		button.toggle_mode = true
-		button.button_group = group
-		button.button_pressed = color == colors.values()[0]
-		button.custom_minimum_size = Vector2(48, 40)
+		button.button_pressed = color.is_equal_approx(current)
+		button.custom_minimum_size = Vector2(48, 34)
 		button.add_theme_stylebox_override("normal", _swatch(color, 0))
 		button.add_theme_stylebox_override("hover", _swatch(color.lightened(0.12), 0))
 		button.add_theme_stylebox_override("pressed", _swatch(color, 4))
 		button.add_theme_stylebox_override("hover_pressed", _swatch(color, 4))
 		button.pressed.connect(func() -> void:
 			choose.call(color)
-			_refresh())
+			_ship_done())
 		row.add_child(button)
 
 

@@ -13,6 +13,8 @@ const PIER_REACH := 38.0 # metres past the shore
 
 ## Shown when you choose where to spawn.
 @export_multiline var about := ""
+## Goods this village pays half as much again for.
+@export var wants: Array[Good] = []
 @export var landmark := Landmark.LIGHTHOUSE
 @export var house_count := 7
 @export var walls: Array[Color] = [Color("efe7d6"), Color("e6dcc8")]
@@ -66,6 +68,10 @@ func berth_heading() -> float:
 ## Where you appear on the pier, next to a ship in its berth.
 func arrival(type: ShipType) -> Vector3:
 	return to_global(Vector3(0.0, PIER_HEIGHT, pier_end - type.length * 0.62 - 1.0))
+
+
+func price_of(good: Good) -> int:
+	return roundi(good.value * (1.5 if good in wants else 1.0))
 
 
 func harbor() -> Vector3:

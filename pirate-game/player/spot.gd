@@ -5,6 +5,7 @@ extends Node3D
 ## its "used" signal.
 
 signal used
+signal held(progress: float) # while E is held down, from 0 to 1
 
 ## What the screen says after "E".
 @export var prompt := "Use"
@@ -12,6 +13,8 @@ signal used
 @export var reach := 2.8
 ## Seconds you have to hold E. 0 means a single press.
 @export var hold := 0.0
+## Get a shovel out while E is held.
+@export var shovel := false
 @export var enabled := true
 
 

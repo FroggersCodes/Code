@@ -55,6 +55,20 @@ func nearest_island(point: Vector3) -> Island:
 	return best
 
 
+## Hides a new treasure on an island you don't already have a scroll for.
+func bury_treasure(scrolls: Array[Scroll]) -> Scroll:
+	var known := scrolls.map(func(scroll: Scroll) -> String: return scroll.island)
+	var choices := islands.filter(func(island: Island) -> bool:
+		return island.flat_radius == 0.0 and island.display_name not in known)
+	var island: Island = choices.pick_random()
+	var random := RandomNumberGenerator.new()
+	random.seed = randi()
+	var scroll := Scroll.new()
+	scroll.island = island.display_name
+	scroll.spot = island.random_spot(random, 1.0, 12.0, 2.5, 3.0)
+	return scroll
+
+
 ## Pushes a ship off beaches and piers. Returns true if it touched something.
 func keep_afloat(ship: Ship) -> bool:
 	var push := Vector3.ZERO

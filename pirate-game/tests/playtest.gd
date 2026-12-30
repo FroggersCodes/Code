@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 ## Add the name of one test, like "-- voyage", to run only that one.
 
-const TESTS: Array[String] = ["villages", "voyage"]
+const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights"]
 
 var main: Node
 var failures := 0
@@ -22,9 +22,13 @@ func _initialize() -> void:
 	quit(mini(failures, 1))
 
 
-func _start(test: String) -> void:
+## Starts a new game. It's saved somewhere else, so your own save is safe.
+func _start(test: String, keep_save := false) -> void:
 	seed(test.hash())
 	main = load("res://main.tscn").instantiate()
+	main.save_file = "user://playtest_%s.tres" % test
+	if not keep_save and FileAccess.file_exists(main.save_file):
+		DirAccess.remove_absolute(main.save_file)
 	root.add_child(main)
 	await process_frame
 
@@ -46,7 +50,7 @@ func villages() -> void:
 			_check(arrived, "you can walk to every shop at %s (%s)" % [place, stop.round()])
 		_check(await _press_for("Talk to the shipwright"), "the shipwright at %s offers to talk" % place)
 		_check(main.shipyard.visible and main.player.frozen, "talking to the shipwright opens the shipyard")
-		main.shipyard.get_node("%Done").pressed.emit()
+		main.shipyard.leave()
 		await _wait(2)
 		await _walk_to(village.to_global(Vector3(0.0, 0.0, village.pier_start - 3.0)), 40.0)
 		_check(await _walk_to(village.arrival(main.ship.type), 40.0), "you can walk back to the ship at %s" % place)
@@ -101,6 +105,149 @@ func voyage() -> void:
 	_release_keys()
 	await _wait(40)
 	_check(main.moored_at == other and main.player.mode == Player.Mode.FOOT, "mooring puts you on the pier")
+
+
+## Sells cargo, deals in scrolls and upgrades the ship, then checks it was all saved.
+func trading() -> void:
+	var village: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(village)
+	await _wait(5)
+	var captain: Captain = main.captain
+	_check(captain.gold == 30 and captain.scrolls.is_empty(), "you start with 30 gold and no scrolls")
+	var rum: Good = load("res://loot/goods/rum.tres")
+	var silk: Good = load("res://loot/goods/silk.tres")
+	for i in captain.hold_size():
+		_check(captain.stow(silk if i < 2 else rum), "there's room in the hold")
+	_check(not captain.stow(rum), "the hold can fill up")
+	await _walk_to(village.to_global(Vector3(0.0, 0.0, village.pier_start - 3.0)), 40.0)
+
+	await _walk_to(village.to_global(village.trader_spot * Vector3(0, 0, 2.4)), 20.0)
+	_check(await _press_for("Talk to the trader"), "you can talk to the trader")
+	_check(village.price_of(silk) == 39 and village.price_of(rum) == 12, "Saltwick pays extra for silk")
+	main.market.get_node("%SellAll").pressed.emit()
+	_check(captain.gold == 30 + 2 * 39 + 6 * 12 and captain.cargo.is_empty(), "selling everything pays the right amount (%d)" % captain.gold)
+	main.market.leave()
+
+	await _walk_to(village.to_global(village.map_spot * Vector3(0, 0, 2.4)), 20.0)
+	_check(await _press_for("Talk to the map seller"), "you can talk to the map seller")
+	var buy: Button = main.map_shop.get_node("%Buy")
+	var gold := captain.gold
+	for i in 3:
+		buy.pressed.emit()
+	_check(captain.gold == gold - 45 and captain.scrolls.size() == 3, "scrolls cost 15 gold each")
+	_check(buy.disabled, "you can't carry more than 3 scrolls")
+	var places := {}
+	for scroll in captain.scrolls:
+		places[scroll.island] = true
+	_check(places.size() == 3, "every scroll leads to a different island")
+	main.map_shop._sell(captain.scrolls[0])
+	_check(captain.gold == gold - 40 and captain.scrolls.size() == 2 and not buy.disabled, "a scroll sells back for 5 gold")
+	main.map_shop.leave()
+	await _wait(3)
+	_press_key("map")
+	await _wait(4)
+	_check(main.map_screen.visible and paused, "M opens the map")
+	_press_key("map")
+	await _wait(4)
+	_check(not main.map_screen.visible and not paused, "M closes it again")
+
+	captain.gold = 1000
+	await _walk_to(village.to_global(village.shipwright_spot * Vector3(0, 0, 2.0)), 20.0)
+	await _press_for("Talk to the shipwright")
+	var brig: ShipType = load("res://ship/brig.tres")
+	main.shipyard._take_ship(brig)
+	main.shipyard._upgrade("hull")
+	main.shipyard._upgrade("hold")
+	_check(captain.gold == 1000 - 500 - 75 - 75, "ships and upgrades cost what they say")
+	_check(main.ship.type == brig and is_equal_approx(main.ship.max_hull(), 125.0) and captain.hold_size() == 18, "they change your ship")
+	main.shipyard.leave()
+
+	var place := village.island.display_name
+	main.free()
+	await _start("trading", true)
+	captain = main.captain
+	_check(captain.gold == 350 and captain.ship == brig and captain.upgrades.hull == 1 and captain.scrolls.size() == 2, "everything is there when you come back")
+	_check(captain.home == place, "you come back to the same village")
+
+
+## Follows a scroll and digs up the treasure, on every island that can have one.
+func treasure() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var found := {}
+	for i in 60:
+		if found.size() == 7:
+			break
+		var scroll: Scroll = main.world.bury_treasure(captain.scrolls)
+		if found.has(scroll.island):
+			continue
+		found[scroll.island] = true
+		captain.scrolls.append(scroll)
+		main.discoveries.refresh()
+		var island: Island = main.world.island_named(scroll.island)
+		var spot := island.to_global(scroll.spot)
+		_check(spot.y > 0.9, "the treasure on %s is on dry land" % scroll.island)
+		main.player.go_ashore(spot + (island.position - spot).normalized() * Vector3(6, 0, 6) + Vector3.UP * 8.0, 0.0)
+		await _wait(50)
+		_check(await _walk_to(spot, 15.0, 1.0), "you can walk to the X on %s" % scroll.island)
+		var gold := captain.gold
+		_hold("use", true)
+		await _wait(30)
+		_check(captain.gold == gold and main.player.digging, "digging takes a moment")
+		await _wait(60)
+		_hold("use", false)
+		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
+		_check(captain.scrolls.is_empty(), "digging it up uses the scroll")
+	_check(found.size() == 7, "treasure can be on any of the 7 wild islands")
+
+
+## Climbs, wades and swims to the things worth finding on each island.
+func sights() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	captain.upgrades.hold = 3
+	for find: Find in get_nodes_in_group("finds"):
+		var place: String = (find.get_parent() as Sight).island.display_name
+		var sight: Sight = find.get_parent()
+		var route: Array[Vector3] = [find.global_position]
+		var start := find.global_position + Vector3(0.0, 1.0, 4.0)
+		if sight is Temple:
+			start = sight.to_global(Vector3(0.0, sight._ground(0.0, 19.0) + 1.0, 19.0))
+			route = [sight.to_global(Vector3(0.0, 0.0, 14.0)), sight.to_global(Vector3(0.0, 0.0, 2.6)), find.global_position]
+		elif sight is Skull:
+			start = sight.to_global(Vector3(0.0, sight._ground(0.0, 12.0) + 1.0, 12.0))
+			route = [sight.to_global(Vector3(0.0, 0.0, 6.5)), find.global_position]
+		elif sight is Wreck and find.look == Find.Look.CHEST:
+			start = sight.to_global(sight.plank_foot + Vector3(-2.0, 1.0, 0.4))
+			route = [sight.to_global(sight.plank_foot), sight.to_global(sight.plank_top), find.global_position]
+		elif sight is Volcano: # start further up the crater, away from the lava
+			var out := (find.position * Vector3(1, 0, 1)).normalized() * 3.5
+			start = sight.to_global(find.position + out + Vector3.UP * 3.5)
+		main.player.go_ashore(start, 0.0)
+		await _wait(20)
+		var thing: String = Find.Look.keys()[find.look].to_lower()
+		var arrived := true
+		for stop in route:
+			arrived = arrived and await _walk_to(stop, 14.0, 1.0 if stop != find.global_position else 1.7)
+		_check(arrived, "you can get to the %s on %s" % [thing, place])
+		var before := captain.gold + captain.hold_used()
+		_check(await _press_for(find._prompts[find.look]), "you can pick up the %s on %s" % [thing, place])
+		_check(captain.gold + captain.hold_used() > before and not find.visible, "the %s on %s is worth something" % [thing, place])
+		captain.cargo.clear()
+	var camp: Camp = get_first_node_in_group("camps")
+	main.player.go_ashore(camp.to_global(camp.castaway_spot * Vector3(0.0, 0.6, 2.0)), 0.0)
+	await _wait(15)
+	_check(await _press_for("Talk to the castaway") and captain.scrolls.size() == 1, "the castaway gives you a scroll")
+	var stones: Stones = get_first_node_in_group("stones")
+	main.player.go_ashore(stones.to_global(Vector3(0.0, 1.0, 2.6)), 0.0)
+	await _wait(15)
+	_check(await _press_for("Listen to the stones") and main.discoveries.gift_of_wind > 0.0, "the stones give you good wind")
+	var volcano: Volcano = get_first_node_in_group("volcanoes")
+	main.player.go_ashore(volcano.to_global(Vector3(0.0, volcano._surface + 1.5, 0.0)), 0.0)
+	await _wait(12)
+	_check(main.player.velocity.y > 2.0, "lava throws you out")
 
 
 # --- Playing with the real keys -------------------------------------------------------
@@ -208,6 +355,14 @@ func _tap(action: String) -> void:
 	await process_frame
 	await process_frame
 	Input.action_release(action)
+
+
+## For things that listen for a key press instead of checking every frame.
+func _press_key(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
 
 
 func _hold(action: String, pressed: bool) -> void:

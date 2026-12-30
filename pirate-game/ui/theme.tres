@@ -54,6 +54,18 @@ corner_radius_bottom_right = 7
 corner_radius_bottom_left = 7
 corner_detail = 5
 
+[sub_resource type="StyleBoxFlat" id="disabled"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.1, 0.17, 0.21, 0.7)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+corner_detail = 5
+
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 26.0
 content_margin_top = 22.0
@@ -104,11 +116,13 @@ corner_detail = 5
 
 [resource]
 default_font_size = 18
+Button/colors/font_disabled_color = Color(0.97, 0.93, 0.84, 0.4)
 Button/colors/font_color = Color(0.97, 0.93, 0.84, 1)
 Button/colors/font_focus_color = Color(0.97, 0.93, 0.84, 1)
 Button/colors/font_hover_color = Color(1, 1, 1, 1)
 Button/colors/font_hover_pressed_color = Color(0.09, 0.11, 0.12, 1)
 Button/colors/font_pressed_color = Color(0.09, 0.11, 0.12, 1)
+Button/styles/disabled = SubResource("disabled")
 Button/styles/focus = SubResource("focus")
 Button/styles/hover = SubResource("hover")
 Button/styles/hover_pressed = SubResource("pressed")

@@ -20,22 +20,33 @@ script = ExtResource("1")
 ships = Array[ExtResource("6")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
 
 [node name="Panel" type="PanelContainer" parent="."]
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(420, 0)
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 36.0
-offset_right = 436.0
+offset_right = 456.0
 grow_vertical = 2
 
 [node name="Rows" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Panel/Rows"]
+[node name="Top" type="HBoxContainer" parent="Panel/Rows"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "Fit out your ship"
+
+[node name="Title" type="Label" parent="Panel/Rows/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "Shipwright"
+
+[node name="Gold" type="Label" parent="Panel/Rows/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 22
+text = "0 gold"
 
 [node name="Ships" type="HBoxContainer" parent="Panel/Rows"]
 unique_name_in_owner = true
@@ -43,86 +54,121 @@ layout_mode = 2
 
 [node name="Description" type="Label" parent="Panel/Rows"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 24)
+custom_minimum_size = Vector2(340, 22)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
 theme_override_font_sizes/font_size = 16
+text = ""
 autowrap_mode = 2
 
 [node name="Stats" type="GridContainer" parent="Panel/Rows"]
 layout_mode = 2
 theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 4
+theme_override_constants/v_separation = 1
 columns = 2
 
 [node name="SpeedLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 16
 text = "Speed"
 
 [node name="Speed" type="ProgressBar" parent="Panel/Rows/Stats"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 11)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
 max_value = 1.0
-step = 0.0
+step = 0.001
 show_percentage = false
 
 [node name="TurningLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 16
 text = "Turning"
 
 [node name="Turning" type="ProgressBar" parent="Panel/Rows/Stats"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 11)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
 max_value = 1.0
-step = 0.0
+step = 0.001
 show_percentage = false
 
 [node name="StrengthLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 16
 text = "Hull"
 
 [node name="Strength" type="ProgressBar" parent="Panel/Rows/Stats"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 11)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
 max_value = 1.0
-step = 0.0
+step = 0.001
 show_percentage = false
 
-[node name="HullLabel" type="Label" parent="Panel/Rows"]
+[node name="GunsLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
-text = "Hull paint"
+theme_override_font_sizes/font_size = 16
+text = "Cannons"
+
+[node name="Guns" type="ProgressBar" parent="Panel/Rows/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 11)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="HoldLabel" type="Label" parent="Panel/Rows/Stats"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Hold"
+
+[node name="Hold" type="ProgressBar" parent="Panel/Rows/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 11)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="Upgrades" type="VBoxContainer" parent="Panel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="PaintLabel" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "Hull paint and sails, on the house"
 
 [node name="Paints" type="HBoxContainer" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="SailLabel" type="Label" parent="Panel/Rows"]
-layout_mode = 2
-text = "Sails"
-
 [node name="Cloths" type="HBoxContainer" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Gap" type="Control" parent="Panel/Rows"]
-custom_minimum_size = Vector2(0, 4)
-layout_mode = 2
 
-[node name="Done" type="Button" parent="Panel/Rows"]
+[node name="Leave" type="Button" parent="Panel/Rows"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Done"
-
+text = "Leave"

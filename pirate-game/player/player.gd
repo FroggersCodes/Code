@@ -23,6 +23,7 @@ const BODY := 0.35
 var mode := Mode.FOOT
 var swimming := false
 var frozen := false # true while a menu is open
+var digging := false # true while you're holding E to dig
 ## Where you're looking, in degrees. Measured from the ship's bow when you're aboard.
 var yaw := 0.0
 var pitch := 0.0
@@ -33,8 +34,20 @@ var _deck := Vector3.ZERO # your feet, in the ship's own space
 var _pace := Vector3.ZERO # how fast you're walking on deck
 var _shake := 0.0
 var _stride := 0.0
+var _swing := 0.0
 
 @onready var camera: Camera3D = $Camera
+@onready var _shovel: MeshInstance3D = $Camera/Shovel
+
+
+func _ready() -> void:
+	var shovel := LowPoly.new() # the tip of the blade is at the middle and the handle comes towards you
+	const STEEL := Color("8b9298")
+	shovel.triangle(Vector3(-0.11, 0.0, 0.1), Vector3(0.11, 0.0, 0.1), Vector3.ZERO, STEEL, Vector3.UP)
+	shovel.box(Vector3(0.0, 0.0, 0.22), Vector3(0.22, 0.02, 0.24), STEEL)
+	shovel.spar(Vector3(0.0, 0.01, 0.3), Vector3(0.0, 0.03, 1.3), 0.02, 0.02, Color("93704a"), 7)
+	_shovel.mesh = shovel.build()
+	_shovel.material_override = LowPoly.PAINT
 
 
 func set_up(ship: Ship, ocean: Ocean) -> void:
@@ -81,6 +94,13 @@ func go_ashore(where: Vector3, new_yaw: float) -> void:
 	pitch = 0.0
 
 
+## Throws you up into the air and away from a point.
+func fling_from(point: Vector3) -> void:
+	var away := position - point
+	velocity = Vector3(away.x, 0.0, away.z).normalized() * 6.0 + Vector3.UP * 9.0
+	shake(0.8)
+
+
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
@@ -100,6 +120,7 @@ func update(delta: float) -> void:
 	var jolt := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake * 1.6
 	camera.rotation_degrees = Vector3(pitch, 0.0, 0.0) + jolt
 	camera.position = Vector3(0.0, EYES + 0.045 * sin(_stride * TAU), 0.0)
+	_swing_shovel(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -213,6 +234,18 @@ func _bump_into_ship() -> void:
 	var away := position - _ship.position
 	away -= _ship.forward() * away.dot(_ship.forward())
 	position += Vector3(away.x, 0.0, away.z).normalized() * gap
+
+
+func _swing_shovel(delta: float) -> void:
+	_shovel.visible = digging
+	if not digging:
+		_swing = 0.0
+		return
+	_swing += delta * 1.3
+	var push := maxf(sin(_swing * TAU), 0.0) # down into the ground
+	var lift := maxf(-sin(_swing * TAU), 0.0) # and up again with some dirt
+	_shovel.position = Vector3(0.12, -0.42 - 0.12 * push + 0.16 * lift, -1.15 - 0.16 * push)
+	_shovel.rotation = Vector3(-0.3 - 0.25 * push + 0.45 * lift, 0.32, 0.0)
 
 
 ## Bobs your head and makes footsteps.

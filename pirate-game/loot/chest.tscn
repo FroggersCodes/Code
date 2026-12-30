@@ -55,8 +55,8 @@ cap_bottom = false
 
 [node name="Chest" type="Node3D"]
 script = ExtResource("1")
-gold_min = 20
-gold_max = 60
+gold_min = 10
+gold_max = 30
 
 [node name="Body" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.978, -0.208, 0, 0.208, 0.978, 0, 0.35, 0)

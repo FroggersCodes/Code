@@ -17,6 +17,7 @@ var _help_tween: Tween
 @onready var _hull_text: Label = %HullText
 @onready var _sail_text: Label = %SailText
 @onready var _gold_text: Label = %GoldText
+@onready var _cargo_text: Label = %CargoText
 @onready var _message: Control = %Message
 @onready var _message_text: Label = %MessageText
 @onready var _flash: ColorRect = %Flash
@@ -45,8 +46,9 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 	_sail_text.text = "Sails %d%%" % roundi(ship.sails * 100.0)
 
 
-func show_gold(gold: int) -> void:
-	_gold_text.text = "%d gold" % gold
+func show_captain(captain: Captain) -> void:
+	_gold_text.text = "%d gold" % captain.gold
+	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]
 
 
 ## Says what pressing E does right now. Pass "" to hide it. `progress` is for holding E down.

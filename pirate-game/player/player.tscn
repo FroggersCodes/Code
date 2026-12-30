@@ -20,3 +20,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 fov = 72.0
 near = 0.08
 far = 3000.0
+
+[node name="Shovel" type="MeshInstance3D" parent="Camera"]
+visible = false
+cast_shadow = 0

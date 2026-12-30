@@ -7,21 +7,22 @@ const SINKING_SECONDS := 4.0
 const MOORING_RANGE := 45.0
 const MOORING_SPEED := 6.5
 
-@export var player_ship: ShipType
+@export var first_ship: ShipType
+## Where your progress is kept.
+@export var save_file := "user://captain.tres"
 ## Hull lost when you hit a rock, for every metre per second you were going.
 @export var rock_damage := 2.2
 
 var state := State.CHOOSING
-var gold := 0
+var captain: Captain
 var moored_at: Village
-var home: Village # where you spawned or moored last
 
 var _orbit := 0.6
 var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _action := Callable() # what pressing E does right now
-var _held := 0.0
-var _hold_time := 0.0
+var _spot: Spot # the thing on land it does it to
+var _held := 0.0 # seconds you've held E
 
 @onready var weather: Weather = $Weather
 @onready var ocean: Ocean = $Ocean
@@ -29,31 +30,46 @@ var _hold_time := 0.0
 @onready var ship: Ship = $Ship
 @onready var gangplank: MeshInstance3D = $Gangplank
 @onready var flotsam: Flotsam = $Flotsam
+@onready var discoveries: Discoveries = $Discoveries
 @onready var player: Player = $Player
 @onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: Hud = $UI/Hud
 @onready var spawn_menu: SpawnMenu = $UI/SpawnMenu
+@onready var market: Market = $UI/Market
+@onready var map_shop: MapShop = $UI/MapShop
 @onready var shipyard: Shipyard = $UI/Shipyard
 @onready var pause_menu: PauseMenu = $UI/PauseMenu
+@onready var map_screen: MapScreen = $UI/MapScreen
 @onready var curtain: ColorRect = $UI/Curtain
 
 
 func _ready() -> void:
+	captain = Captain.load_or_start(save_file, first_ship)
 	ocean.surround(world)
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)
-	ship.refit(player_ship, ship.hull_color, ship.sail_color)
+	discoveries.set_up(world, player, hud, captain)
+	_refit()
 	var plank := LowPoly.new()
 	plank.box(Vector3.ZERO, Vector3(0.85, 0.07, 1.0), Color("93704a"), LowPoly.PLANKS_X)
 	gangplank.mesh = plank.build()
 	gangplank.material_override = LowPoly.PAINT
 	for village in villages():
-		village.add_child(Spot.make("Talk to the shipwright", village.shipwright_spot.origin, _open_shipyard))
+		village.add_child(Spot.make("Talk to the trader", village.trader_spot.origin, _open_market.bind(village), 3.4))
+		village.add_child(Spot.make("Talk to the map seller", village.map_spot.origin, _open_map_shop, 3.4))
+		village.add_child(Spot.make("Talk to the shipwright", village.shipwright_spot.origin, _open_shipyard.bind(village), 3.4))
+
 	flotsam.taken.connect(_on_loot_taken)
+	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
+	discoveries.changed.connect(_save)
 	spawn_menu.village_picked.connect(_look_at_village)
 	spawn_menu.spawned.connect(spawn_at)
-	shipyard.design_changed.connect(_on_design_changed)
-	shipyard.closed.connect(_resume_walking)
+	shipyard.ship_changed.connect(_refit)
+	map_shop.changed.connect(discoveries.refresh)
+	for shop: Shop in [market, map_shop, shipyard]:
+		shop.changed.connect(_save)
+		shop.closed.connect(_resume_playing)
+	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
 	pause_menu.menu_pressed.connect(open_spawn_menu)
 	open_spawn_menu()
 
@@ -62,6 +78,21 @@ func villages() -> Array[Village]:
 	var list: Array[Village] = []
 	list.assign(get_tree().get_nodes_in_group("villages"))
 	return list
+
+
+func _save() -> void:
+	captain.save(save_file)
+
+
+## Makes your ship match what you've bought.
+func _refit() -> void:
+	ship.hull_level = captain.upgrades.hull
+	ship.sail_level = captain.upgrades.sails
+	ship.gun_level = captain.upgrades.guns
+	ship.refit(captain.ship, captain.paint, captain.cloth)
+	if moored_at:
+		ship.place(moored_at.berth(ship.type), moored_at.berth_heading())
+		ship.anchored = true
 
 
 func _process(delta: float) -> void:
@@ -76,11 +107,12 @@ func _process(delta: float) -> void:
 	if state == State.PLAYING:
 		_update_gangplank()
 		player.update(delta)
+		discoveries.update(delta)
 		_update_action(delta)
 		_update_hud()
 		if ship.hull <= 0.0:
 			_go_down()
-	else:
+	if menu_camera.current:
 		_circle_ship(delta)
 	var eye := get_viewport().get_camera_3d().global_position
 	ocean.follow(eye)
@@ -93,17 +125,22 @@ func _process(delta: float) -> void:
 func open_spawn_menu(news := "") -> void:
 	state = State.CHOOSING
 	hud.hide()
-	shipyard.hide()
+	for shop: Shop in [market, map_shop, shipyard]:
+		shop.hide()
 	pause_menu.allowed = false
 	flotsam.clear()
 	menu_camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	spawn_menu.open(villages(), home if home else villages()[0], news)
+	var home := villages()[0]
+	for village in villages():
+		if village.island.display_name == captain.home:
+			home = village
+	spawn_menu.open(villages(), home, news)
 
 
 ## Shows your ship at a village's pier while you choose.
 func _look_at_village(village: Village) -> void:
-	home = village
+	moored_at = village
 	ship.place(village.berth(ship.type), village.berth_heading())
 	_orbit = village.berth_heading() + 0.7
 
@@ -118,15 +155,16 @@ func spawn_at(village: Village) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.begin()
 	hud.say(village.island.display_name, Hud.GOLD, 3.0)
-	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things.\nYour ship is right beside you.", 10.0)
+	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map.\nThe map seller in the village knows where treasure is buried.", 12.0)
 
 
 ## Puts the ship in its berth and you on the pier next to it.
 func _tie_up(village: Village) -> void:
 	moored_at = village
-	home = village
+	captain.home = village.island.display_name
 	ship.place(village.berth(ship.type), village.berth_heading())
 	ship.anchored = true
+	_save()
 	player.go_ashore(village.arrival(ship.type), rad_to_deg(village.island.global_rotation.y))
 
 
@@ -159,7 +197,7 @@ func _sail(delta: float) -> void:
 	if not player.is_aboard():
 		ship.anchored = true # man overboard! The crew stops the ship.
 		sail_input = -1.0
-	ship.wind_help = _edge_of_the_map()
+	ship.wind_help = _edge_of_the_map() * (1.25 if discoveries.gift_of_wind > 0.0 else 1.0)
 	ship.steer(sail_input, turn_input, delta)
 	var speed := ship.speed
 	if world.keep_afloat(ship) and speed > 2.0:
@@ -170,7 +208,7 @@ func _sail(delta: float) -> void:
 		var damage := ceilf(impact * rock_damage)
 		damage_ship(damage, clampf(impact / 8.0, 0.2, 1.2))
 		hud.say("You hit a rock! -%d hull" % int(damage), Hud.BAD)
-	flotsam.update(ship, ocean, delta)
+	flotsam.update(ship, ocean, captain.hold_is_full(), delta)
 
 
 func damage_ship(damage: float, jolt: float) -> void:
@@ -206,7 +244,10 @@ func _go_down() -> void:
 	menu_camera.make_current()
 	_orbit = ship.heading + 2.4
 	await get_tree().create_timer(SINKING_SECONDS).timeout
-	open_spawn_menu("Your ship went down, but the sea spat you out. The shipwrights have patched her up.")
+	var lost := captain.hold_used() > 0
+	captain.cargo.clear()
+	_save()
+	open_spawn_menu("Your ship went down%s. The shipwrights have patched her up." % (", and your cargo with it" if lost else ""))
 
 
 ## Slowly moves the outside camera around the ship.
@@ -217,14 +258,15 @@ func _circle_ship(delta: float) -> void:
 	menu_camera.position = target + Vector3(sin(_orbit) * away, ship.type.length * 0.22, cos(_orbit) * away)
 	menu_camera.look_at(target)
 	# Leave room for the menu on the left.
-	menu_camera.h_offset = -away * 0.24 if state == State.CHOOSING else 0.0
+	menu_camera.h_offset = -away * 0.24 if state != State.SINKING else 0.0
 
 
 # --- Pressing E -----------------------------------------------------------------------
 
 func _update_action(delta: float) -> void:
+	var before := _spot
 	_action = Callable()
-	_hold_time = 0.0
+	_spot = null
 	var text := ""
 	if not player.frozen:
 		match player.mode:
@@ -232,17 +274,24 @@ func _update_action(delta: float) -> void:
 			Player.Mode.DECK: text = _deck_action()
 			Player.Mode.FOOT: text = _foot_action()
 
-	if _action.is_valid() and Input.is_action_pressed("use") and _hold_time > 0.0:
-		_held += delta
-	else:
-		_held = 0.0
-	hud.offer(text, _held / _hold_time if _hold_time > 0.0 else 0.0)
-	if _action.is_valid():
-		if _hold_time > 0.0 and _held >= _hold_time:
+	if is_instance_valid(before) and before != _spot and _held > 0.0:
+		before.held.emit(0.0) # you walked away
+	if _spot and _spot.hold > 0.0:
+		var spot := _spot
+		_held = _held + delta if Input.is_action_pressed("use") and before == spot else 0.0
+		spot.held.emit(minf(_held / spot.hold, 1.0))
+		player.digging = spot.shovel and _held > 0.0
+		hud.offer(text, _held / spot.hold)
+		if _held >= spot.hold:
 			_held = 0.0
-			_action.call()
-		elif _hold_time == 0.0 and Input.is_action_just_pressed("use"):
-			_action.call()
+			player.digging = false
+			spot.used.emit()
+		return
+	_held = 0.0
+	player.digging = false
+	hud.offer(text)
+	if _action.is_valid() and Input.is_action_just_pressed("use"):
+		_action.call()
 
 
 func _wheel_action() -> String:
@@ -289,12 +338,11 @@ func _foot_action() -> String:
 					var spot := village.to_local(player.position)
 					player.go_ashore(village.to_global(Vector3(0.0, Village.PIER_HEIGHT, minf(spot.z, village.pier_end - 1.0))), player.yaw)
 				return "Climb onto the pier"
-	var spot := _nearest_spot()
-	if spot == null:
+	_spot = _nearest_spot()
+	if _spot == null:
 		return ""
-	_action = spot.used.emit
-	_hold_time = spot.hold
-	return spot.prompt
+	_action = _spot.used.emit
+	return _spot.prompt
 
 
 ## The closest thing you can use, favouring whatever you're looking at.
@@ -336,17 +384,40 @@ func _update_gangplank() -> void:
 
 # --- Menus ----------------------------------------------------------------------------
 
-func _open_shipyard() -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
+		pause_menu.allowed = false
+		map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())
+
+
+func _open_market(village: Village) -> void:
+	_stop_for_a_shop()
+	market.open(captain, village)
+
+
+func _open_map_shop() -> void:
+	_stop_for_a_shop()
+	map_shop.open(captain, world)
+
+
+func _open_shipyard(village: Village) -> void:
+	if moored_at != village:
+		hud.say("\"Bring your ship to our pier and I'll see to her.\"", Hud.PLAIN, 4.0)
+		return
+	_stop_for_a_shop()
+	menu_camera.make_current()
+	_orbit = village.berth_heading() + 0.7
+	shipyard.open(captain)
+
+
+func _stop_for_a_shop() -> void:
 	player.frozen = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	menu_camera.make_current()
-	_orbit = moored_at.berth_heading() + 0.7 if moored_at else 0.0
 	hud.hide()
 	pause_menu.allowed = false
-	shipyard.open()
 
 
-func _resume_walking() -> void:
+func _resume_playing() -> void:
 	player.frozen = false
 	player.camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -354,23 +425,21 @@ func _resume_walking() -> void:
 	pause_menu.allowed = true
 
 
-func _on_design_changed(type: ShipType, paint: Color, cloth: Color) -> void:
-	ship.refit(type, paint, cloth)
-	if moored_at:
-		ship.place(moored_at.berth(type), moored_at.berth_heading())
-		ship.anchored = true
-
-
 func _update_hud() -> void:
 	hud.show_ship(ship, player.is_aboard())
-	hud.show_gold(gold)
-	var look := player.look_direction()
-	var marks: Array[Dictionary] = []
+	hud.show_captain(captain)
+	var marks := discoveries.compass_marks()
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
 	if not player.is_aboard():
 		marks.append({"at": ship.position, "kind": Compass.Kind.SHIP, "label": "Your ship"})
-	hud.compass.point(player.global_position, rad_to_deg(atan2(look.x, -look.z)), marks)
+	hud.compass.point(player.global_position, _bearing(), marks)
+
+
+## Which way you're looking, in degrees clockwise from north.
+func _bearing() -> float:
+	var look := player.look_direction()
+	return rad_to_deg(atan2(look.x, -look.z))
 
 
 func _on_loot_taken(loot: Loot) -> void:
@@ -379,5 +448,11 @@ func _on_loot_taken(loot: Loot) -> void:
 		hud.say("+%d hull" % int(loot.repair), Hud.GOOD)
 	if loot.gold_max > 0:
 		var found := randi_range(loot.gold_min, loot.gold_max)
-		gold += found
+		captain.gold += found
 		hud.say("+%d gold" % found, Hud.GOLD)
+	if loot.good:
+		captain.stow(loot.good)
+		hud.say("+1 %s" % loot.good.display_name, Hud.GOOD)
+	if loot.has_scroll:
+		discoveries.open_bottle()
+	_save()

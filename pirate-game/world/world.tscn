@@ -4,6 +4,24 @@
 [ext_resource type="Script" path="res://world/island.gd" id="2"]
 [ext_resource type="Script" path="res://world/village.gd" id="3"]
 [ext_resource type="PackedScene" path="res://sea/rock.tscn" id="4"]
+[ext_resource type="Script" path="res://loot/good.gd" id="good"]
+[ext_resource type="Resource" path="res://loot/goods/sugar.tres" id="sugar"]
+[ext_resource type="Resource" path="res://loot/goods/rum.tres" id="rum"]
+[ext_resource type="Resource" path="res://loot/goods/spices.tres" id="spices"]
+[ext_resource type="Resource" path="res://loot/goods/silk.tres" id="silk"]
+[ext_resource type="Resource" path="res://loot/goods/pearl.tres" id="pearl"]
+[ext_resource type="Resource" path="res://loot/goods/ruby.tres" id="ruby"]
+[ext_resource type="Resource" path="res://loot/goods/idol.tres" id="idol"]
+[ext_resource type="Resource" path="res://loot/goods/skull.tres" id="skull"]
+[ext_resource type="Script" path="res://world/sights/temple.gd" id="sight_temple"]
+[ext_resource type="Script" path="res://world/sights/wreck.gd" id="sight_wreck"]
+[ext_resource type="Script" path="res://world/sights/volcano.gd" id="sight_volcano"]
+[ext_resource type="Script" path="res://world/sights/stones.gd" id="sight_stones"]
+[ext_resource type="Script" path="res://world/sights/camp.gd" id="sight_camp"]
+[ext_resource type="Script" path="res://world/sights/lagoon.gd" id="sight_lagoon"]
+[ext_resource type="Script" path="res://world/sights/skull.gd" id="sight_skull"]
+[ext_resource type="Resource" path="res://ship/brig.tres" id="brig"]
+[ext_resource type="Script" path="res://world/find.gd" id="find"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1")
@@ -23,6 +41,7 @@ bushes = 70
 [node name="Village" type="Node3D" parent="Saltwick"]
 script = ExtResource("3")
 about = "Whitewashed cottages under a striped lighthouse. A quiet place to start."
+wants = Array[ExtResource("good")]([ExtResource("silk"), ExtResource("spices")])
 landmark = 0
 house_count = 7
 
@@ -42,6 +61,7 @@ grass = Color(0.498, 0.6471, 0.2824, 1)
 [node name="Village" type="Node3D" parent="GannetCove"]
 script = ExtResource("3")
 about = "Farmers and fishers with a windmill on the hill. Things grow well here."
+wants = Array[ExtResource("good")]([ExtResource("rum"), ExtResource("pearl")])
 landmark = 1
 house_count = 8
 walls = Array[Color]([Color(0.9412, 0.8627, 0.6824, 1), Color(0.9137, 0.7843, 0.5725, 1), Color(0.9529, 0.902, 0.7961, 1)])
@@ -65,6 +85,7 @@ rock = Color(0.4667, 0.4392, 0.4157, 1)
 [node name="Village" type="Node3D" parent="PortEmber"]
 script = ExtResource("3")
 about = "Dark timber halls and a watchtower that never sleeps. It looks out on skeleton waters."
+wants = Array[ExtResource("good")]([ExtResource("sugar"), ExtResource("ruby"), ExtResource("skull")])
 landmark = 2
 house_count = 7
 walls = Array[Color]([Color(0.6627, 0.5294, 0.3765, 1), Color(0.5529, 0.4235, 0.2902, 1), Color(0.7255, 0.6275, 0.4863, 1)])
@@ -83,6 +104,13 @@ trees = 34
 bushes = 110
 grass = Color(0.3412, 0.5804, 0.2471, 1)
 
+[node name="Temple" type="Node3D" parent="ParrotKey"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -4)
+script = ExtResource("sight_temple")
+clearing = 12.0
+level = 13.0
+idol = ExtResource("idol")
+
 [node name="BrokenKeel" type="Node3D" parent="."]
 transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -330, 0, -290)
 script = ExtResource("2")
@@ -92,6 +120,13 @@ hill_height = 12.0
 shape_seed = 14
 palms = 36
 bushes = 50
+
+[node name="Wreck" type="Node3D" parent="BrokenKeel"]
+transform = Transform3D(0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, 0.258819, 10, 0, 50)
+script = ExtResource("sight_wreck")
+clearing = 6.0
+type = ExtResource("brig")
+inside = ExtResource("rum")
 
 [node name="MountCinder" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 470, 0, -330)
@@ -108,6 +143,12 @@ sand = Color(0.5608, 0.5216, 0.4706, 1)
 rock = Color(0.2941, 0.2706, 0.2667, 1)
 boulders = 22
 
+[node name="Volcano" type="Node3D" parent="MountCinder"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+script = ExtResource("sight_volcano")
+clearing = 18.0
+ruby = ExtResource("ruby")
+
 [node name="WhisperingStones" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -180, 0, 640)
 script = ExtResource("2")
@@ -120,6 +161,12 @@ trees = 14
 bushes = 80
 grass = Color(0.5255, 0.6471, 0.3451, 1)
 
+[node name="Stones" type="Node3D" parent="WhisperingStones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+script = ExtResource("sight_stones")
+clearing = 13.0
+level = 13.0
+
 [node name="CrabCay" type="Node3D" parent="."]
 transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, 330, 0, 700)
 script = ExtResource("2")
@@ -131,6 +178,12 @@ bay = 0.55
 palms = 44
 bushes = 40
 
+[node name="Camp" type="Node3D" parent="CrabCay"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -38, 0, 12)
+script = ExtResource("sight_camp")
+clearing = 8.0
+level = 7.0
+
 [node name="PearlLagoon" type="Node3D" parent="."]
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -800, 0, -420)
 script = ExtResource("2")
@@ -141,6 +194,14 @@ shape_seed = 31
 bay = 0.6
 palms = 46
 bushes = 44
+
+[node name="Lagoon" type="Node3D" parent="PearlLagoon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 30)
+script = ExtResource("sight_lagoon")
+clearing = 0.0
+clams = 5
+pearl = ExtResource("pearl")
+on_maps = false
 
 [node name="SkullRock" type="Node3D" parent="."]
 transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 760, 0, -700)
@@ -156,3 +217,9 @@ boulders = 26
 sand = Color(0.702, 0.6667, 0.5843, 1)
 grass = Color(0.4196, 0.4392, 0.3137, 1)
 rock = Color(0.4235, 0.4157, 0.4, 1)
+
+[node name="Skull" type="Node3D" parent="SkullRock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -36, 0, 37)
+script = ExtResource("sight_skull")
+clearing = 13.0
+level = 12.0

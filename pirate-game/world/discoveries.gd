@@ -1,0 +1,153 @@
+class_name Discoveries
+extends Node3D
+## Everything you can find on the islands: buried treasure, chests and pearls, the castaway,
+## the stone circle and the volcano.
+
+signal changed # your gold, cargo or scrolls are different now
+
+const GIFT_SECONDS := 240.0
+const CASTAWAY_LINES: Array[String] = [
+	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
+	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
+	"\"There's a gold idol on top of the old temple. I'd get it, but the stairs...\"",
+	"\"Mount Cinder has rubies in its crater. And lava. Mostly lava.\"",
+	"\"The Whispering Stones like to be listened to. Good for the wind, they say.\"",
+	"\"A trader pays best for what his village can't get. Ask around.\"",
+]
+
+## Seconds of good wind left from the stone circle.
+var gift_of_wind := 0.0
+
+var _world: World
+var _player: Player
+var _hud: Hud
+var _captain: Captain
+var _treasures: Array[Treasure] = []
+var _next_line := 0
+
+
+func set_up(world: World, player: Player, hud: Hud, captain: Captain) -> void:
+	_world = world
+	_player = player
+	_hud = hud
+	_captain = captain
+	# Forget scrolls for islands that have been renamed or removed.
+	captain.scrolls.assign(captain.scrolls.filter(func(scroll: Scroll) -> bool: return world.island_named(scroll.island) != null))
+	for find: Find in get_tree().get_nodes_in_group("finds"):
+		find.wanted.connect(_on_find_wanted)
+	for stones: Stones in get_tree().get_nodes_in_group("stones"):
+		stones.listened.connect(_on_stones_listened)
+	for camp: Camp in get_tree().get_nodes_in_group("camps"):
+		camp.visited.connect(_on_camp_visited)
+	refresh()
+
+
+func update(delta: float) -> void:
+	gift_of_wind = maxf(gift_of_wind - delta, 0.0)
+	if _player.is_aboard():
+		return
+	for volcano: Volcano in get_tree().get_nodes_in_group("volcanoes"):
+		if volcano.burns(_player.position):
+			_player.fling_from(volcano.global_position)
+			_hud.flash()
+			_hud.say("That's lava!", Hud.BAD)
+
+
+## Marks the ground with an X for every scroll you're carrying.
+func refresh() -> void:
+	for treasure: Treasure in _treasures.duplicate():
+		if treasure.scroll not in _captain.scrolls:
+			_treasures.erase(treasure)
+			treasure.queue_free()
+	for scroll in _captain.scrolls:
+		if _treasures.any(func(treasure: Treasure) -> bool: return treasure.scroll == scroll):
+			continue
+		var island := _world.island_named(scroll.island)
+		var treasure := Treasure.new()
+		treasure.scroll = scroll
+		treasure.transform = _resting_on(island, scroll.spot)
+		treasure.dug_up.connect(_on_dug_up)
+		_treasures.append(treasure)
+		add_child(treasure)
+
+
+## Shows the way to every treasure you have a scroll for.
+func compass_marks() -> Array[Dictionary]:
+	var marks: Array[Dictionary] = []
+	for treasure in _treasures:
+		var island := _world.island_named(treasure.scroll.island)
+		if World.flat_distance(_player.global_position, treasure.position) < 32.0:
+			marks.append({"at": treasure.position, "kind": Compass.Kind.TREASURE, "label": "X marks the spot"})
+		elif World.flat_distance(_player.global_position, island.position) > island.radius * 1.4:
+			marks.append({"at": island.position, "kind": Compass.Kind.TREASURE, "label": island.display_name})
+		# In between, you're on the island and need to read the scroll.
+	return marks
+
+
+func _resting_on(island: Island, spot: Vector3) -> Transform3D:
+	var up := Vector3(
+			island.ground(spot.x - 1.0, spot.z) - island.ground(spot.x + 1.0, spot.z), 2.0,
+			island.ground(spot.x, spot.z - 1.0) - island.ground(spot.x, spot.z + 1.0)).normalized()
+	var tilt := Basis(Quaternion(Vector3.UP, up))
+	return island.global_transform * Transform3D(tilt, island.on_ground(spot.x, spot.z))
+
+
+func _on_dug_up(treasure: Treasure) -> void:
+	_treasures.erase(treasure)
+	_captain.scrolls.erase(treasure.scroll)
+	var found := randi_range(Captain.TREASURE_MIN, Captain.TREASURE_MAX)
+	_captain.gold += found
+	_hud.say("Buried treasure! +%d gold" % found, Hud.GOLD, 4.0)
+	changed.emit()
+
+
+func _on_find_wanted(find: Find) -> void:
+	if find.has_scroll:
+		if not _give_scroll("A treasure map! Press M to read it."):
+			return
+	if find.good:
+		if not _captain.stow(find.good):
+			_hud.say("Your hold is full. Sell something first.", Hud.BAD)
+			return
+		_hud.say("+1 %s" % find.good.display_name, Hud.GOOD)
+	if find.gold_max > 0:
+		var found := randi_range(find.gold_min, find.gold_max)
+		_captain.gold += found
+		_hud.say("+%d gold" % found, Hud.GOLD)
+	find.vanish()
+	changed.emit()
+
+
+## Gives you a free scroll. Returns false if you're already carrying as many as you can.
+func _give_scroll(news: String) -> bool:
+	if _captain.scrolls.size() >= Captain.MAX_SCROLLS:
+		_hud.say("You can only carry %d scrolls." % Captain.MAX_SCROLLS, Hud.BAD)
+		return false
+	_captain.scrolls.append(_world.bury_treasure(_captain.scrolls))
+	refresh()
+	_hud.say(news, Hud.GOLD, 4.0)
+	return true
+
+
+## A bottle you fished out of the sea.
+func open_bottle() -> void:
+	if _captain.scrolls.size() < Captain.MAX_SCROLLS:
+		_give_scroll("A message in a bottle: it's a treasure map!")
+		return
+	_captain.gold += Captain.SCROLL_REFUND # no room for the map, but there's a coin or two inside
+	_hud.say("A bottle with %d gold in it" % Captain.SCROLL_REFUND, Hud.GOLD)
+
+
+func _on_stones_listened() -> void:
+	gift_of_wind = GIFT_SECONDS
+	_hud.say("The stones hum. The wind will favour your sails for a while.", Hud.GOOD, 4.0)
+
+
+func _on_camp_visited() -> void:
+	if not _captain.met_castaway and _captain.scrolls.size() < Captain.MAX_SCROLLS:
+		_captain.met_castaway = true
+		_give_scroll("\"A visitor! Take this map, I've no ship to use it.\"")
+		changed.emit()
+		return
+	_hud.say(CASTAWAY_LINES[_next_line], Hud.PLAIN, 5.0)
+	_next_line = (_next_line + 1) % CASTAWAY_LINES.size()
