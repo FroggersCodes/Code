@@ -10,7 +10,7 @@ const MOORING_SPEED := 6.5
 @export var first_ship: ShipType
 ## Where your progress is kept.
 @export var save_file := "user://captain.tres"
-## Hull lost when you hit a rock, for every metre per second you were going.
+## Hull lost when you hit a rock or a ship, for every metre per second you were going.
 @export var rock_damage := 2.2
 
 var state := State.CHOOSING
@@ -20,6 +20,7 @@ var moored_at: Village
 var _orbit := 0.6
 var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
+var _knows_cannons := false
 var _action := Callable() # what pressing E does right now
 var _spot: Spot # the thing on land it does it to
 var _held := 0.0 # seconds you've held E
@@ -31,6 +32,9 @@ var _held := 0.0 # seconds you've held E
 @onready var gangplank: MeshInstance3D = $Gangplank
 @onready var flotsam: Flotsam = $Flotsam
 @onready var discoveries: Discoveries = $Discoveries
+@onready var battle: Battle = $Battle
+@onready var gunner: Gunner = $Gunner
+@onready var skeletons: SkeletonFleet = $SkeletonFleet
 @onready var player: Player = $Player
 @onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: Hud = $UI/Hud
@@ -49,6 +53,7 @@ func _ready() -> void:
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)
 	discoveries.set_up(world, player, hud, captain)
+	skeletons.set_up(world)
 	_refit()
 	var plank := LowPoly.new()
 	plank.box(Vector3.ZERO, Vector3(0.85, 0.07, 1.0), Color("93704a"), LowPoly.PLANKS_X)
@@ -62,6 +67,9 @@ func _ready() -> void:
 	flotsam.taken.connect(_on_loot_taken)
 	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
+	battle.hit.connect(_on_ship_hit)
+	skeletons.noticed_you.connect(_on_noticed)
+	skeletons.sunk.connect(_on_skeleton_ship_sunk)
 	spawn_menu.village_picked.connect(_look_at_village)
 	spawn_menu.spawned.connect(spawn_at)
 	shipyard.ship_changed.connect(_refit)
@@ -104,9 +112,18 @@ func _process(delta: float) -> void:
 		State.SINKING:
 			ship.sink(delta)
 	ship.float_on(ocean, delta)
+	# They only chase a ship with someone alive on it.
+	var is_fair_game := state == State.PLAYING and player.is_aboard() and moored_at == null
+	skeletons.update(ship if is_fair_game else null, world, ocean, battle, flotsam, delta)
+	var ships: Array[Ship] = [ship]
+	ships.append_array(skeletons.ships())
+	battle.update(ships, world, ocean, delta)
 	if state == State.PLAYING:
 		_update_gangplank()
 		player.update(delta)
+		if player.is_aboard():
+			ship.make_way(ship.to_local(player.global_position), delta)
+		gunner.update(player, ship, skeletons.ships(), battle, hud, delta)
 		discoveries.update(delta)
 		_update_action(delta)
 		_update_hud()
@@ -116,7 +133,7 @@ func _process(delta: float) -> void:
 		_circle_ship(delta)
 	var eye := get_viewport().get_camera_3d().global_position
 	ocean.follow(eye)
-	ocean.show_ships([ship], eye)
+	ocean.show_ships(ships, eye)
 	ocean.show_rocks(world.rocks, eye)
 
 
@@ -208,14 +225,48 @@ func _sail(delta: float) -> void:
 		var damage := ceilf(impact * rock_damage)
 		damage_ship(damage, clampf(impact / 8.0, 0.2, 1.2))
 		hud.say("You hit a rock! -%d hull" % int(damage), Hud.BAD)
+	for other in skeletons.ships():
+		impact = Ship.push_apart(ship, other)
+		if impact > 2.0 and _rock_cooldown <= 0.0:
+			_rock_cooldown = 1.0
+			other.hurt(impact * rock_damage)
+			damage_ship(ceilf(impact * rock_damage * 0.6), clampf(impact / 8.0, 0.2, 1.2))
+			hud.say("You rammed them!", Hud.PLAIN)
 	flotsam.update(ship, ocean, captain.hold_is_full(), delta)
 
 
 func damage_ship(damage: float, jolt: float) -> void:
-	ship.hull -= damage
+	ship.hurt(damage)
+	_feel_a_hit(jolt)
+
+
+func _feel_a_hit(jolt: float) -> void:
 	if player.is_aboard():
 		player.shake(jolt)
 		hud.flash()
+
+
+func _on_ship_hit(target: Ship, _where: Vector3, _shooter: Ship) -> void:
+	if target == ship:
+		_feel_a_hit(0.4)
+
+
+func _on_noticed(_enemy: SkeletonShip) -> void:
+	hud.say("Skeletons! They've spotted you.", Hud.BAD, 3.0)
+	if not _knows_cannons:
+		_knows_cannons = true
+		hud.explain("Look out over the left or right side and click to fire your cannons.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
+
+
+func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
+	if state != State.PLAYING or ship.distance_to(enemy.position) > 260.0:
+		return
+	hud.say("She's going down! Grab what floats.", Hud.GOLD, 4.0)
+	for person in ship.people:
+		person.pose = Person.Pose.CHEER
+	await get_tree().create_timer(5.0, false).timeout
+	for person in ship.people:
+		person.pose = Person.Pose.STAND
 
 
 ## Returns how much the wind helps. Far from any island it stops you sailing further out.
@@ -239,6 +290,7 @@ func _hint(text: String) -> void:
 
 func _go_down() -> void:
 	state = State.SINKING
+	battle.clear()
 	hud.hide()
 	pause_menu.allowed = false
 	menu_camera.make_current()
@@ -428,9 +480,13 @@ func _resume_playing() -> void:
 func _update_hud() -> void:
 	hud.show_ship(ship, player.is_aboard())
 	hud.show_captain(captain)
+	hud.show_enemy(skeletons.hunter(ship) if player.is_aboard() else null)
 	var marks := discoveries.compass_marks()
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
+	for enemy: SkeletonShip in skeletons.ships():
+		if enemy.distance_to(player.global_position) < (450.0 if enemy.mood == SkeletonShip.Mood.HUNT else 300.0):
+			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": "Skeletons"})
 	if not player.is_aboard():
 		marks.append({"at": ship.position, "kind": Compass.Kind.SHIP, "label": "Your ship"})
 	hud.compass.point(player.global_position, _bearing(), marks)

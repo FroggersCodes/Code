@@ -38,27 +38,7 @@ func _build() -> void:
 		spot.y = _ground(spot.x, spot.z)
 		_hide_find(Find.Look.GEM, spot, angle).good = ruby
 
-	var puff := LowPoly.new(4)
-	puff.ball(Vector3.ZERO, Vector3.ONE * 10.0, Color.WHITE, 8, 0.14)
-	var smoke := CPUParticles3D.new()
-	smoke.mesh = puff.build()
-	smoke.material_override = preload("res://world/sights/smoke.tres")
-	smoke.amount = 44
-	smoke.lifetime = 22.0
-	smoke.preprocess = 22.0
-	smoke.direction = Vector3(0.25, 1.0, 0.1)
-	smoke.spread = 6.0
-	smoke.gravity = Vector3(0.12, 0.0, 0.04)
-	smoke.initial_velocity_min = 4.0
-	smoke.initial_velocity_max = 6.0
-	smoke.angle_max = 360.0
-	smoke.scale_amount_curve = Curve.new()
-	smoke.scale_amount_curve.add_point(Vector2(0.0, 0.3))
-	smoke.scale_amount_curve.add_point(Vector2(1.0, 1.0))
-	smoke.scale_amount_max = 2.6
-	smoke.color_ramp = Gradient.new()
-	smoke.color_ramp.colors = PackedColorArray([Color(0.5, 0.25, 0.16, 0.0), Color(0.36, 0.33, 0.33, 0.75), Color(0.6, 0.6, 0.62, 0.0)])
-	smoke.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	var smoke := Smoke.make(26.0, 5.0, 22.0, 44, Color("575253"))
 	smoke.position.y = _surface + 3.0
 	_add(smoke, "Smoke")
 

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://dq4cv8pf7ewjl" path="res://ship/ship.tscn" id="1"]
+[ext_resource type="Script" path="res://ship/skeleton_ship.gd" id="2"]
+[ext_resource type="Resource" path="res://ship/sloop.tres" id="3"]
+
+[node name="SkeletonShip" instance=ExtResource("1")]
+script = ExtResource("2")
+type = ExtResource("3")
+hull_color = Color(0.243, 0.278, 0.255, 1)
+sail_color = Color(0.478, 0.502, 0.439, 1)
+haunted = true
+crew = 2
+has_helmsman = true

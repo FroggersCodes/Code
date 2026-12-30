@@ -43,6 +43,16 @@ func island_named(island_name: String) -> Island:
 	return null
 
 
+## True if a ship can float here with `room` metres to spare around it.
+func is_open_sea(point: Vector3, room: float) -> bool:
+	if height_at(point) > -7.0:
+		return false
+	for rock in rocks:
+		if flat_distance(point, rock.position) < rock.radius + room:
+			return false
+	return true
+
+
 ## The island whose shore is closest.
 func nearest_island(point: Vector3) -> Island:
 	var best: Island = null

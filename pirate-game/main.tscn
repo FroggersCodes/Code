@@ -20,6 +20,13 @@
 [ext_resource type="PackedScene" path="res://ui/market.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://ui/map_shop.tscn" id="19"]
 [ext_resource type="PackedScene" path="res://ui/map_screen.tscn" id="20"]
+[ext_resource type="Script" path="res://combat/battle.gd" id="21"]
+[ext_resource type="Script" path="res://combat/gunner.gd" id="22"]
+[ext_resource type="Script" path="res://sea/skeleton_fleet.gd" id="23"]
+[ext_resource type="Script" path="res://sea/skeleton_patrol.gd" id="24"]
+[ext_resource type="PackedScene" path="res://ship/skeleton_ship.tscn" id="25"]
+[ext_resource type="Resource" path="res://ship/brig.tres" id="26"]
+[ext_resource type="Resource" path="res://loot/goods/skull.tres" id="27"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.184, 0.514, 0.769, 1)
@@ -69,6 +76,7 @@ script = ExtResource("3")
 [node name="World" parent="." instance=ExtResource("8")]
 
 [node name="Ship" parent="." instance=ExtResource("5")]
+crew = 1
 
 [node name="Gangplank" type="MeshInstance3D" parent="."]
 
@@ -83,6 +91,45 @@ bottle_scene = ExtResource("16")
 
 [node name="Discoveries" type="Node3D" parent="."]
 script = ExtResource("17")
+
+[node name="Battle" type="Node3D" parent="."]
+script = ExtResource("21")
+
+[node name="Gunner" type="Node" parent="."]
+script = ExtResource("22")
+
+[node name="SkeletonFleet" type="Node3D" parent="."]
+script = ExtResource("23")
+ship_scene = ExtResource("25")
+chest_scene = ExtResource("6")
+crate_scene = ExtResource("15")
+skull = ExtResource("27")
+
+[node name="WestPatrol" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -560, 0, -90)
+script = ExtResource("24")
+type = ExtResource("14")
+
+[node name="SouthPatrol" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 0, 400)
+script = ExtResource("24")
+type = ExtResource("14")
+
+[node name="EastPatrol" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 800, 0, -90)
+script = ExtResource("24")
+type = ExtResource("14")
+
+[node name="SkullRockPatrol" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 590, 0, -560)
+script = ExtResource("24")
+title = "Dread brig"
+type = ExtResource("26")
+reach = 150.0
+minutes_until_back = 7.0
+gold_min = 90
+gold_max = 130
+skulls = 2
 
 [node name="Player" parent="." instance=ExtResource("13")]
 

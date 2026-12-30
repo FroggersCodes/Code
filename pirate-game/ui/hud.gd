@@ -12,6 +12,7 @@ var _flash_tween: Tween
 var _help_tween: Tween
 
 @onready var compass: Compass = %Compass
+@onready var reticle: Reticle = %Reticle
 @onready var _ship_status: Control = %ShipStatus
 @onready var _hull_bar: ProgressBar = %HullBar
 @onready var _hull_text: Label = %HullText
@@ -44,6 +45,14 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 	_hull_bar.self_modulate = GOOD if share > 0.35 else BAD
 	_hull_text.text = "Hull %d / %d" % [ceili(ship.hull), roundi(ship.max_hull())]
 	_sail_text.text = "Sails %d%%" % roundi(ship.sails * 100.0)
+
+
+## The skeleton ship that's after you. Pass null when there isn't one.
+func show_enemy(enemy: SkeletonShip) -> void:
+	%Enemy.visible = enemy != null
+	if enemy:
+		%EnemyName.text = enemy.patrol.title
+		%EnemyBar.value = enemy.hull / enemy.max_hull()
 
 
 func show_captain(captain: Captain) -> void:

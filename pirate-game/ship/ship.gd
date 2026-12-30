@@ -6,6 +6,8 @@ extends Node3D
 
 signal rebuilt
 
+enum Crew { NONE, SAILORS, SKELETONS }
+
 const SAIL_SPEED := 0.6 # how fast sails go up and down, in full sails per second
 const RUDDER_SPEED := 2.2
 const ACCELERATION := 1.9
@@ -31,6 +33,13 @@ const WAKE_POINTS := 16
 		haunted = value
 		_rebuild()
 
+@export var crew := Crew.NONE:
+	set(value):
+		crew = value
+		_rebuild()
+## Puts someone at the wheel. Yours is empty because that's your job.
+@export var has_helmsman := false
+
 # Upgrades, from 0 to 3.
 var hull_level := 0
 var sail_level := 0
@@ -44,6 +53,7 @@ var heading := 0.0 # radians, 0 faces -Z
 var wind_help := 1.0 # above 1 with the wind behind you
 var anchored := false
 var wake: Array[Vector3] = [] # x, z and age in seconds of points behind the ship
+var people: Array[Person] = []
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _turn := 0.0
@@ -52,12 +62,23 @@ var _pitch := 0.0
 var _roll := 0.0
 var _sunk := 0.0
 var _busy := false
+var _smoke: Smoke
+var _fire: Fire
 
 @onready var model: ShipModel = $Model
 @onready var lantern: OmniLight3D = $Lantern
 
 
 func _ready() -> void:
+	_smoke = Smoke.make(4.6, 2.4, 4.5, 40, Color("3c3a3a"))
+	_smoke.local_coords = false
+	_smoke.preprocess = 0.0
+	_smoke.emitting = false
+	add_child(_smoke)
+	_fire = Fire.new()
+	_fire.size = 1.5
+	_fire.visible = false
+	add_child(_fire)
 	_rebuild()
 
 
@@ -82,6 +103,50 @@ func top_speed() -> float:
 ## Cannons on each side.
 func guns() -> int:
 	return type.guns + gun_level
+
+
+func hurt(amount: float) -> void:
+	hull = maxf(hull - amount, 0.0)
+
+
+## The crew steps aside when you walk up to them. `feet` is where you are on deck.
+func make_way(feet: Vector3, delta: float) -> void:
+	for i in people.size():
+		if i >= model.crew_spots.size() or people[i].pose == Person.Pose.STEER:
+			continue
+		var wanted := model.crew_spots[i]
+		var away := (wanted - feet) * Vector3(1, 0, 1)
+		if away.length() < 0.85:
+			wanted = feet + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * 0.85
+			wanted = model.keep_on_deck(wanted, 0.25)
+			wanted.y = model.floor_at(wanted)
+		people[i].position = people[i].position.lerp(wanted, 1.0 - exp(-7.0 * delta))
+
+
+## True if something at this point would hit the hull.
+func is_hit_by(point: Vector3) -> bool:
+	var top := type.deck_height + ShipModel.RAIL_HEIGHT + type.stern_deck_height * 0.5
+	return point.y > position.y - 1.5 and point.y < position.y + top and distance_to(point) < type.beam * 0.5 + 0.35
+
+
+## Stops two ships sailing through each other. Returns how hard they hit.
+static func push_apart(a: Ship, b: Ship) -> float:
+	var a_ends := a._keel_ends()
+	var b_ends := b._keel_ends()
+	var closest := Geometry2D.get_closest_points_between_segments(a_ends[0], a_ends[1], b_ends[0], b_ends[1])
+	var gap := Vector3(closest[0].x - closest[1].x, 0.0, closest[0].y - closest[1].y)
+	var overlap := (a.type.beam + b.type.beam) * 0.5 - gap.length()
+	if overlap <= 0.0:
+		return 0.0
+	var out := gap.normalized() if gap.length() > 0.01 else (a.position - b.position).normalized()
+	var impact := maxf((b.velocity() - a.velocity()).dot(out), 0.0)
+	var share := 0.0 if a.anchored else 1.0 if b.anchored else 0.5 # a moored ship stays where it is
+	a.position += out * overlap * share
+	b.position -= out * overlap * (1.0 - share)
+	if impact > 1.0:
+		a.speed *= 0.5
+		b.speed *= 0.5
+	return impact
 
 
 ## A whole, stationary ship at a new place. Heading 0 faces -Z.
@@ -142,6 +207,9 @@ func float_on(ocean: Ocean, delta: float) -> void:
 	model.set_sails(sails)
 	model.set_wheel(rudder)
 	_leave_wake(delta)
+	var health := hull / max_hull()
+	_smoke.emitting = health < 0.5 and _sunk < 3.0 and visible
+	_fire.visible = health < 0.25 and _sunk < 3.0
 
 
 func sink(delta: float) -> void:
@@ -183,6 +251,12 @@ func outline() -> PackedVector3Array:
 	return points
 
 
+func _keel_ends() -> PackedVector2Array:
+	var half := forward() * (type.length - type.beam) * 0.5
+	return PackedVector2Array([
+			Vector2(position.x - half.x, position.z - half.z), Vector2(position.x + half.x, position.z + half.z)])
+
+
 func _leave_wake(delta: float) -> void:
 	for i in wake.size():
 		wake[i].z += delta
@@ -208,6 +282,30 @@ func _rebuild() -> void:
 		return
 	model.build(type, hull_color, sail_color, guns(), haunted)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
+	_add_crew()
+	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)
+	_fire.position = _smoke.position - Vector3.UP * 0.3
 	lantern.position = model.lantern
 	lantern.light_color = Color("5dffb0") if haunted else Color("ffcf7a")
 	rebuilt.emit()
+
+
+func _add_crew() -> void:
+	for person in people:
+		person.free()
+	people.clear()
+	if crew == Crew.NONE:
+		return
+	var kind := Person.Kind.SKELETON if crew == Crew.SKELETONS else Person.Kind.SAILOR
+	var first_seed := randi() % 1000 if has_helmsman else 40 # your own crew always looks the same
+	for i in mini(type.masts + 1, model.crew_spots.size()):
+		var person := Person.make(kind, first_seed + i, Person.Pose.HAUL if i == 1 else Person.Pose.STAND)
+		person.position = model.crew_spots[i]
+		person.rotation.y = -PI * 0.5 * signf(person.position.x) + 0.4 * i if i != 1 else 0.0
+		people.append(person)
+	if has_helmsman:
+		var helmsman := Person.make(kind, first_seed + 9, Person.Pose.STEER)
+		helmsman.position = model.eye + Vector3(0.0, -ShipModel.EYE_HEIGHT, -0.5)
+		people.append(helmsman)
+	for person in people:
+		add_child(person)

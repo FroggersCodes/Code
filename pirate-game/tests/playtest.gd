@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 ## Add the name of one test, like "-- voyage", to run only that one.
 
-const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights"]
+const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking"]
 
 var main: Node
 var failures := 0
@@ -250,7 +250,104 @@ func sights() -> void:
 	_check(main.player.velocity.y > 2.0, "lava throws you out")
 
 
+## Finds a skeleton ship, fights it with real clicks, and picks up what it drops.
+func battle() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	captain.upgrades.hull = 1 # a fair fight, not a new player's first one
+	main._refit()
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	main.ship.place(enemy.position + Vector3(150.0, 0.0, 0.0), 0.0)
+	_check(await _until(func() -> bool: return enemy.mood == SkeletonShip.Mood.HUNT, 5.0), "skeletons notice you when you're close")
+	_check(main.hud.get_node("%Enemy").visible, "you can see its health")
+	var hits := [0, 0]
+	main.battle.hit.connect(func(target: Ship, _where: Vector3, _shooter: Ship) -> void: hits[int(target == main.ship)] += 1)
+	var frames := 0
+	while enemy.mood != SkeletonShip.Mood.SINK and main.state == main.State.PLAYING and frames < 30 * 200:
+		_fight(enemy)
+		frames += 1
+		await process_frame
+	_release_keys()
+	print("  sank it in %d seconds: %d hits on them, %d on us, hull left %d" % [frames / 30, hits[0], hits[1], main.ship.hull])
+	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink a skeleton ship")
+	_check(hits[1] > 0, "they fight back")
+	var wreckage: Vector3 = enemy.position
+	var gold := captain.gold
+	for item: Loot in main.flotsam.loot.duplicate():
+		if is_instance_valid(item) and World.flat_distance(item.position, wreckage) < 30.0:
+			await _sail_to(item.position, 5.0, 60.0)
+			await _wait(20)
+	_check(captain.gold >= gold + enemy.patrol.gold_min, "it drops a chest worth grabbing (+%d gold)" % (captain.gold - gold))
+	_check(captain.cargo.has(main.skeletons.skull), "it drops a cursed skull")
+	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
+	main.skeletons._waiting[enemy.patrol] = 0.0
+	await _wait(3)
+	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood == SkeletonShip.Mood.PATROL, "another one turns up later")
+
+
+## Lets the skeletons win, and checks you only lose your cargo. Then runs away from one.
+func sinking() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	captain.gold = 200
+	captain.stow(main.skeletons.skull)
+	captain.buy_scroll(main.world.bury_treasure(captain.scrolls))
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	main.ship.place(enemy.position + Vector3(90.0, 0.0, 0.0), 0.0)
+	var seconds := [0.0]
+	_check(await _until(func() -> bool:
+		seconds[0] += 1.0 / 30.0
+		return main.state == main.State.SINKING, 200.0), "skeletons can sink you")
+	print("  they sank a ship that didn't fight back in %d seconds" % seconds[0])
+	_check(await _until(func() -> bool: return main.state == main.State.CHOOSING, 10.0), "then you choose a village again")
+	_check(captain.cargo.is_empty() and captain.gold == 185 and captain.scrolls.size() == 1, "you lose your cargo but keep the rest")
+
+	await _set_sail()
+	enemy = main.skeletons._ships[0]
+	enemy.place(main.villages()[0].harbor() + Vector3(330.0, 0.0, -60.0), 0.0)
+	enemy.patrol.position = enemy.position
+	main.ship.place(enemy.position + Vector3(-60.0, 0.0, 0.0), PI * 0.5)
+	_check(await _until(func() -> bool: return enemy.mood == SkeletonShip.Mood.HUNT, 5.0), "it hunts you")
+	_check(await _sail_to(main.villages()[0].harbor(), 60.0, 60.0), "you can get away")
+	_check(await _until(func() -> bool: return enemy.mood == SkeletonShip.Mood.PATROL, 5.0), "they leave you alone near a village")
+
+
 # --- Playing with the real keys -------------------------------------------------------
+
+func _set_sail() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	await _get_to_wheel()
+	_hold("move_forward", true)
+	await _wait(10)
+	_hold("move_forward", false)
+
+
+## One frame of fighting: get side-on at a good distance, look at them and click.
+func _fight(enemy: Ship) -> void:
+	var ship: Ship = main.ship
+	var to := (enemy.position - ship.position) * Vector3(1, 0, 1)
+	var away := to.length()
+	to /= away
+	var side_on := to.cross(Vector3.UP)
+	if side_on.dot(ship.forward()) < 0.0:
+		side_on = -side_on
+	var course := side_on + to * clampf((away - 60.0) / 45.0, -0.8, 1.6)
+	_steer(Pilot.way_around(ship, ship.position + course.normalized() * 70.0, main.world))
+	_hold("move_forward", true)
+	_face(enemy.position)
+	main.player.pitch = -4.0
+	_hold("fire", Engine.get_process_frames() % 10 < 5)
+
+
+func _until(done: Callable, seconds: float) -> bool:
+	for i in int(seconds * 30.0):
+		if done.call():
+			return true
+		await process_frame
+	return false
+
+
 
 func _get_to_wheel() -> void:
 	await _press_for("Board your ship")
@@ -308,28 +405,14 @@ func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 		if World.flat_distance(ship.position, goal) < close:
 			_release_keys()
 			return true
-		_steer(_way_around(goal))
+		var next := Pilot.way_around(ship, goal, main.world)
+		# Too close to turn that sharply? Sail on a bit before coming round.
+		if World.flat_distance(ship.position, next) < 45.0 and absf(ship.forward().signed_angle_to(next - ship.position, Vector3.DOWN)) > 0.8:
+			next = ship.position + ship.forward() * 50.0
+		_steer(next)
 		await process_frame
 	_release_keys()
 	return false
-
-
-func _way_around(goal: Vector3) -> Vector3:
-	var ship: Ship = main.ship
-	var to := goal - ship.position
-	to.y = 0.0
-	var ahead := to.normalized()
-	for thing: Node3D in main.world.islands + main.world.rocks:
-		var size: float = thing.radius * 1.35 + 24.0 if thing is Island else thing.radius + 9.0
-		var from_ship: Vector3 = thing.position - ship.position
-		var along := from_ship.dot(ahead)
-		if along < 0.0 or along > minf(to.length(), 60.0 + size) or World.flat_distance(goal, thing.position) < size:
-			continue
-		var side: Vector3 = ahead * along - from_ship
-		side.y = 0.0
-		if side.length() < size:
-			return thing.position + (side.normalized() if side.length() > 0.1 else ahead.cross(Vector3.UP)) * (size + 6.0)
-	return goal
 
 
 func _steer(goal: Vector3) -> void:

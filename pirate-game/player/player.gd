@@ -24,8 +24,11 @@ var mode := Mode.FOOT
 var swimming := false
 var frozen := false # true while a menu is open
 var digging := false # true while you're holding E to dig
-## Where you're looking, in degrees. Measured from the ship's bow when you're aboard.
-var yaw := 0.0
+## Where you're looking, in degrees from -180 to 180. Measured from the ship's bow when
+## you're aboard. Left is positive.
+var yaw := 0.0:
+	set(value):
+		yaw = wrapf(value, -180.0, 180.0)
 var pitch := 0.0
 
 var _ship: Ship
@@ -75,7 +78,7 @@ func leave_wheel() -> void:
 ## Puts you on deck at a spot measured in the ship's own space.
 func board(where: Vector3) -> void:
 	if mode == Mode.FOOT:
-		yaw = wrapf(yaw - rad_to_deg(_ship.heading), -180.0, 180.0)
+		yaw -= rad_to_deg(_ship.heading)
 	mode = Mode.DECK
 	swimming = false
 	velocity = Vector3.ZERO
@@ -125,7 +128,7 @@ func update(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw = wrapf(yaw - event.screen_relative.x * sensitivity, -180.0, 180.0)
+		yaw -= event.screen_relative.x * sensitivity
 		pitch = clampf(pitch - event.screen_relative.y * sensitivity, -80.0, 80.0)
 
 

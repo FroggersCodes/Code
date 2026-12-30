@@ -1,0 +1,139 @@
+class_name Battle
+extends Node3D
+## Fires cannons, and looks after every cannonball until it hits something.
+
+signal fired(where: Vector3)
+signal splashed(where: Vector3)
+signal hit(ship: Ship, where: Vector3, shooter: Ship)
+
+const SPEED := 62.0 # metres per second
+const GRAVITY := 9.8
+const RANGE := 150.0
+const RIPPLE := 0.12 # seconds between one cannon and the next
+
+
+class Shot: # a cannon that's about to fire
+	var ship: Ship
+	var muzzle := Vector3.ZERO
+	var target := Vector3.ZERO
+	var target_velocity := Vector3.ZERO
+	var damage := 0.0
+	var spread := 0.0
+	var wait := 0.0
+
+
+class Ball:
+	var node: Node3D
+	var velocity := Vector3.ZERO
+	var shooter: Ship
+	var damage := 0.0
+
+
+var _shots: Array[Shot] = []
+var _balls: Array[Ball] = []
+var _ball_mesh: ArrayMesh
+
+
+func _ready() -> void:
+	var shape := LowPoly.new()
+	shape.ball(Vector3.ZERO, Vector3.ONE * 0.42, Color("1d1f22"), 7)
+	_ball_mesh = shape.build()
+
+
+## Fires every cannon on one side of a ship: 1 is the right side, -1 the left. The crew aims
+## ahead of a moving target. `spread` is how badly they aim, in radians.
+func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector3, damage: float, spread: float) -> void:
+	var order := range(ship.model.muzzles.size())
+	order.shuffle()
+	for i in order.size():
+		var shot := Shot.new()
+		shot.ship = ship
+		shot.muzzle = ship.model.muzzles[order[i]] * Vector3(side, 1.0, 1.0)
+		shot.target = target
+		shot.target_velocity = target_velocity
+		shot.damage = damage
+		shot.spread = spread
+		shot.wait = i * RIPPLE * randf_range(0.8, 1.2)
+		_shots.append(shot)
+
+
+func update(ships: Array[Ship], world: World, ocean: Ocean, delta: float) -> void:
+	for shot: Shot in _shots.duplicate():
+		shot.wait -= delta
+		if shot.wait <= 0.0:
+			_shots.erase(shot)
+			_fire(shot)
+	var steps := ceili(SPEED * delta / 1.2) # small steps, so fast balls can't skip through a hull
+	for ball: Ball in _balls.duplicate():
+		for i in steps:
+			ball.velocity.y -= GRAVITY * delta / steps
+			ball.node.position += ball.velocity * delta / steps
+			if _has_landed(ball, ships, world, ocean):
+				_balls.erase(ball)
+				ball.node.queue_free()
+				break
+
+
+func clear() -> void:
+	for ball in _balls:
+		ball.node.queue_free()
+	_balls.clear()
+	_shots.clear()
+
+
+func _fire(shot: Shot) -> void:
+	if not is_instance_valid(shot.ship) or shot.ship.hull <= 0.0:
+		return
+	var from := shot.ship.to_global(shot.muzzle)
+	var ball := Ball.new()
+	ball.velocity = _launch(from, shot.target + shot.target_velocity * -shot.wait, shot.target_velocity, shot.spread)
+	ball.shooter = shot.ship
+	ball.damage = shot.damage
+	ball.node = MeshInstance3D.new()
+	ball.node.mesh = _ball_mesh
+	ball.node.material_override = LowPoly.PAINT
+	ball.node.position = from
+	add_child(ball.node)
+	_balls.append(ball)
+	Burst.smoke(self, from, ball.velocity.normalized())
+	fired.emit(from)
+
+
+## The speed and direction that makes a ball come down on a target.
+func _launch(from: Vector3, target: Vector3, target_velocity: Vector3, spread: float) -> Vector3:
+	var aim := target
+	for i in 3: # where will they be by the time it gets there?
+		aim = target + target_velocity * World.flat_distance(from, aim) / (SPEED * 0.97)
+	var away := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
+	var distance := maxf(away.length(), 1.0)
+	var square := SPEED * SPEED
+	var inside := square * square - GRAVITY * (GRAVITY * distance * distance + 2.0 * (aim.y - from.y) * square)
+	var angle := atan2(square - sqrt(maxf(inside, 0.0)), GRAVITY * distance)
+	angle += randf_range(-spread, spread) * 0.3
+	var direction := away.normalized().rotated(Vector3.UP, randf_range(-spread, spread))
+	return (direction * cos(angle) + Vector3.UP * sin(angle)) * SPEED
+
+
+func _has_landed(ball: Ball, ships: Array[Ship], world: World, ocean: Ocean) -> bool:
+	var where := ball.node.position
+	for ship in ships:
+		if ship != ball.shooter and ship.is_hit_by(where):
+			Burst.splinters(self, where, -ball.velocity.normalized())
+			ship.hurt(ball.damage)
+			hit.emit(ship, where, ball.shooter)
+			return true
+	if where.y > 40.0:
+		return false
+	for rock in world.rocks:
+		if where.distance_squared_to(rock.position) < rock.radius * rock.radius:
+			Burst.dust(self, where, Color("8d877a"))
+			return true
+	var ground := world.height_at(where)
+	if where.y < ground:
+		Burst.dust(self, where, Color("b79c6b"))
+		return true
+	if where.y < ocean.height_at(where):
+		Burst.splash(self, where)
+		splashed.emit(where)
+		return true
+	return false

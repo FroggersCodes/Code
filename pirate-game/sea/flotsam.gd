@@ -34,6 +34,13 @@ func clear() -> void:
 	loot.clear()
 
 
+## Puts something in the sea at a place, like the cargo of a ship you've sunk.
+func drop(item: Loot, where: Vector3) -> void:
+	item.position = Vector3(where.x, 0.0, where.z)
+	loot.append(item)
+	add_child(item)
+
+
 func update(ship: Ship, ocean: Ocean, hold_is_full: bool, delta: float) -> void:
 	_forget_far_things(ship)
 	for scene in stock:
@@ -72,10 +79,7 @@ func _top_up(scene: PackedScene, wanted: int, ship: Ship) -> bool:
 	spot.y = 0.0
 	if not _is_clear(spot):
 		return false
-	var item: Loot = scene.instantiate()
-	item.position = spot
-	loot.append(item)
-	add_child(item)
+	drop(scene.instantiate(), spot)
 	return true
 
 
