@@ -143,6 +143,11 @@ func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, r
 	return on_ground(0.0, 0.0)
 
 
+## False on steep ground and where there's a tree or a boulder.
+func is_walkable(x: float, z: float) -> bool:
+	return steepness(x, z) < 0.6 and not _is_by_a_tree(Vector2(x, z), 0.8)
+
+
 func _is_by_a_tree(spot: Vector2, room: float) -> bool:
 	for trunk in _trunks:
 		if trunk.distance_to(spot) < room:

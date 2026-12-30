@@ -2,7 +2,7 @@ class_name Compass
 extends Control
 ## The strip at the top that shows which way you're facing and where things are.
 
-enum Kind { VILLAGE, TREASURE, SHIP, SKELETON }
+enum Kind { VILLAGE, TREASURE, SHIP, SKELETON, LOOT }
 
 const VIEW := 130.0 # degrees shown across the strip
 const PAPER := Color("f7edd6")
@@ -11,6 +11,7 @@ const COLORS: Dictionary[Kind, Color] = {
 	Kind.TREASURE: Color("ff6b52"),
 	Kind.SHIP: Color("8fd8ff"),
 	Kind.SKELETON: Color("5dffb0"),
+	Kind.LOOT: Color("e8c08a"),
 }
 const POINTS: Array[String] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -81,6 +82,10 @@ func _draw_mark(kind: Kind, at: Vector2) -> void:
 		Kind.SHIP: # a sail and a hull
 			draw_colored_polygon([at + Vector2(0, -9), at + Vector2(7, 1), at + Vector2(0, 1)], color)
 			draw_colored_polygon([at + Vector2(-8, 3), at + Vector2(8, 3), at + Vector2(5, 8), at + Vector2(-5, 8)], color)
+		Kind.LOOT: # a crate
+			draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), color)
+			draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), dark, 1.5)
+			draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), dark, false, 1.5)
 		Kind.SKELETON:
 			draw_circle(at + Vector2(0, -2), 6.5, color)
 			draw_rect(Rect2(at + Vector2(-3.5, 2), Vector2(7, 5)), color)

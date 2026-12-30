@@ -119,7 +119,7 @@ func _has_landed(ball: Ball, ships: Array[Ship], world: World, ocean: Ocean) -> 
 	for ship in ships:
 		if ship != ball.shooter and ship.is_hit_by(where):
 			Burst.splinters(self, where, -ball.velocity.normalized())
-			ship.hurt(ball.damage)
+			ship.hurt(ball.damage, ball.shooter)
 			hit.emit(ship, where, ball.shooter)
 			return true
 	if where.y > 40.0:

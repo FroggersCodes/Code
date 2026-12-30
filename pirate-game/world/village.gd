@@ -26,6 +26,8 @@ var pier_start := 0.0
 var pier_end := 0.0
 ## Where each house's front door is, and the ground in front of the shops.
 var doors: Array[Vector3] = []
+## Things people have to walk around: x, z and radius.
+var blocks: Array[Vector3] = []
 var center := Vector3.ZERO
 var trader_spot := Transform3D.IDENTITY
 var map_spot := Transform3D.IDENTITY
@@ -40,6 +42,7 @@ func build_on(on_island: Island) -> void:
 	add_to_group("villages")
 	island = on_island
 	doors.clear()
+	blocks.clear()
 	_random.seed = island.shape_seed
 	_model = LowPoly.new(island.shape_seed)
 	center = island.on_ground(0.0, island.village_z())
@@ -76,6 +79,14 @@ func price_of(good: Good) -> int:
 
 func harbor() -> Vector3:
 	return to_global(Vector3(0.0, 0.0, pier_end))
+
+
+## The height people walk at, counting the pier as ground.
+func floor_at(x: float, z: float) -> float:
+	var height := island.ground(x, z)
+	if absf(x) < PIER_WIDTH * 0.5 and z > pier_start - 2.5:
+		height = maxf(height, lerpf(island.ground(0.0, pier_start - 2.5), PIER_HEIGHT, minf((z - pier_start + 2.5) / 2.5, 1.0)))
+	return height
 
 
 func is_on_pier(point: Vector3, margin: float) -> bool:
@@ -121,6 +132,7 @@ func _add_pier() -> void:
 	for i in 3:
 		_model.place = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(PIER_WIDTH * -0.5 + 0.2, PIER_HEIGHT, pier_end - 3.0 - i * 15.0))
 		Buildings.lamp_post(_model)
+	island.add_part(Lamp.make(Vector3(0.0, PIER_HEIGHT + 2.6, pier_end - 11.0), 17.0), "Lamp")
 	_model.place = Transform3D.IDENTITY
 	for spot: Vector2 in [Vector2(-1.3, 8.0), Vector2(-1.25, 9.1), Vector2(-1.3, 24.0)]:
 		var foot_of_barrel := Vector3(spot.x, PIER_HEIGHT, pier_start + spot.y)
@@ -159,6 +171,8 @@ func _add_shops() -> void:
 	shipwright_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.5))
 	island.keep_clear(12.5, pier_start, 5.0)
 
+	island.add_part(Lamp.make(Vector3(0.0, 5.0, z), 17.0), "Lamp")
+
 	# Boats pulled up on the sand, and fish drying.
 	for i in 3:
 		var x := -11.0 - i * 4.2
@@ -186,6 +200,10 @@ func _add_houses() -> void:
 		Buildings.house(_model, size, walls[i % walls.size()], roofs[i % roofs.size()], trimmings[i % trimmings.size()])
 		_solid(Vector3(0.0, 0.4 + size.y * 0.5, 0.0), size + Vector3(0.3, 1.5, 0.3))
 		doors.append(_model.place * Vector3(-size.x * 0.225, 0.0, size.z * 0.5 + 1.6))
+		if i % 2 == 0:
+			var smoke := Smoke.make(1.7, 1.5, 6.0, 14, Color("b9b6b0"))
+			smoke.position = _model.place * Vector3(size.x * 0.275, size.y + size.z * 0.74, size.z * -0.225)
+			island.add_part(smoke, "Smoke")
 		for side: float in [-1.0, 1.0]:
 			if _random.randf() < 0.5:
 				Buildings.barrel(_model, Vector3(side * (size.x * 0.5 + 0.6), 0.0, size.z * 0.4))
@@ -199,7 +217,11 @@ func _add_landmark() -> void:
 	var spot := direction.normalized() * away
 	_stand(spot.x, spot.y, 0.0, center.z + 30.0)
 	match landmark:
-		Landmark.LIGHTHOUSE: Buildings.lighthouse(_model)
+		Landmark.LIGHTHOUSE:
+			Buildings.lighthouse(_model)
+			var beam := LightBeam.new()
+			beam.position = _model.place * Vector3(0.0, 14.3, 0.0)
+			island.add_part(beam, "LightBeam")
 		Landmark.WINDMILL:
 			Buildings.windmill(_model, walls[0], roofs[0])
 			var blades := LowPoly.new()
@@ -223,15 +245,20 @@ func _add_square() -> void:
 	round_well.radius = 1.1
 	round_well.height = 2.0
 	island.add_solid(round_well, Transform3D(Basis.IDENTITY, center + Vector3.UP * 0.8))
+	blocks.append(Vector3(center.x, center.z, 1.3))
 	for i in 4:
 		var angle := TAU * (i + 0.5) / 4.0
 		var spot := Vector2(sin(angle) * 11.0, center.z + cos(angle) * 11.0)
 		_stand(spot.x, spot.y, 0.0, center.z)
 		Buildings.lamp_post(_model)
+		blocks.append(Vector3(spot.x, spot.y, 0.2))
+	island.add_part(Lamp.make(center + Vector3(0.0, 4.2, 0.0), 24.0, 2.6), "Lamp")
 	for i in 5: # crates and barrels dotted about
 		var angle := _random.randf_range(1.2, 5.0)
 		var spot := island.on_ground(sin(angle) * 16.0, center.z + cos(angle) * 16.0)
 		_model.place = Transform3D(Basis(Vector3.UP, angle), spot)
 		Buildings.barrel(_model, Vector3.ZERO)
 		Buildings.crate(_model, Vector3(0.95, 0.35, 0.1), 0.7)
+		var middle := _model.place * Vector3(0.45, 0.0, 0.0)
+		blocks.append(Vector3(middle.x, middle.z, 1.1))
 	island.keep_clear(0.0, center.z, 20.0)

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://dyarv66oncc6w"]
 
 [ext_resource type="Script" path="res://loot/loot.gd" id="1"]
-[ext_resource type="Shader" path="res://loot/beam.gdshader" id="2"]
 
 [sub_resource type="StandardMaterial3D" id="wood"]
 albedo_color = Color(0.42, 0.24, 0.12, 1)
@@ -37,21 +36,6 @@ size = Vector3(0.18, 1.04, 1.28)
 
 [sub_resource type="BoxMesh" id="lock"]
 size = Vector3(0.36, 0.42, 0.12)
-
-[sub_resource type="ShaderMaterial" id="beam_material"]
-render_priority = 0
-shader = ExtResource("2")
-shader_parameter/beam_color = Color(1, 0.66, 0.05, 1)
-shader_parameter/strength = 0.9
-
-[sub_resource type="CylinderMesh" id="beam_mesh"]
-top_radius = 0.7
-bottom_radius = 0.7
-height = 1.0
-radial_segments = 16
-rings = 1
-cap_top = false
-cap_bottom = false
 
 [node name="Chest" type="Node3D"]
 script = ExtResource("1")
@@ -94,9 +78,3 @@ mesh = SubResource("strap")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.63)
 material_override = SubResource("gold")
 mesh = SubResource("lock")
-
-[node name="Beam" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 26, 0, 0, 0, 1, 0, 13, 0)
-material_override = SubResource("beam_material")
-cast_shadow = 0
-mesh = SubResource("beam_mesh")

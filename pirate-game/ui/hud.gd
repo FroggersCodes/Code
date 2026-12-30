@@ -47,6 +47,11 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 	_sail_text.text = "Sails %d%%" % roundi(ship.sails * 100.0)
 
 
+func show_wind(wind: Vector2, ship: Ship, tailwind: float) -> void:
+	%WindDial.show_wind(wind, ship, tailwind)
+	%WindText.text = "Wind behind you" if tailwind > 0.5 else "Wind against you" if tailwind < -0.45 else "Wind from the side"
+
+
 ## The skeleton ship that's after you. Pass null when there isn't one.
 func show_enemy(enemy: SkeletonShip) -> void:
 	%Enemy.visible = enemy != null

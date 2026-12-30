@@ -12,5 +12,6 @@ type = ExtResource("4")
 script = ExtResource("2")
 
 [node name="Lantern" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.77, 0.45, 1)
 light_energy = 0.0
-omni_range = 13.0
+omni_range = 15.0

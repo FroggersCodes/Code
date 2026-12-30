@@ -21,6 +21,7 @@ var _orbit := 0.6
 var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
+var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
 var _spot: Spot # the thing on land it does it to
 var _held := 0.0 # seconds you've held E
@@ -35,6 +36,9 @@ var _held := 0.0 # seconds you've held E
 @onready var battle: Battle = $Battle
 @onready var gunner: Gunner = $Gunner
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
+@onready var merchants: Merchants = $Merchants
+@onready var folk: Folk = $Folk
+@onready var wildlife: Wildlife = $Wildlife
 @onready var player: Player = $Player
 @onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: Hud = $UI/Hud
@@ -53,7 +57,10 @@ func _ready() -> void:
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)
 	discoveries.set_up(world, player, hud, captain)
-	skeletons.set_up(world)
+	skeletons.set_up(world, weather)
+	merchants.set_up(world, weather)
+	folk.set_up(world)
+	wildlife.set_up(world)
 	_refit()
 	var plank := LowPoly.new()
 	plank.box(Vector3.ZERO, Vector3(0.85, 0.07, 1.0), Color("93704a"), LowPoly.PLANKS_X)
@@ -68,8 +75,14 @@ func _ready() -> void:
 	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
 	battle.hit.connect(_on_ship_hit)
+	weather.storm_coming.connect(func() -> void: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
+	merchants.called_for_help.connect(func(other: MerchantShip) -> void:
+		if state == State.PLAYING and player.is_aboard() and moored_at == null and ship.distance_to(other.position) < 330.0:
+			hud.say("A merchant is under attack! Help them and they'll pay you.", Hud.GOLD, 4.5))
+	merchants.hailed.connect(func(_ship: MerchantShip) -> void:
+		_hint(["\"Ahoy there!\"", "\"Fair winds, captain!\"", "\"Mind the skeletons!\""].pick_random()))
 	spawn_menu.village_picked.connect(_look_at_village)
 	spawn_menu.spawned.connect(spawn_at)
 	shipyard.ship_changed.connect(_refit)
@@ -106,17 +119,27 @@ func _refit() -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1) # don't leap ahead after a stutter
 	ocean.advance(delta)
+	weather.update(get_viewport().get_camera_3d().global_position, state == State.PLAYING, delta)
 	match state:
 		State.PLAYING:
 			_sail(delta)
 		State.SINKING:
 			ship.sink(delta)
 	ship.float_on(ocean, delta)
-	# They only chase a ship with someone alive on it.
-	var is_fair_game := state == State.PLAYING and player.is_aboard() and moored_at == null
-	skeletons.update(ship if is_fair_game else null, world, ocean, battle, flotsam, delta)
+	# They only chase you while you're alive and aboard, and merchants while you're there to see it.
+	var targets := merchants.ships().filter(func(other: Ship) -> bool: return other.distance_to(player.global_position) < 450.0)
+	if state == State.PLAYING and player.is_aboard() and moored_at == null:
+		targets.append(ship)
+	skeletons.update(targets, world, ocean, battle, flotsam, delta)
+	merchants.update(ship if state == State.PLAYING else null, skeletons, battle, flotsam, world, ocean, delta)
 	var ships: Array[Ship] = [ship]
 	ships.append_array(skeletons.ships())
+	ships.append_array(merchants.ships())
+	for enemy in skeletons.ships():
+		for merchant in merchants.ships():
+			Ship.push_apart(enemy, merchant)
+	for each in ships:
+		each.model.set_wind(weather.wind)
 	battle.update(ships, world, ocean, delta)
 	if state == State.PLAYING:
 		_update_gangplank()
@@ -125,6 +148,8 @@ func _process(delta: float) -> void:
 			ship.make_way(ship.to_local(player.global_position), delta)
 		gunner.update(player, ship, skeletons.ships(), battle, hud, delta)
 		discoveries.update(delta)
+		folk.update(player, delta)
+		wildlife.update(player, ship, ocean, delta)
 		_update_action(delta)
 		_update_hud()
 		if ship.hull <= 0.0:
@@ -214,7 +239,7 @@ func _sail(delta: float) -> void:
 	if not player.is_aboard():
 		ship.anchored = true # man overboard! The crew stops the ship.
 		sail_input = -1.0
-	ship.wind_help = _edge_of_the_map() * (1.25 if discoveries.gift_of_wind > 0.0 else 1.0)
+	ship.wind_help = _edge_of_the_map() * (1.25 if discoveries.gift_of_wind > 0.0 else weather.push(ship))
 	ship.steer(sail_input, turn_input, delta)
 	var speed := ship.speed
 	if world.keep_afloat(ship) and speed > 2.0:
@@ -232,7 +257,28 @@ func _sail(delta: float) -> void:
 			other.hurt(impact * rock_damage)
 			damage_ship(ceilf(impact * rock_damage * 0.6), clampf(impact / 8.0, 0.2, 1.2))
 			hud.say("You rammed them!", Hud.PLAIN)
+	for other in merchants.ships():
+		impact = Ship.push_apart(ship, other)
+		if impact > 2.0 and _rock_cooldown <= 0.0:
+			_rock_cooldown = 1.0
+			damage_ship(ceilf(impact * rock_damage * 0.6), clampf(impact / 8.0, 0.2, 1.2))
+			hud.say("\"Watch where you're going!\"", Hud.PLAIN)
 	flotsam.update(ship, ocean, captain.hold_is_full(), delta)
+	_keep_a_lookout(delta)
+
+
+## Your crew shouts when something's floating nearby.
+func _keep_a_lookout(delta: float) -> void:
+	_lookout_rest -= delta
+	if _lookout_rest > 0.0 or not player.is_aboard():
+		return
+	var item := flotsam.spotted(ship.position)
+	if not item:
+		return
+	_lookout_rest = 30.0
+	var angle := rad_to_deg(ship.forward().signed_angle_to(item.position - ship.position, Vector3.DOWN))
+	var where := "dead ahead" if absf(angle) < 25.0 else "behind us" if absf(angle) > 135.0 else "off to the right" if angle > 0.0 else "off to the left"
+	hud.say("\"Something floating, %s!\"" % where, Hud.PLAIN, 3.5)
 
 
 func damage_ship(damage: float, jolt: float) -> void:
@@ -246,9 +292,11 @@ func _feel_a_hit(jolt: float) -> void:
 		hud.flash()
 
 
-func _on_ship_hit(target: Ship, _where: Vector3, _shooter: Ship) -> void:
+func _on_ship_hit(target: Ship, _where: Vector3, shooter: Ship) -> void:
 	if target == ship:
 		_feel_a_hit(0.4)
+	elif target is MerchantShip and shooter == ship:
+		hud.say("Hold your fire! That's a merchant ship.", Hud.BAD, 3.0)
 
 
 func _on_noticed(_enemy: SkeletonShip) -> void:
@@ -261,7 +309,13 @@ func _on_noticed(_enemy: SkeletonShip) -> void:
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 	if state != State.PLAYING or ship.distance_to(enemy.position) > 260.0:
 		return
-	hud.say("She's going down! Grab what floats.", Hud.GOLD, 4.0)
+	if enemy.prey is MerchantShip and enemy.prey.hull > 0.0 and enemy.last_hit_by == ship:
+		var thanks := randi_range(30, 50)
+		captain.gold += thanks
+		_save()
+		hud.say("\"Thank you, captain!\" The merchant pays you %d gold." % thanks, Hud.GOLD, 5.0)
+	else:
+		hud.say("She's going down! Grab what floats.", Hud.GOLD, 4.0)
 	for person in ship.people:
 		person.pose = Person.Pose.CHEER
 	await get_tree().create_timer(5.0, false).timeout
@@ -401,13 +455,13 @@ func _foot_action() -> String:
 func _nearest_spot() -> Spot:
 	var best: Spot = null
 	var best_score := INF
-	var eye := player.camera.global_position
 	var look := player.look_direction()
 	for spot: Spot in get_tree().get_nodes_in_group("spots"):
 		var to := spot.global_position - player.global_position
 		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree():
 			continue
-		var score := to.length() - 1.5 * look.dot((spot.global_position - eye).normalized())
+		var facing := (look * Vector3(1, 0, 1)).normalized().dot((to * Vector3(1, 0, 1)).normalized())
+		var score := to.length() - 2.0 * facing
 		if score < best_score:
 			best_score = score
 			best = spot
@@ -479,14 +533,22 @@ func _resume_playing() -> void:
 
 func _update_hud() -> void:
 	hud.show_ship(ship, player.is_aboard())
+	hud.show_wind(weather.wind, ship, weather.tailwind(ship))
 	hud.show_captain(captain)
 	hud.show_enemy(skeletons.hunter(ship) if player.is_aboard() else null)
 	var marks := discoveries.compass_marks()
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
+	for other: MerchantShip in merchants.ships():
+		if other.hunter and other.distance_to(player.global_position) < 450.0:
+			marks.append({"at": other.position, "kind": Compass.Kind.SHIP, "label": "Merchant in trouble"})
 	for enemy: SkeletonShip in skeletons.ships():
 		if enemy.distance_to(player.global_position) < (450.0 if enemy.mood == SkeletonShip.Mood.HUNT else 300.0):
 			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": "Skeletons"})
+	if player.is_aboard() and not moored_at:
+		for item in flotsam.loot:
+			if World.flat_distance(item.position, ship.position) < Flotsam.SIGHT:
+				marks.append({"at": item.position, "kind": Compass.Kind.LOOT, "label": "Something floating"})
 	if not player.is_aboard():
 		marks.append({"at": ship.position, "kind": Compass.Kind.SHIP, "label": "Your ship"})
 	hud.compass.point(player.global_position, _bearing(), marks)

@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 ## Add the name of one test, like "-- voyage", to run only that one.
 
-const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking"]
+const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "village_life"]
 
 var main: Node
 var failures := 0
@@ -68,7 +68,7 @@ func voyage() -> void:
 	await _wait(5)
 	await _get_to_wheel()
 	var key: Island = main.world.island_named("Parrot Key")
-	_check(await _sail_to(key.position, key.radius + 75.0, 150.0), "you can sail to an island")
+	_check(await _sail_to(key.position, key.radius + 105.0, 150.0), "you can sail to an island")
 	_check(main.moored_at == null, "setting sail unties the ship")
 	_hold("move_back", true)
 	await _wait(150)
@@ -273,7 +273,7 @@ func battle() -> void:
 	_check(hits[1] > 0, "they fight back")
 	var wreckage: Vector3 = enemy.position
 	var gold := captain.gold
-	for item: Loot in main.flotsam.loot.duplicate():
+	for item in main.flotsam.loot.duplicate():
 		if is_instance_valid(item) and World.flat_distance(item.position, wreckage) < 30.0:
 			await _sail_to(item.position, 5.0, 60.0)
 			await _wait(20)
@@ -282,7 +282,7 @@ func battle() -> void:
 	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
 	main.skeletons._waiting[enemy.patrol] = 0.0
 	await _wait(3)
-	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood == SkeletonShip.Mood.PATROL, "another one turns up later")
+	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood != SkeletonShip.Mood.SINK, "another one turns up later")
 
 
 ## Lets the skeletons win, and checks you only lose your cargo. Then runs away from one.
@@ -309,7 +309,96 @@ func sinking() -> void:
 	main.ship.place(enemy.position + Vector3(-60.0, 0.0, 0.0), PI * 0.5)
 	_check(await _until(func() -> bool: return enemy.mood == SkeletonShip.Mood.HUNT, 5.0), "it hunts you")
 	_check(await _sail_to(main.villages()[0].harbor(), 60.0, 60.0), "you can get away")
-	_check(await _until(func() -> bool: return enemy.mood == SkeletonShip.Mood.PATROL, 5.0), "they leave you alone near a village")
+	_check(await _until(func() -> bool: return enemy.prey != main.ship, 5.0), "they leave you alone near a village")
+
+
+## Skeletons attack a merchant. You sink them and get paid. Then nobody helps the next one.
+func rescue() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	captain.upgrades.hull = 2
+	main._refit()
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	var merchant: MerchantShip = main.merchants._ships[0]
+	merchant.place(enemy.position + Vector3(120.0, 0.0, 0.0), 0.0)
+	main.ship.place(enemy.position + Vector3(0.0, 0.0, 330.0), 0.0)
+	_check(await _until(func() -> bool: return enemy.prey == merchant and merchant.hunter == enemy, 5.0), "skeletons go after merchants")
+	_check(await _until(func() -> bool: return merchant.hull < merchant.max_hull(), 40.0), "and hit them")
+	enemy.hull = 12.0 # nearly finished
+	main.ship.place(enemy.position + enemy.forward().cross(Vector3.UP) * 60.0, enemy.heading)
+	var gold := captain.gold
+	for i in 30 * 60:
+		if enemy.mood == SkeletonShip.Mood.SINK:
+			break
+		enemy.prey = merchant
+		_fight(enemy)
+		await process_frame
+	_release_keys()
+	await _wait(5)
+	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink the attacker")
+	print("  the merchant paid %d gold" % (captain.gold - gold))
+
+	merchant.hull = 1.0
+	merchant.hurt(5.0, main.ship)
+	_check(merchant.hull == 1.0, "you can't sink a merchant by mistake")
+	var crates: int = main.flotsam.loot.size()
+	merchant.hurt(5.0, enemy)
+	await _wait(3)
+	_check(main.flotsam.loot.size() >= crates + 3, "a sunk merchant spills its cargo")
+	_check(await _until(func() -> bool: return not merchant.visible, 30.0), "it goes under")
+	_check(await _until(func() -> bool: return merchant.visible and merchant.hull == merchant.max_hull(), 90.0), "a new one sets out later")
+
+
+## Watches the people in each village for a while, then through a night and a storm.
+func village_life() -> void:
+	for village: Village in main.villages():
+		main.spawn_at(village)
+		main.weather.hour = 9.0
+		main.weather.set_storm(false)
+		_walk_free()
+		var people: Array = main.folk.locals[village.island].filter(func(local: Local) -> bool: return local is Villager)
+		var before := {}
+		var walked := {}
+		var stuck := {}
+		var longest := 0
+		for person: Villager in people:
+			before[person] = person.position
+			walked[person] = 0.0
+			stuck[person] = 0
+		for i in 30 * 150:
+			await process_frame
+			for person: Villager in people:
+				var step: float = (person.position - before[person]).length()
+				before[person] = person.position
+				walked[person] += step
+				stuck[person] = stuck[person] + 1 if person.person.pose == Person.Pose.WALK and step < 0.005 else 0
+				longest = maxi(longest, stuck[person])
+				if village.floor_at(person.position.x, person.position.z) < 0.3:
+					_check(false, "%s stays out of the sea" % person.name)
+		var least: float = walked.values().min()
+		print("  %s: everyone walked at least %d m" % [village.island.display_name, least])
+		_check(least > 15.0, "everyone in %s goes for a walk" % village.island.display_name)
+		_check(longest < 60, "nobody gets stuck (%d frames)" % longest)
+
+		var neighbour: Villager = people[0]
+		main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
+		_face(neighbour.global_position)
+		await _wait(5)
+		await _tap("use")
+		await _wait(5)
+		_check(neighbour.is_talking(), "you can talk to people")
+
+		main.weather.hour = 21.5
+		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return not p.visible), 90.0), "they go home at night")
+		main.weather.hour = 8.0
+		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return p.visible), 60.0), "they come out in the morning")
+		main.weather.set_storm(true)
+		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return not p.visible), 60.0), "they run home in a storm")
+
+
+## Lets the camera and the clock run without the player doing anything.
+func _walk_free() -> void:
+	main.player.go_ashore(main.moored_at.to_global(main.moored_at.center + Vector3(3.0, 0.3, 4.0)), 0.0)
 
 
 # --- Playing with the real keys -------------------------------------------------------

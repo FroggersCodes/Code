@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://dq4cv8pf7ewjl" path="res://ship/ship.tscn" id="1"]
+[ext_resource type="Script" path="res://sea/merchant_ship.gd" id="2"]
+
+[node name="MerchantShip" instance=ExtResource("1")]
+script = ExtResource("2")
+crew = 1
+has_helmsman = true

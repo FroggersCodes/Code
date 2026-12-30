@@ -36,11 +36,12 @@ var _shape: LowPoly
 var _sails: Array[MeshInstance3D] = []
 var _wheel: MeshInstance3D
 var _flag: Node3D
+var _flag_color := Color.BLACK
 var _posts: Array[Vector3] = [] # x, z, radius of things you can't walk through
 
 
 ## Throws away the old model and builds a new one. `guns` is the number on each side.
-func build(type: ShipType, paint: Color, cloth: Color, guns: int, haunted := false) -> void:
+func build(type: ShipType, paint: Color, cloth: Color, guns: int, haunted := false, flag := Color.BLACK) -> void:
 	for child in get_children():
 		child.free()
 	_sails.clear()
@@ -49,6 +50,7 @@ func build(type: ShipType, paint: Color, cloth: Color, guns: int, haunted := fal
 	crew_spots.clear()
 	_type = type
 	_haunted = haunted
+	_flag_color = flag
 	if haunted:
 		_wood = Color("4b4a42")
 		_dark_wood = Color("2a2c2a")
@@ -407,8 +409,8 @@ func _add_flag(top: Vector3) -> void:
 		cloth.sway = length * 0.12 * b
 		cloth.quad(Vector3(0.0, -length * 0.1 * a, -length * a), Vector3(0.0, -length * 0.1 * b, -length * b),
 				Vector3(0.0, -length * (0.55 - 0.05 * b), -length * b), Vector3(0.0, -length * (0.55 - 0.05 * a), -length * a),
-				FLAG, Vector3.RIGHT)
-	for side: float in [-1.0, 1.0]:
+				FLAG if _flag_color == Color.BLACK else _flag_color if i % 2 == 0 else Color("efe8d4"), Vector3.RIGHT)
+	for side: float in [-1.0, 1.0] if _flag_color == Color.BLACK else []: # skull and crossbones
 		var x := 0.02 * side
 		var middle := Vector3(x, -length * 0.27, -length * 0.45)
 		cloth.sway = length * 0.06

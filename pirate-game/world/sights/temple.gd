@@ -51,3 +51,7 @@ func _build() -> void:
 	island.keep_clear(position.x, position.z, 10.0)
 	var before := transform * Vector3(0.0, 0.0, foot.z)
 	island.keep_clear(before.x, before.z, 5.0)
+
+
+func _ready() -> void:
+	add_to_group("temples")

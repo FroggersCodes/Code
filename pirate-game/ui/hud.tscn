@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
 [ext_resource type="Script" path="res://ui/compass.gd" id="3"]
 [ext_resource type="Script" path="res://ui/reticle.gd" id="4"]
+[ext_resource type="Script" path="res://ui/wind_dial.gd" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="message"]
 content_margin_left = 20.0
@@ -119,6 +120,26 @@ layout_mode = 2
 theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
 theme_override_constants/outline_size = 7
 text = "Sails 50%"
+
+[node name="WindRow" type="HBoxContainer" parent="ShipStatus"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="WindDial" type="Control" parent="ShipStatus/WindRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5")
+
+[node name="WindText" type="Label" parent="ShipStatus/WindRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 7
+text = "Wind behind you"
 
 [node name="Compass" type="Control" parent="."]
 unique_name_in_owner = true

@@ -33,6 +33,8 @@ const WAKE_POINTS := 16
 		haunted = value
 		_rebuild()
 
+## Black flies the skull and crossbones.
+@export var flag := Color.BLACK
 @export var crew := Crew.NONE:
 	set(value):
 		crew = value
@@ -54,6 +56,7 @@ var wind_help := 1.0 # above 1 with the wind behind you
 var anchored := false
 var wake: Array[Vector3] = [] # x, z and age in seconds of points behind the ship
 var people: Array[Person] = []
+var last_hit_by: Ship # whose cannonball it was
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _turn := 0.0
@@ -105,8 +108,9 @@ func guns() -> int:
 	return type.guns + gun_level
 
 
-func hurt(amount: float) -> void:
+func hurt(amount: float, by: Ship = null) -> void:
 	hull = maxf(hull - amount, 0.0)
+	last_hit_by = by
 
 
 ## The crew steps aside when you walk up to them. `feet` is where you are on deck.
@@ -160,6 +164,7 @@ func place(where: Vector3, new_heading: float) -> void:
 	rudder = 0.0
 	speed = 0.0
 	anchored = false
+	last_hit_by = null
 	_sunk = 0.0
 	wake.clear()
 
@@ -206,6 +211,8 @@ func float_on(ocean: Ocean, delta: float) -> void:
 
 	model.set_sails(sails)
 	model.set_wheel(rudder)
+	lantern.visible = Weather.darkness > 0.02
+	lantern.light_energy = 1.7 * Weather.darkness
 	_leave_wake(delta)
 	var health := hull / max_hull()
 	_smoke.emitting = health < 0.5 and _sunk < 3.0 and visible
@@ -280,7 +287,7 @@ func _flat(vector: Vector3) -> Vector3:
 func _rebuild() -> void:
 	if _busy or not is_node_ready() or type == null:
 		return
-	model.build(type, hull_color, sail_color, guns(), haunted)
+	model.build(type, hull_color, sail_color, guns(), haunted, flag)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_add_crew()
 	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)

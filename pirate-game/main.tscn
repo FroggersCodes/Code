@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c0v337c32v1k6"]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
-[ext_resource type="Script" path="res://sea/weather.gd" id="2"]
+[ext_resource type="PackedScene" path="res://sky/weather.tscn" id="2"]
 [ext_resource type="Script" path="res://sea/ocean.gd" id="3"]
 [ext_resource type="Script" path="res://sea/flotsam.gd" id="4"]
 [ext_resource type="PackedScene" path="res://ship/ship.tscn" id="5"]
@@ -27,48 +27,19 @@
 [ext_resource type="PackedScene" path="res://ship/skeleton_ship.tscn" id="25"]
 [ext_resource type="Resource" path="res://ship/brig.tres" id="26"]
 [ext_resource type="Resource" path="res://loot/goods/skull.tres" id="27"]
-
-[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
-sky_top_color = Color(0.184, 0.514, 0.769, 1)
-sky_horizon_color = Color(0.847, 0.925, 0.933, 1)
-sky_curve = 0.22
-ground_bottom_color = Color(0.047, 0.373, 0.447, 1)
-ground_horizon_color = Color(0.847, 0.925, 0.933, 1)
-sun_angle_max = 12.0
-
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_material")
-
-[sub_resource type="Environment" id="environment"]
-background_mode = 2
-sky = SubResource("sky")
-ambient_light_source = 2
-ambient_light_color = Color(0.86, 0.93, 1, 1)
-ambient_light_energy = 0.5
-fog_enabled = true
-fog_mode = 1
-fog_light_color = Color(0.847, 0.925, 0.933, 1)
-fog_density = 1.0
-fog_sky_affect = 0.0
-fog_depth_begin = 110.0
-fog_depth_end = 1900.0
+[ext_resource type="Script" path="res://people/folk.gd" id="28"]
+[ext_resource type="Script" path="res://sea/merchants.gd" id="29"]
+[ext_resource type="PackedScene" path="res://sea/merchant_ship.tscn" id="30"]
+[ext_resource type="Script" path="res://ship/ship_type.gd" id="31"]
+[ext_resource type="Resource" path="res://ship/galleon.tres" id="32"]
+[ext_resource type="Script" path="res://wildlife/wildlife.gd" id="33"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
 first_ship = ExtResource("14")
 
-[node name="Weather" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "ocean")]
-environment = SubResource("environment")
-script = ExtResource("2")
-sun = NodePath("../Sun")
+[node name="Weather" parent="." node_paths=PackedStringArray("ocean") instance=ExtResource("2")]
 ocean = NodePath("../Ocean")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.81915206, -0.32898995, 0.46984634, 0, 0.81915206, 0.57357645, -0.57357645, -0.46984634, 0.6710101, 0, 30, 0)
-light_color = Color(1, 0.93, 0.8, 1)
-light_energy = 0.72
-shadow_enabled = true
-directional_shadow_max_distance = 90.0
 
 [node name="Ocean" type="Node3D" parent="."]
 script = ExtResource("3")
@@ -130,6 +101,18 @@ minutes_until_back = 7.0
 gold_min = 90
 gold_max = 130
 skulls = 2
+
+[node name="Merchants" type="Node3D" parent="."]
+script = ExtResource("29")
+ship_scene = ExtResource("30")
+crate_scene = ExtResource("15")
+types = Array[ExtResource("31")]([ExtResource("26"), ExtResource("14"), ExtResource("32")])
+
+[node name="Folk" type="Node3D" parent="."]
+script = ExtResource("28")
+
+[node name="Wildlife" type="Node3D" parent="."]
+script = ExtResource("33")
 
 [node name="Player" parent="." instance=ExtResource("13")]
 

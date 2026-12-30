@@ -13,10 +13,12 @@ const SAFE_WATER := 230.0 # they don't dare come this close to a village
 @export var skull: Good
 
 var _ships: Array[SkeletonShip] = []
+var _weather: Weather
 var _waiting: Dictionary[SkeletonPatrol, float] = {} # seconds until a sunk ship is back
 
 
-func set_up(world: World) -> void:
+func set_up(world: World, weather: Weather) -> void:
+	_weather = weather
 	for patrol: SkeletonPatrol in get_children():
 		var ship: SkeletonShip = ship_scene.instantiate()
 		ship.type = patrol.type
@@ -36,21 +38,19 @@ func ships() -> Array[Ship]:
 	return afloat
 
 
-## The closest ship that's after you, or null.
+## The closest skeleton ship that's after someone, or null.
 func hunter(prey: Ship) -> SkeletonShip:
 	var closest: SkeletonShip = null
 	for ship: SkeletonShip in ships():
-		if ship.mood == SkeletonShip.Mood.HUNT and (closest == null
+		if ship.mood == SkeletonShip.Mood.HUNT and ship.prey == prey and (closest == null
 				or ship.distance_to(prey.position) < closest.distance_to(prey.position)):
 			closest = ship
 	return closest
 
 
-## `prey` is your ship, or null when they should leave you alone.
-func update(prey: Ship, world: World, ocean: Ocean, battle: Battle, flotsam: Flotsam, delta: float) -> void:
-	for village: Village in get_tree().get_nodes_in_group("villages"):
-		if prey and World.flat_distance(prey.position, village.island.position) < SAFE_WATER:
-			prey = null
+## `targets` is every ship they're allowed to go after.
+func update(targets: Array[Ship], world: World, ocean: Ocean, battle: Battle, flotsam: Flotsam, delta: float) -> void:
+	targets = targets.filter(_is_out_at_sea)
 	for ship in _ships:
 		if not ship.visible:
 			_waiting[ship.patrol] -= delta
@@ -69,8 +69,16 @@ func update(prey: Ship, world: World, ocean: Ocean, battle: Battle, flotsam: Flo
 			_spill(ship, flotsam)
 			sunk.emit(ship)
 		else:
-			ship.think(prey, world, battle, delta)
+			ship.wind_help = SkeletonShip.HASTE * _weather.push(ship)
+			ship.think(targets, world, battle, delta)
 		ship.float_on(ocean, delta)
+
+
+func _is_out_at_sea(ship: Ship) -> bool:
+	for village: Village in get_tree().get_nodes_in_group("villages"):
+		if World.flat_distance(ship.position, village.island.position) < SAFE_WATER:
+			return false
+	return true
 
 
 func _spill(ship: SkeletonShip, flotsam: Flotsam) -> void:

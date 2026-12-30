@@ -1,6 +1,7 @@
 class_name SkeletonShip
 extends Ship
-## A ship crewed by skeletons. It wanders around its patrol, and attacks if you sail close.
+## A ship crewed by skeletons. It wanders around its patrol, and attacks you or a merchant
+## that sails close.
 
 signal noticed_you
 
@@ -18,37 +19,65 @@ const HASTE := 0.86 # a little slower than your ship, so you can get away
 
 var mood := Mood.PATROL
 var patrol: SkeletonPatrol
+var prey: Ship # who it's after
 
 var _goal := Vector3.INF
 var _loading := 0.0
+var _is_chasing := false
 
 
-## Decides what to do and does it. `prey` is null when there's nobody to chase.
-func think(prey: Ship, world: World, battle: Battle, delta: float) -> void:
+## Decides what to do and does it. `targets` is everyone it could go after.
+func think(targets: Array[Ship], world: World, battle: Battle, delta: float) -> void:
 	_loading -= delta
-	wind_help = HASTE
+	var before := prey
+	prey = _pick(targets)
 	var away := World.flat_distance(position, prey.position) if prey else INF
 	if mood == Mood.PATROL and away < sight:
 		mood = Mood.HUNT
 		_loading = 2.0
-		noticed_you.emit()
+		before = null
 	elif mood == Mood.HUNT and (away > sight * 1.8 or World.flat_distance(position, patrol.position) > patrol.reach + 420.0):
 		mood = Mood.PATROL
 		_goal = Vector3.INF
+
+	if mood == Mood.HUNT and prey != before and not prey is MerchantShip:
+		noticed_you.emit()
 
 	if mood == Mood.PATROL:
 		if _goal == Vector3.INF or World.flat_distance(position, _goal) < 35.0:
 			_goal = patrol.random_spot(world)
 		_sail_for(_goal, 0.55, world, delta)
-	elif away > GUN_RANGE * 0.85:
-		# Head for where you're going, not where you are.
+	elif _should_chase(away):
+		# Head for where they're going, not where they are.
 		_sail_for(prey.position + prey.velocity() * minf(away / 14.0, 7.0), 1.0, world, delta)
 	else:
-		_fight(prey, away, world, battle, delta)
+		_fight(away, world, battle, delta)
 
 
-## Turns side-on to you, drifting in or out to stay at a good range, and fires.
-func _fight(prey: Ship, away: float, world: World, battle: Battle, delta: float) -> void:
+## They close in on someone who's running before they turn to shoot.
+func _should_chase(away: float) -> bool:
+	var running := prey.velocity().dot((prey.position - position).normalized()) > 3.0
+	if away > GUN_RANGE * 0.85:
+		_is_chasing = true
+	elif away < GOOD_RANGE or not running:
+		_is_chasing = false
+	return _is_chasing
+
+
+## The closest target. Merchants are easier pickings, but you look like more fun.
+func _pick(targets: Array[Ship]) -> Ship:
+	var best: Ship = null
+	var closest := INF
+	for target in targets:
+		var away := World.flat_distance(position, target.position) * (1.0 if target is MerchantShip else 0.6)
+		if away < closest:
+			closest = away
+			best = target
+	return best
+
+
+## Turns side-on to them, drifting in or out to stay at a good range, and fires.
+func _fight(away: float, world: World, battle: Battle, delta: float) -> void:
 	var to := (prey.position - position) * Vector3(1, 0, 1) / maxf(away, 0.1)
 	var side_on := to.cross(Vector3.UP)
 	if side_on.dot(forward()) < 0.0:

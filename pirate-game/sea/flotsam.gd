@@ -10,6 +10,7 @@ signal no_room
 const NEAR := 190.0 # new things appear this far away or more
 const FAR := 260.0
 const FORGET := 320.0 # anything further away than this is removed
+const SIGHT := 200.0 # how far your lookout can see
 const REACH := 2.8 # how close loot has to be to the hull
 
 ## What floats about, and how many of each are around you.
@@ -39,6 +40,15 @@ func drop(item: Loot, where: Vector3) -> void:
 	item.position = Vector3(where.x, 0.0, where.z)
 	loot.append(item)
 	add_child(item)
+
+
+## The closest thing you haven't been told about yet, if it's within sight.
+func spotted(from: Vector3) -> Loot:
+	for item in loot:
+		if not item.was_spotted and World.flat_distance(item.position, from) < SIGHT:
+			item.was_spotted = true
+			return item
+	return null
 
 
 func update(ship: Ship, ocean: Ocean, hold_is_full: bool, delta: float) -> void:
