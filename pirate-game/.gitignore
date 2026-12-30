@@ -1,0 +1,6 @@
+# Godot's cache. It rebuilds this whenever you open the project.
+.godot/
+/android/
+
+# Exported builds
+/builds/
