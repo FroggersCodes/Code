@@ -11,12 +11,12 @@ uniform vec3 sand = vec3(0.8, 0.7, 0.5);
 uniform vec3 grass = vec3(0.4, 0.6, 0.3);
 uniform vec3 rock = vec3(0.5, 0.5, 0.45);
 uniform vec3 path = vec3(0.6, 0.5, 0.35);
+uniform float path_look = 20.0; // which picture paths use: dirt or cobbles
 
 const float PLAIN = 0.0;
 const float ROCK = 4.0;
 const float SAND = 18.0;
 const float TURF = 19.0;
-const float DIRT = 20.0;
 
 varying vec3 world;
 varying vec3 out_way;
@@ -49,7 +49,7 @@ void fragment() {
 	// How much there is of each. The rougher the picture, the more ragged the edges.
 	vec3 turf_look = texture(surfaces, vec3(p / 2.2, TURF)).rgb;
 	vec3 sand_look = texture(surfaces, vec3(p / 3.0, SAND)).rgb;
-	vec3 dirt_look = texture(surfaces, vec3(p / 2.6, DIRT)).rgb;
+	vec3 dirt_look = texture(surfaces, vec3(p / 2.6, path_look)).rgb;
 	float steep = 1.0 - smoothstep(0.66, 0.84, up.y + vary * 0.12);
 	float rocky = clamp(max(COLOR.b, steep) + vary * 0.25, 0.0, 1.0);
 	float grassy = COLOR.g + vary * 0.3 + (turf_look.g - 0.45) * 0.9;
@@ -68,7 +68,7 @@ void fragment() {
 	vec3 color = mix(beach, path * mix(dirt_look, vec3(0.5), far * 0.5) * 2.0, trodden);
 	color = mix(color, turf, grassy * (1.0 - trodden));
 
-	vec2 tilt = mix(texture(bumps, vec3(p / 3.0, SAND)).xy, texture(bumps, vec3(p / 2.6, DIRT)).xy, trodden);
+	vec2 tilt = mix(texture(bumps, vec3(p / 3.0, SAND)).xy, texture(bumps, vec3(p / 2.6, path_look)).xy, trodden);
 	tilt = mix(tilt, texture(bumps, vec3(p / 2.2, TURF)).xy, grassy * (1.0 - trodden)) - 0.5;
 	vec3 normal = up + vec3(tilt.x, 0.0, tilt.y) * 1.7 * (1.0 - far * 0.6);
 	if (rocky > 0.01) { // cliffs, seen from three sides so nothing stretches

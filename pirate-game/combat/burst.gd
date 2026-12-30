@@ -2,12 +2,12 @@ class_name Burst
 extends CPUParticles3D
 ## A puff of smoke, a splash or a spray of splinters. It plays once and removes itself.
 
-const SMOKE := preload("res://models/smoke.tres")
+static var _shapes: Dictionary[String, Mesh] = {}
 
 
 ## Cannon smoke, blown along `direction`.
 static func smoke(parent: Node3D, where: Vector3, direction: Vector3) -> void:
-	var burst := _make(16, 2.2, _lump(1.0, Color.WHITE, 0.12), SMOKE)
+	var burst := _make(18, 2.4, Smoke.square(), Smoke.PUFF)
 	burst.direction = direction
 	burst.spread = 16.0
 	burst.initial_velocity_min = 2.0
@@ -15,7 +15,7 @@ static func smoke(parent: Node3D, where: Vector3, direction: Vector3) -> void:
 	burst.damping_min = 5.0
 	burst.damping_max = 8.0
 	burst.gravity = Vector3(0.6, 0.5, 0.2)
-	burst._grow(0.35, 2.8)
+	burst._grow(0.6, 4.6)
 	burst._fade([Color(1.0, 0.8, 0.45, 0.95), Color(0.82, 0.82, 0.8, 0.55), Color(0.85, 0.86, 0.87, 0.0)], [0.0, 0.08, 1.0])
 	burst._play(parent, where)
 	var flash := OmniLight3D.new()
@@ -28,23 +28,36 @@ static func smoke(parent: Node3D, where: Vector3, direction: Vector3) -> void:
 
 ## A column of water. `size` 1 is a cannonball.
 static func splash(parent: Node3D, where: Vector3, size := 1.0) -> void:
-	var burst := _make(26, 1.3, _lump(0.34 * size, Color("e8f7f6"), 0.1), LowPoly.PAINT)
+	_drops(parent, where, size)
+	var burst := _make(22, 1.25, Smoke.square(), Smoke.PUFF)
 	burst.direction = Vector3.UP
-	burst.spread = 13.0
+	burst.spread = 12.0
 	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	burst.emission_sphere_radius = 0.45 * size
 	burst.initial_velocity_min = 3.0 * sqrt(size)
 	burst.initial_velocity_max = 10.5 * sqrt(size)
 	burst.gravity = Vector3.DOWN * 13.0
-	burst._grow(1.0, 0.35)
+	burst._grow(0.7 * size, 2.3 * size)
+	burst._fade([Color(0.96, 1.0, 1.0, 0.85), Color(0.95, 1.0, 1.0, 0.6), Color(0.95, 1.0, 1.0, 0.0)], [0.0, 0.5, 1.0])
+	burst._play(parent, where)
+
+
+static func _drops(parent: Node3D, where: Vector3, size: float) -> void:
+	var burst := _make(26, 1.4, _shape("drop", func(shape: MeshMaker) -> void:
+		shape.use(Surface.POLISHED, Color("dcf1f1")).ball(Vector3.ZERO, Vector3.ONE * 0.11, 6)), MeshMaker.SOLID)
+	burst.direction = Vector3.UP
+	burst.spread = 26.0
+	burst.initial_velocity_min = 4.0 * sqrt(size)
+	burst.initial_velocity_max = 11.5 * sqrt(size)
+	burst.gravity = Vector3.DOWN * 13.0
+	burst._grow(size, 0.5 * size)
 	burst._play(parent, where)
 
 
 ## Bits of broken ship.
 static func splinters(parent: Node3D, where: Vector3, out: Vector3) -> void:
-	var plank := LowPoly.new()
-	plank.box(Vector3.ZERO, Vector3(0.12, 0.62, 0.06), Color("8a6238"))
-	var burst := _make(16, 1.5, plank.build(), LowPoly.PAINT)
+	var burst := _make(20, 1.5, _shape("splinter", func(shape: MeshMaker) -> void:
+		shape.use(Surface.WOOD, Color("9a7348")).spar(Vector3(0.0, -0.32, 0.0), Vector3(0.0, 0.34, 0.0), 0.05, 0.004, 4)), MeshMaker.SOLID)
 	burst.particle_flag_align_y = true
 	burst.direction = out + Vector3.UP * 0.8
 	burst.spread = 48.0
@@ -58,7 +71,7 @@ static func splinters(parent: Node3D, where: Vector3, out: Vector3) -> void:
 
 ## A cloud of dust or dirt.
 static func dust(parent: Node3D, where: Vector3, color: Color) -> void:
-	var burst := _make(12, 1.3, _lump(0.8, Color.WHITE, 0.14), SMOKE)
+	var burst := _make(14, 1.4, Smoke.square(), Smoke.PUFF)
 	burst.direction = Vector3.UP
 	burst.spread = 60.0
 	burst.initial_velocity_min = 1.0
@@ -66,8 +79,8 @@ static func dust(parent: Node3D, where: Vector3, color: Color) -> void:
 	burst.damping_min = 2.0
 	burst.damping_max = 3.0
 	burst.gravity = Vector3.ZERO
-	burst._grow(0.4, 1.9)
-	burst._fade([Color(color, 0.9), Color(color, 0.0)], [0.0, 1.0])
+	burst._grow(0.5, 2.6)
+	burst._fade([Color(color, 0.85), Color(color, 0.0)], [0.0, 1.0])
 	burst._play(parent, where)
 
 
@@ -82,13 +95,18 @@ static func _make(count: int, seconds: float, shape: Mesh, paint: Material) -> B
 	burst.mesh = shape
 	burst.material_override = paint
 	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	burst.angle_min = -180.0
+	burst.angle_max = 180.0
 	return burst
 
 
-static func _lump(size: float, color: Color, rough: float) -> Mesh:
-	var shape := LowPoly.new(3)
-	shape.ball(Vector3.ZERO, Vector3.ONE * size, color, 6, rough)
-	return shape.build()
+## Draws a small model once and remembers it.
+static func _shape(shape_name: String, draw: Callable) -> Mesh:
+	if not _shapes.has(shape_name):
+		var shape := MeshMaker.new()
+		draw.call(shape)
+		_shapes[shape_name] = shape.build()
+	return _shapes[shape_name]
 
 
 func _grow(from: float, to: float) -> void:

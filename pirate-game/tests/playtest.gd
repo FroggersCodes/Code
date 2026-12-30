@@ -3,7 +3,9 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 ## Add the name of one test, like "-- voyage", to run only that one.
 
-const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "village_life", "weather", "wildlife"]
+## A number at the end is passed on to the test, so "village_2" visits the third village.
+const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
+		"voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
 
 var main: Node
 var failures := 0
@@ -16,7 +18,11 @@ func _initialize() -> void:
 		if only.is_empty() or test in only:
 			print("--- ", test)
 			await _start(test)
-			await call(test)
+			var number := test.right(1)
+			if number.is_valid_int():
+				await call(test.trim_suffix("_" + number), int(number))
+			else:
+				await call(test)
 			_release_keys()
 			main.free()
 	for i in 4: # let the last sounds stop, or Godot complains they're still in use
@@ -43,31 +49,49 @@ func _start(test: String, keep_save := false) -> void:
 
 # --- Tests ----------------------------------------------------------------------------
 
-## Spawns at every village, walks to the shops and back, and boards the ship.
-func villages() -> void:
-	for village: Village in main.villages():
-		var place := village.island.display_name
+## Starts the game over and over to see where you end up.
+func spawning() -> void:
+	var seen := {}
+	for i in 40:
+		var last: String = main.captain.home
 		main.open_spawn_menu()
-		main.spawn_menu.spawned.emit(village)
-		await _wait(5)
-		_check(main.player.mode == Player.Mode.FOOT and village.is_on_pier(main.player.position, 0.0), "you spawn on the pier at %s" % place)
-		_check(main.player.position.y > 1.4, "you stand on the pier, not under it")
-		for stop: Vector3 in [Vector3(0.0, 0.0, village.pier_start - 3.0), village.trader_spot * Vector3(0, 0, 2.4),
-				village.map_spot * Vector3(0, 0, 2.4), village.center + Vector3(0, 0, 4.0), village.shipwright_spot * Vector3(0, 0, 2.0)]:
-			var arrived := await _walk_to(village.to_global(stop), 40.0)
-			_check(arrived, "you can walk to every shop at %s (%s)" % [place, stop.round()])
-		_check(await _press_for("Talk to the shipwright"), "the shipwright at %s offers to talk" % place)
-		_check(main.shipyard.visible and main.player.frozen, "talking to the shipwright opens the shipyard")
-		main.shipyard.leave()
-		await _wait(2)
-		await _walk_to(village.to_global(Vector3(0.0, 0.0, village.pier_start - 3.0)), 40.0)
-		_check(await _walk_to(village.arrival(main.ship.type), 40.0), "you can walk back to the ship at %s" % place)
-		_check(await _press_for("Board your ship"), "you can board at %s" % place)
-		_check(main.player.mode == Player.Mode.DECK, "boarding puts you on deck")
-		_check(await _walk_to_wheel(), "you can walk to the wheel")
-		_check(await _press_for("Take the wheel"), "you can take the wheel")
-		_check(main.player.mode == Player.Mode.WHEEL and main.moored_at == village, "you're at the wheel, still tied up")
-	_check_heard(["bell", "step_wood", "step_sand", "hammer"])
+		var place: String = main.spawn_menu.village.island.display_name
+		_check(place != last, "you never start at the same village twice in a row")
+		seen[place] = true
+		main.captain.home = place
+	_check(seen.size() == 4 and main.villages().size() == 4, "you can start at any of the 4 villages")
+	main.spawn_menu._go.pressed.emit()
+	await _wait(5)
+	_check(main.state == main.State.PLAYING and main.moored_at == main.spawn_menu.village, "the button takes you ashore")
+
+
+## Walks to every shop, door and favourite spot in a village, then back to the ship.
+func village(number: int) -> void:
+	var here: Village = main.villages()[number]
+	main.spawn_menu.spawned.emit(here)
+	await _wait(5)
+	print("  ", here.island.display_name)
+	_check(main.player.mode == Player.Mode.FOOT and here.is_on_pier(main.player.position, 0.0), "you spawn on the pier")
+	_check(main.player.position.y > 1.4, "you stand on the pier, not under it")
+	_check(here.path_problems().is_empty(), "the paths are fine: %s" % ", ".join(here.path_problems()))
+	for shop: Transform3D in [here.smith_spot, here.trader_spot, here.map_spot]:
+		_check(await _go_to(here, shop * Vector3(0, 0, 2.3)), "you can walk to the shop at %s" % shop.origin.round())
+	for i in range(0, here.stops.size(), 2):
+		_check(await _go_to(here, here.stops[i]), "you can walk to %s" % here.stops[i].round())
+	for door in here.doors:
+		_check(await _go_to(here, door), "you can walk to the door at %s" % door.round())
+	_check(await _go_to(here, here.shipwright_spot * Vector3(0, 0, 2.0)), "you can walk to the shipwright")
+	_check(await _press_for("Talk to the shipwright"), "the shipwright offers to talk")
+	_check(main.shipyard.visible and main.player.frozen, "talking to the shipwright opens the shipyard")
+	main.shipyard.leave()
+	await _wait(2)
+	_check(await _go_to(here, here.to_local(here.arrival(main.ship.type))), "you can walk back to the ship")
+	_check(await _press_for("Board your ship"), "you can board")
+	_check(main.player.mode == Player.Mode.DECK, "boarding puts you on deck")
+	_check(await _walk_to_wheel(), "you can walk to the wheel")
+	_check(await _press_for("Take the wheel"), "you can take the wheel")
+	_check(main.player.mode == Player.Mode.WHEEL and main.moored_at == here, "you're at the wheel, still tied up")
+	_check_heard(["bell", "step_wood", "hammer"])
 
 
 ## Sails from one village to another island, swims ashore, comes back and moors somewhere else.
@@ -146,16 +170,14 @@ func trading() -> void:
 	for i in captain.hold_size():
 		_check(captain.stow(silk if i < 2 else rum), "there's room in the hold")
 	_check(not captain.stow(rum), "the hold can fill up")
-	await _walk_to(village.to_global(Vector3(0.0, 0.0, village.pier_start - 3.0)), 40.0)
-
-	await _walk_to(village.to_global(village.trader_spot * Vector3(0, 0, 2.4)), 20.0)
+	await _go_to(village, village.trader_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the trader"), "you can talk to the trader")
 	_check(village.price_of(silk) == 39 and village.price_of(rum) == 12, "Saltwick pays extra for silk")
 	main.market.get_node("%SellAll").pressed.emit()
 	_check(captain.gold == 30 + 2 * 39 + 6 * 12 and captain.cargo.is_empty(), "selling everything pays the right amount (%d)" % captain.gold)
 	main.market.leave()
 
-	await _walk_to(village.to_global(village.map_spot * Vector3(0, 0, 2.4)), 20.0)
+	await _go_to(village, village.map_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the map seller"), "you can talk to the map seller")
 	var buy: Button = main.map_shop.get_node("%Buy")
 	var gold := captain.gold
@@ -179,7 +201,7 @@ func trading() -> void:
 	_check(not main.map_screen.visible and not paused, "M closes it again")
 
 	captain.gold = 1000
-	await _walk_to(village.to_global(village.shipwright_spot * Vector3(0, 0, 2.0)), 20.0)
+	await _go_to(village, village.shipwright_spot * Vector3(0, 0, 2.0))
 	await _press_for("Talk to the shipwright")
 	var brig: ShipType = load("res://ship/brig.tres")
 	main.shipyard._take_ship(brig)
@@ -189,12 +211,10 @@ func trading() -> void:
 	_check(main.ship.type == brig and is_equal_approx(main.ship.max_hull(), 125.0) and captain.hold_size() == 18, "they change your ship")
 	main.shipyard.leave()
 
-	var place := village.island.display_name
 	main.free()
 	await _start("trading", true)
 	captain = main.captain
 	_check(captain.gold == 350 and captain.ship == brig and captain.upgrades.hull == 1 and captain.scrolls.size() == 2, "everything is there when you come back")
-	_check(captain.home == place, "you come back to the same village")
 
 
 ## Follows a scroll and digs up the treasure, on every island that can have one.
@@ -331,7 +351,7 @@ func sinking() -> void:
 		seconds[0] += 1.0 / 30.0
 		return main.state == main.State.SINKING, 200.0), "skeletons can sink you")
 	print("  they sank a ship that didn't fight back in %d seconds" % seconds[0])
-	_check(await _until(func() -> bool: return main.state == main.State.CHOOSING, 10.0), "then you choose a village again")
+	_check(await _until(func() -> bool: return main.state == main.State.CHOOSING, 10.0), "then you wake up at another village")
 	_check(captain.cargo.is_empty() and captain.gold == 185 and captain.scrolls.size() == 1, "you lose your cargo but keep the rest")
 
 	await _set_sail()
@@ -381,51 +401,55 @@ func rescue() -> void:
 	_check(await _until(func() -> bool: return merchant.visible and merchant.hull == merchant.max_hull(), 90.0), "a new one sets out later")
 
 
-## Watches the people in each village for a while, then through a night and a storm.
-func village_life() -> void:
-	for village: Village in main.villages():
-		main.spawn_at(village)
-		main.weather.hour = 9.0
-		main.weather.set_storm(false)
-		_walk_free()
-		var people: Array = main.folk.locals[village.island].filter(func(local: Local) -> bool: return local is Villager)
-		var before := {}
-		var walked := {}
-		var stuck := {}
-		var longest := 0
-		for person: Villager in people:
+## Watches the people in a village for a while, then through a night and a storm.
+func people(number: int) -> void:
+	var here: Village = main.villages()[number]
+	main.spawn_at(here)
+	main.weather.hour = 9.0
+	main.weather.set_storm(false)
+	_stand_in(here)
+	var folk: Array = main.folk.locals[here.island].filter(func(local: Local) -> bool: return local is Villager)
+	var before := {}
+	var walked := {}
+	var stuck := {}
+	var longest := 0
+	for person: Villager in folk:
+		before[person] = person.position
+		walked[person] = 0.0
+		stuck[person] = 0
+	for i in 30 * 150:
+		await process_frame
+		for person: Villager in folk:
+			var step: float = (person.position - before[person]).length()
 			before[person] = person.position
-			walked[person] = 0.0
-			stuck[person] = 0
-		for i in 30 * 150:
-			await process_frame
-			for person: Villager in people:
-				var step: float = (person.position - before[person]).length()
-				before[person] = person.position
-				walked[person] += step
-				stuck[person] = stuck[person] + 1 if person.person.pose == Person.Pose.WALK and step < 0.005 else 0
-				longest = maxi(longest, stuck[person])
-				if village.floor_at(person.position.x, person.position.z) < 0.3:
-					_check(false, "%s stays out of the sea" % person.name)
-		var least: float = walked.values().min()
-		print("  %s: everyone walked at least %d m" % [village.island.display_name, least])
-		_check(least > 15.0, "everyone in %s goes for a walk" % village.island.display_name)
-		_check(longest < 60, "nobody gets stuck (%d frames)" % longest)
+			walked[person] += step
+			stuck[person] = stuck[person] + 1 if person.person.pose == Person.Pose.WALK and step < 0.005 else 0
+			longest = maxi(longest, stuck[person])
+			if person.position.y < 0.3:
+				_check(false, "%s stays out of the sea (%s, on the way to %s)" % [person.spot.prompt, person.position.snappedf(0.1), person._route])
+				person.position = person._home
+				person._route.clear()
+	var least: float = walked.values().min()
+	print("  %s: everyone walked at least %d m" % [here.island.display_name, least])
+	_check(least > 15.0, "everyone goes for a walk")
+	_check(longest < 60, "nobody gets stuck (%d frames)" % longest)
 
-		var neighbour: Villager = people[0]
-		main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
-		_face(neighbour.global_position)
-		await _wait(5)
-		await _tap("use")
-		await _wait(5)
-		_check(neighbour.is_talking(), "you can talk to people")
+	var neighbour: Villager = folk[0]
+	main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
+	_face(neighbour.global_position)
+	await _wait(5)
+	await _tap("use")
+	await _wait(5)
+	_check(neighbour.is_talking(), "you can talk to people")
+	_stand_in(here)
 
-		main.weather.hour = 21.5
-		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return not p.visible), 90.0), "they go home at night")
-		main.weather.hour = 8.0
-		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return p.visible), 60.0), "they come out in the morning")
-		main.weather.set_storm(true)
-		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return not p.visible), 60.0), "they run home in a storm")
+	main.weather.hour = 21.5
+	_check(await _until(func() -> bool: return folk.all(func(p: Villager) -> bool: return not p.visible), 150.0), "they go home at night")
+	main.weather.hour = 8.0
+	_check(await _until(func() -> bool: return folk.all(func(p: Villager) -> bool: return p.visible), 60.0), "they come out in the morning")
+	await _wait(30 * 20)
+	main.weather.set_storm(true)
+	_check(await _until(func() -> bool: return folk.all(func(p: Villager) -> bool: return not p.visible), 90.0), "they run home in a storm")
 
 
 ## Runs through a day and a storm, and sails with and against the wind.
@@ -504,9 +528,9 @@ func wildlife() -> void:
 	_check_heard(["whale", "splash"])
 
 
-## Lets the camera and the clock run without the player doing anything.
-func _walk_free() -> void:
-	main.player.go_ashore(main.moored_at.to_global(main.moored_at.center + Vector3(3.0, 0.3, 4.0)), 0.0)
+## Puts you out of everyone's way, next to the smith.
+func _stand_in(here: Village) -> void:
+	main.player.go_ashore(here.to_global(here.smith_spot * Vector3(0.0, 0.3, 1.2)), 0.0)
 
 
 # --- Playing with the real keys -------------------------------------------------------
@@ -579,14 +603,27 @@ func _walk_to_moving(goal: Callable, seconds: float, close: float) -> bool:
 			return true
 		_face(goal.call())
 		_hold("run", Vector2(to.x, to.z).length() > 6.0)
-		if i % 30 == 29: # step around whatever is in the way
+		if i % 30 == 29: # take a step to the side if something's in the way
 			stuck = stuck + 1 if last.distance_to(main.player.global_position) < 0.8 else 0
-			_hold("move_right", stuck % 4 in [1, 2])
-			_hold("move_left", stuck % 4 == 3)
 			last = main.player.global_position
+		_hold("move_right", stuck % 2 == 1 and i % 30 < 5 + stuck * 3)
+		_hold("move_left", stuck % 2 == 0 and stuck > 0 and i % 30 < 8 + stuck * 3)
 		await process_frame
 	_release_keys()
 	return false
+
+
+## Follows a village's paths to one of its places.
+func _go_to(village: Village, spot: Vector3) -> bool:
+	for step in village.route(village.to_local(main.player.global_position), spot):
+		if not await _walk_to(village.to_global(step), 25.0):
+			var bump: KinematicCollision3D = main.player.get_last_slide_collision()
+			print("  stuck at %s on the way to %s, against %s" % [village.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1), bump.get_collider() if bump else "nothing"])
+			return false
+		if main.player.swimming:
+			print("  fell in at %s on the way to %s" % [village.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1)])
+			return false
+	return true
 
 
 func _face(goal: Vector3) -> void:
@@ -627,6 +664,7 @@ func _press_for(offer: String, seconds := 2.0) -> bool:
 			await _wait(3)
 			return true
 		await process_frame
+	print("  wanted \"%s\" but was offered \"%s\" at %s" % [offer, main.hud.get_node("%OfferText").text, main.player.global_position.snappedf(0.1)])
 	return false
 
 

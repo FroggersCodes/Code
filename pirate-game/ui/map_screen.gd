@@ -118,7 +118,7 @@ func _draw_marks() -> void:
 		_marks.draw_circle(_on_chart(rock.position), 1.4, FAINT)
 	for island in _world.islands:
 		var at := _on_chart(island.position)
-		var is_village := island.flat_radius > 0.0
+		var is_village := island.harbor
 		_write_middle(island.display_name, at + Vector2(0, island.radius * CHART.size.x / (World.EDGE * 2.0) + 20.0), 16 if is_village else 14, INK)
 		if is_village:
 			var roof := at + Vector2(0, -2)

@@ -2,7 +2,7 @@ class_name PauseMenu
 extends Control
 ## Esc or P stops the game and gives you the mouse back. You can set the volume here too.
 
-signal menu_pressed
+signal respawn_pressed
 signal volume_moved(bus: String)
 
 ## Your volumes are kept here, away from your progress.
@@ -14,10 +14,10 @@ var allowed := false
 
 func _ready() -> void:
 	%Resume.pressed.connect(resume)
-	%Villages.pressed.connect(func() -> void:
+	%Respawn.pressed.connect(func() -> void:
 		get_tree().paused = false
 		hide()
-		menu_pressed.emit())
+		respawn_pressed.emit())
 	var settings := ConfigFile.new()
 	settings.load(SETTINGS) # there isn't one the first time, and that's fine
 	var sliders: Dictionary[String, HSlider] = {"Master": %Sound, "Music": %Music}

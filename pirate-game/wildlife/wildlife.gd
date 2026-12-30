@@ -32,12 +32,14 @@ func set_up(world: World) -> void:
 		gulls.position = island.on_ground(0.0, island.shore(Vector2.DOWN) + 12.0) * Vector3(1, 0, 1)
 		island.add_child(gulls)
 	for village: Village in get_tree().get_nodes_in_group("villages"):
+		if village.yard.z <= 0.0:
+			continue
 		var yard: Array[Vector3] = []
 		for i in chickens_each:
-			var angle := random.randf_range(0.9, 5.3)
-			yard.append(village.center + Vector3(sin(angle), 0.0, cos(angle)) * random.randf_range(12.0, 15.0))
+			var out := Vector2.from_angle(random.randf() * TAU) * sqrt(random.randf()) * village.yard.z * 0.8
+			yard.append(Vector3(village.yard.x + out.x, 0.0, village.yard.y + out.y))
 		_critters.append(Critters.make(Critters.Kind.CHICKEN, village.island, yard))
-		_critters[-1].pen = Vector3(village.center.x, village.center.z, 17.0)
+		_critters[-1].pen = village.yard
 		village.island.add_child(_critters[-1])
 	for temple: Temple in get_tree().get_nodes_in_group("temples"):
 		var parrots := Flock.make(9, 13.0, 15.0, Flock.Kind.PARROT)

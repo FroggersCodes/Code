@@ -1,7 +1,7 @@
 class_name Villager
 extends Local
-## Wanders between the houses, the well, the shops and the pier. Goes home when it's dark or
-## when there's a storm.
+## Wanders between the houses, the shops and the pier along the village's paths. Goes home when
+## it's dark or when there's a storm.
 
 const PACE := 1.3
 const HURRY := 3.0
@@ -13,7 +13,7 @@ var spot: Spot
 
 var _home := Vector3.ZERO # their front door
 var _bedtime := 0.0
-var _route: Array[Vector3] = []
+var _route := PackedVector3Array()
 var _facing := Vector3.ZERO # what they look at when they get there
 var _resting := 0.0
 var _greeted := 0.0
@@ -66,7 +66,7 @@ func update(player: Player, delta: float) -> void:
 		_greeted = randf_range(40.0, 90.0)
 		say(Gossip.hello(weather), 3.0)
 	var is_home := World.flat_distance(position, _home) < 0.5
-	if wants_home and not is_home and (_route.is_empty() or not _route[-1].is_equal_approx(_home)):
+	if wants_home and not is_home and (_route.is_empty() or World.flat_distance(_route[-1], _home) > 0.1):
 		_walk_to(_home, village.center)
 
 	if _route.is_empty():
@@ -96,34 +96,18 @@ func _set_out(out: bool) -> void:
 
 func _go_somewhere() -> void:
 	_resting = randf_range(5.0, 18.0)
-	var harbor := village.pier_start
-	match randi() % 7:
-		0: _walk_to(Vector3(-6.0, 0.0, harbor - 9.0 + randf_range(-1.0, 1.0)), Vector3(-9.0, 0.0, harbor - 9.0)) # buying things
-		1: _walk_to(Vector3(6.0, 0.0, harbor - 9.0 + randf_range(-1.0, 1.0)), Vector3(9.0, 0.0, harbor - 9.0))
-		2: _walk_to(Vector3(-1.2, 0.0, harbor + randf_range(12.0, 22.0)), Vector3(-30.0, 0.0, harbor + 60.0)) # looking out to sea
-		3, 4: # by the well
-			var around := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 2.1
-			_walk_to(village.center + around, village.center)
-		_: # calling on somebody
-			var door: Vector3 = village.doors.pick_random()
-			_walk_to(door, door + (door - village.center))
+	if randf() < 0.3: # calling on somebody
+		var door: Vector3 = village.doors.pick_random()
+		_walk_to(door, door + (door - village.center))
+	else:
+		var i := randi_range(0, village.stops.size() / 2 - 1) * 2
+		var spot := village.stops[i] + Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
+		_walk_to(spot if village.is_open_way(village.stops[i], spot) else village.stops[i], village.stops[i + 1])
 
 
-## Plans a way there. Everything by the harbour is reached down the middle path.
 func _walk_to(goal: Vector3, facing: Vector3) -> void:
 	_facing = facing
-	_route.clear()
-	var gate := village.center.z + 13.0
-	if (position.z > gate) != (goal.z > gate):
-		var by_harbor := position if position.z > gate else goal
-		var path := [Vector3(0.0, 0.0, gate), Vector3(randf_range(-0.8, 0.8), 0.0, minf(by_harbor.z, village.pier_start - 4.0))]
-		if position.z > gate:
-			path.reverse()
-		_route.assign(path)
-	elif position.z > gate:
-		for side: Vector3 in [position, goal]:
-			_route.append(Vector3(0.0, 0.0, minf(side.z, village.pier_start - 4.0)))
-	_route.append(goal)
+	_route = village.route(position, goal)
 
 
 func _walk(pace: float, you: Vector3, delta: float) -> void:

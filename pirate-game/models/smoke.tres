@@ -1,8 +1,9 @@
-[gd_resource type="StandardMaterial3D" format=3 uid="uid://bws6rwpyida5j"]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bws6rwpyida5j"]
+
+[ext_resource type="Shader" path="res://models/smoke.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://textures/clouds.webp" id="2"]
 
 [resource]
-transparency = 1
-shading_mode = 1
-specular_mode = 2
-vertex_color_use_as_albedo = true
-roughness = 1.0
+shader = ExtResource("1")
+shader_parameter/cloud_map = ExtResource("2")
+shader_parameter/frayed = 0.75

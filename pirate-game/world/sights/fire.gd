@@ -1,36 +1,82 @@
 @tool
 class_name Fire
 extends Node3D
-## Flames and a flickering light, for torches and campfires.
+## Flames, sparks and a flickering light, for torches and campfires.
+
+const FLAME := preload("res://models/flame.gdshader")
+
+static var _paints: Dictionary[Color, ShaderMaterial] = {}
+static var _sparks: Dictionary[Color, Mesh] = {}
 
 @export var size := 1.0
-@export var color := Color("ff9a3c")
+@export var color := Color("ff8c2a")
+@export var has_light := true
 
-var _flames: MeshInstance3D
-var _light := OmniLight3D.new()
+var _flames := Node3D.new()
+var _light: OmniLight3D
 var _time := randf() * 10.0
 
 
 func _ready() -> void:
 	add_to_group("fires")
-	var model := LowPoly.new()
-	model.glow = 1.0
-	for i in 5:
-		var out := Vector3(cos(i * 1.26), 0.0, sin(i * 1.26)) * 0.16
-		model.spar(out, out * 0.3 + Vector3.UP * (0.55 + 0.12 * (i % 2)), 0.13, 0.0, color.lerp(Color("ffd35c"), 0.25 * (i % 3)), 5)
-	model.spar(Vector3.ZERO, Vector3.UP * 0.85, 0.16, 0.0, Color("ffe08a"), 5)
-	_flames = model.add_to(self, "Flames")
+	if not _paints.has(color):
+		_paints[color] = ShaderMaterial.new()
+		_paints[color].shader = FLAME
+		_paints[color].set_shader_parameter("color", color)
+		_paints[color].set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+	add_child(_flames)
 	_flames.scale = Vector3.ONE * size
-	_flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_light.light_color = color
-	_light.omni_range = 9.0 * size
-	_light.position.y = 0.8 * size
-	add_child(_light)
+	for spot: Vector3 in [Vector3.ZERO] if size < 1.4 else [Vector3.ZERO, Vector3(0.34, 0.0, 0.1), Vector3(-0.3, 0.0, 0.2), Vector3(0.05, 0.0, -0.32)]:
+		var flame := MeshInstance3D.new()
+		var square := QuadMesh.new()
+		square.size = Vector2(1.25, 1.5)
+		square.center_offset.y = 0.72
+		flame.mesh = square
+		flame.material_override = _paints[color]
+		flame.set_instance_shader_parameter("luck", randf())
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flame.extra_cull_margin = 1.0
+		flame.position = spot
+		flame.scale = Vector3.ONE * (1.0 - spot.length() * 0.8)
+		_flames.add_child(flame)
+	_add_sparks()
+	if has_light:
+		_light = OmniLight3D.new()
+		_light.light_color = color.lerp(Color("ffd9a0"), 0.55)
+		_light.omni_range = 10.0 * size
+		_light.position.y = 0.8 * size
+		add_child(_light)
+
+
+func _add_sparks() -> void:
+	if not _sparks.has(color):
+		var dot := MeshMaker.new()
+		dot.glow = 1.0
+		dot.use(Surface.PLAIN, color.lightened(0.3)).ball(Vector3.ZERO, Vector3.ONE * 0.03, 5)
+		_sparks[color] = dot.build()
+	var sparks := CPUParticles3D.new()
+	sparks.mesh = _sparks[color]
+	sparks.amount = 7
+	sparks.lifetime = 1.5
+	sparks.direction = Vector3.UP
+	sparks.spread = 14.0
+	sparks.gravity = Vector3(0.25, 0.7, 0.1)
+	sparks.initial_velocity_min = 0.6 * size
+	sparks.initial_velocity_max = 1.7 * size
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 0.18 * size
+	sparks.scale_amount_curve = Curve.new()
+	sparks.scale_amount_curve.add_point(Vector2(0.0, 1.0))
+	sparks.scale_amount_curve.add_point(Vector2(1.0, 0.0))
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sparks.visibility_range_end = 70.0
+	sparks.position.y = 0.5 * size
+	add_child(sparks)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	var flicker := 0.8 + 0.2 * sin(_time * 11.0) * sin(_time * 7.3)
-	_flames.scale = Vector3(1.0, 0.75 + flicker * 0.35, 1.0) * size
-	_flames.rotation.y = _time * 1.3
-	_light.light_energy = 1.4 * flicker
+	_flames.scale = Vector3(0.94 + 0.06 * flicker, 0.86 + flicker * 0.2, 1.0) * size
+	if _light:
+		_light.light_energy = 1.7 * flicker * lerpf(0.3, 1.0, Weather.darkness)

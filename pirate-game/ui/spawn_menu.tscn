@@ -36,13 +36,15 @@ autowrap_mode = 2
 
 [node name="Title" type="Label" parent="Panel/Rows"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "Choose a village"
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "The wind has brought you to"
 
-[node name="Villages" type="VBoxContainer" parent="Panel/Rows"]
+[node name="Place" type="Label" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_font_sizes/font_size = 38
+text = "Saltwick"
 
 [node name="About" type="Label" parent="Panel/Rows"]
 unique_name_in_owner = true
@@ -52,8 +54,8 @@ theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 2
 
-[node name="Spawn" type="Button" parent="Panel/Rows"]
+[node name="Go" type="Button" parent="Panel/Rows"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-text = "Spawn here"
+text = "Go ashore"

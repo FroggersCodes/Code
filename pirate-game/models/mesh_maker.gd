@@ -22,6 +22,9 @@ var sway := 0.0
 var glow := 0.0
 ## Turn this down for parts tucked into corners, where less light gets in.
 var light := 1.0
+## For shade that changes across a part: a function that takes a point and returns how much
+## light it gets. Leave it empty to light the whole part the same.
+var shade_by := Callable()
 ## Makes the texture bigger or smaller.
 var grain := 1.0
 ## Which way the grain runs. Leave it at zero to follow the longest side.
@@ -104,11 +107,20 @@ func corner_count() -> int:
 	return _points.size()
 
 
+## A shape you can bump into that fits this model exactly. Only for things that stay put.
+func solid_shape() -> ConcavePolygonShape3D:
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(_points)
+	return shape
+
+
 # --- Flat shapes ----------------------------------------------------------------------
 
 ## A triangle facing roughly towards `out`.
 func triangle(a: Vector3, b: Vector3, c: Vector3, out := Vector3.UP) -> void:
 	var normal := (c - a).cross(b - a).normalized()
+	if normal == Vector3.ZERO: # squashed flat
+		return
 	if normal.dot(out) < 0.0:
 		normal = -normal
 		var swap := b
@@ -121,6 +133,8 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, out := Vector3.UP) -> void:
 ## Four corners in order, facing roughly towards `out`.
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out := Vector3.UP) -> void:
 	var normal := (c - a).cross(b - d).normalized()
+	if normal == Vector3.ZERO: # squashed flat
+		return
 	if normal.dot(out) < 0.0:
 		normal = -normal
 		var swap := b
@@ -130,9 +144,6 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out := Vector3.UP) -> 
 	_add(points, PackedVector3Array([normal, normal, normal, normal, normal, normal]),
 			_flat_uvs(points, normal, a, b - a if (b - a).length_squared() > (d - a).length_squared() else d - a))
 
-
-## Each entry is a corner, the face it belongs to, and how that face leans in from the edge.
-static var _box_corners: Array[PackedFloat32Array] = []
 
 ## A box with its edges bevelled. The bevel picks a sensible size by itself. 0 is a plain box.
 func box(center: Vector3, size: Vector3, bevel := -1.0) -> void:
@@ -145,7 +156,6 @@ func box(center: Vector3, size: Vector3, bevel := -1.0) -> void:
 	var tile := Surface.SIZES[_surface] * grain
 	var shift := Vector2(random.randf(), randf_step())
 	var long := _long_axis(size)
-	var ends: Array[PackedVector3Array] = [] # the four corners of each face, for joining up the bevels
 	for face in 6:
 		var axis := face >> 1
 		var side := 1.0 if face & 1 else -1.0
@@ -180,7 +190,6 @@ func box(center: Vector3, size: Vector3, bevel := -1.0) -> void:
 			normals.append(normal)
 			uvs.append(Vector2((corners[i][across] - center[across] + half[across]) / tile.x + shift.x,
 					(half[up] + center[up] - corners[i][up]) / tile.y + shift.y))
-		ends.append(corners)
 	if bevel > 0.0:
 		_bevel(center, half, bevel, tile, points, normals, uvs)
 	_add(points, normals, uvs)
@@ -499,12 +508,18 @@ func _flat_uvs(points: PackedVector3Array, normal: Vector3, corner: Vector3, lon
 
 func _measure(rows: Array[PackedVector3Array]) -> Vector2:
 	var middle := rows[rows.size() / 2]
-	var size := Vector2.ZERO
-	for i in middle.size() - 1:
-		size.x += middle[i].distance_to(middle[i + 1])
-	for i in rows.size() - 1:
-		size.y += rows[i][rows[i].size() / 2].distance_to(rows[i + 1][rows[i].size() / 2])
-	return size
+	var down := PackedVector3Array()
+	for row in rows:
+		down.append(row[row.size() / 2])
+	return Vector2(_lengths(middle)[-1], _lengths(down)[-1])
+
+
+## How far along a line each of its points is.
+func _lengths(line: PackedVector3Array) -> PackedFloat32Array:
+	var lengths := PackedFloat32Array([0.0])
+	for i in line.size() - 1:
+		lengths.append(lengths[i] + line[i].distance_to(line[i + 1]))
+	return lengths
 
 
 func _smooth_normals(rows: Array[PackedVector3Array], joined: bool) -> Array[PackedVector3Array]:
@@ -540,16 +555,26 @@ func _weave(rows: Array[PackedVector3Array], row_normals: Array[PackedVector3Arr
 	var uvs := PackedVector2Array()
 	var down := rows.size() - 1
 	var across := rows[0].size() - 1
+	# Rows and points can be any distance apart, so the picture is spaced out to match.
+	var side := PackedVector3Array()
+	for row in rows:
+		side.append(row[across / 2])
+	var us := _lengths(rows[rows.size() / 2])
+	var vs := _lengths(side)
+	for i in us.size():
+		us[i] = size.x * (us[i] / us[across] if us[across] > 0.0001 else float(i) / across)
+	for i in vs.size():
+		vs[i] = size.y * (vs[i] / vs[down] if vs[down] > 0.0001 else float(i) / down)
 	for i in down:
 		var top := rows[i]
 		var bottom := rows[i + 1]
 		var top_normals := row_normals[i]
 		var bottom_normals := row_normals[i + 1]
-		var v := size.y * i / down
-		var next_v := size.y * (i + 1) / down
+		var v := vs[i]
+		var next_v := vs[i + 1]
 		for j in across:
-			var u := size.x * j / across
-			var next_u := size.x * (j + 1) / across
+			var u := us[j]
+			var next_u := us[j + 1]
 			points.append_array(PackedVector3Array([top[j], top[j + 1], bottom[j + 1], top[j], bottom[j + 1], bottom[j]]))
 			normals.append_array(PackedVector3Array([top_normals[j], top_normals[j + 1], bottom_normals[j + 1], top_normals[j], bottom_normals[j + 1], bottom_normals[j]]))
 			if turned:
@@ -563,10 +588,15 @@ func _weave(rows: Array[PackedVector3Array], row_normals: Array[PackedVector3Arr
 
 ## Adds finished triangles in the current material.
 func _add(points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array) -> void:
-	_append(place, points, normals, uvs)
 	var paint := PackedColorArray()
 	paint.resize(points.size())
 	paint.fill(Color(_color, light))
+	if shade_by.is_valid():
+		for i in points.size():
+			paint[i].a = light * shade_by.call(points[i])
+	_append(place, points, normals, uvs)
+	if place.basis.determinant() < 0.0:
+		paint.reverse()
 	_colors.append_array(paint)
 	var extra := PackedFloat32Array()
 	extra.resize(points.size())

@@ -67,14 +67,14 @@ func _ready() -> void:
 	wildlife.set_up(world)
 	_refit()
 	_connect_sounds()
-	var plank := LowPoly.new()
-	plank.box(Vector3.ZERO, Vector3(0.85, 0.07, 1.0), Color("93704a"), LowPoly.PLANKS_X)
+	var plank := MeshMaker.new()
+	for x: float in [-0.22, 0.22]:
+		plank.use(Surface.WOOD, Buildings.PLANK).box(Vector3(x, 0.0, 0.0), Vector3(0.42, 0.07, 1.0), 0.008)
 	gangplank.mesh = plank.build()
-	gangplank.material_override = LowPoly.PAINT
 	for village in villages():
-		village.add_child(Spot.make("Talk to the trader", village.trader_spot.origin, _open_market.bind(village), 3.4))
-		village.add_child(Spot.make("Talk to the map seller", village.map_spot.origin, _open_map_shop, 3.4))
-		village.add_child(Spot.make("Talk to the shipwright", village.shipwright_spot.origin, _open_shipyard.bind(village), 3.4))
+		_add_shop(village, village.trader_spot, "Talk to the trader", _open_market.bind(village))
+		_add_shop(village, village.map_spot, "Talk to the map seller", _open_map_shop)
+		_add_shop(village, village.shipwright_spot, "Talk to the shipwright", _open_shipyard.bind(village))
 
 	flotsam.taken.connect(_on_loot_taken)
 	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
@@ -88,7 +88,6 @@ func _ready() -> void:
 			hud.say("A merchant is under attack! Help them and they'll pay you.", Hud.GOLD, 4.5))
 	merchants.hailed.connect(func(_ship: MerchantShip) -> void:
 		_hint(["\"Ahoy there!\"", "\"Fair winds, captain!\"", "\"Mind the skeletons!\""].pick_random()))
-	spawn_menu.village_picked.connect(_look_at_village)
 	spawn_menu.spawned.connect(spawn_at)
 	shipyard.ship_changed.connect(_refit)
 	map_shop.changed.connect(discoveries.refresh)
@@ -96,8 +95,14 @@ func _ready() -> void:
 		shop.changed.connect(_save)
 		shop.closed.connect(_resume_playing)
 	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
-	pause_menu.menu_pressed.connect(open_spawn_menu)
+	pause_menu.respawn_pressed.connect(open_spawn_menu)
 	open_spawn_menu()
+
+
+func _add_shop(village: Village, shop: Transform3D, prompt: String, open: Callable) -> void:
+	var spot := Spot.make(prompt, shop.origin, open, 3.8)
+	spot.pull = 3.0 # so that customers don't get in the way
+	village.add_child(spot)
 
 
 func _connect_sounds() -> void:
@@ -221,18 +226,12 @@ func open_spawn_menu(news := "") -> void:
 	flotsam.clear()
 	menu_camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var home := villages()[0]
-	for village in villages():
-		if village.island.display_name == captain.home:
-			home = village
-	spawn_menu.open(villages(), home, news)
-
-
-## Shows your ship at a village's pier while you choose.
-func _look_at_village(village: Village) -> void:
+	# Anywhere but the last village you were at.
+	var village: Village = villages().filter(func(any: Village) -> bool: return any.island.display_name != captain.home).pick_random()
 	moored_at = village
 	ship.place(village.berth(ship.type), village.berth_heading())
 	_orbit = village.berth_heading() + 0.7
+	spawn_menu.open(village, news)
 
 
 func spawn_at(village: Village) -> void:
@@ -495,9 +494,7 @@ func _foot_action() -> String:
 			return "Climb aboard"
 		for village in villages():
 			if village.is_on_pier(player.position, 2.5):
-				_action = func() -> void:
-					var spot := village.to_local(player.position)
-					player.go_ashore(village.to_global(Vector3(0.0, Village.PIER_HEIGHT, minf(spot.z, village.pier_end - 1.0))), player.yaw)
+				_action = func() -> void: player.go_ashore(village.nearest_deck(player.position), player.yaw)
 				return "Climb onto the pier"
 	_spot = _nearest_spot()
 	if _spot == null:
@@ -516,7 +513,7 @@ func _nearest_spot() -> Spot:
 		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree():
 			continue
 		var facing := (look * Vector3(1, 0, 1)).normalized().dot((to * Vector3(1, 0, 1)).normalized())
-		var score := to.length() - 2.0 * facing
+		var score := to.length() - 2.0 * facing - spot.pull
 		if score < best_score:
 			best_score = score
 			best = spot

@@ -16,6 +16,8 @@ signal held(progress: float) # while E is held down, from 0 to 1
 ## Get a shovel out while E is held.
 @export var shovel := false
 @export var enabled := true
+## Wins over other things you could use that are this many metres closer.
+@export var pull := 0.0
 
 
 func _ready() -> void:

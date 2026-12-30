@@ -69,7 +69,7 @@ func nearest_island(point: Vector3) -> Island:
 func bury_treasure(scrolls: Array[Scroll]) -> Scroll:
 	var known := scrolls.map(func(scroll: Scroll) -> String: return scroll.island)
 	var choices := islands.filter(func(island: Island) -> bool:
-		return island.flat_radius == 0.0 and island.display_name not in known)
+		return not island.harbor and island.display_name not in known)
 	var island: Island = choices.pick_random()
 	var random := RandomNumberGenerator.new()
 	random.seed = randi()

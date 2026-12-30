@@ -20,15 +20,23 @@ const GROUND := preload("res://world/ground.tres")
 @export_group("Special shapes")
 ## Cuts a round bay out of the coast on the +Z side, as a share of the radius.
 @export_range(0.0, 0.8) var bay := 0.0
+## Where the middle of the bay is, as a share of the radius. 1 is right on the coast.
+@export_range(0.5, 1.2) var bay_middle := 0.75
+## How far inland the hills start, in metres.
+@export var hills_start := 9.0
+## 0 gives you several rolling hills, and 1 gives you a single round one.
+@export_range(0.0, 1.0) var dome := 0.0
 ## Turns the hills into a volcano.
 @export var crater := false
-## Level ground for a village, on the +Z side.
-@export var flat_radius := 0.0
+## For islands with a village. Keeps the +Z coast plain, with deep water close by for ships.
+@export var harbor := false
 
 @export_group("Looks")
 @export var sand := Color("cdb58a")
 @export var grass := Color("5d7a38")
 @export var rock := Color("837d70")
+## Paths are cobbled instead of dirt.
+@export var paved := false
 @export var palms := 40
 @export var trees := 0
 @export var dead_trees := 0
@@ -45,6 +53,8 @@ var _clear: Array[Vector3] = [] # x, z, radius of places where nothing should gr
 var _body: StaticBody3D
 var _trunks := PackedVector2Array() # where trees and boulders are
 var _shade := PackedVector3Array() # x, z and size of the shade under them
+var _ways: Array[PackedFloat32Array] = [] # paths: x and z at each end, and how wide
+var _planted: Dictionary[Plants.Kind, Array] = {} # plants that somebody asked for: x, z and size
 
 ## The height of the ground in red and how grassy it is in green, for growing grass on.
 var turf: ImageTexture
@@ -63,6 +73,8 @@ func rebuild() -> void:
 	_clear.clear()
 	_trunks.clear()
 	_shade.clear()
+	_ways.clear()
+	_planted.clear()
 	_body = StaticBody3D.new()
 	add_part(_body, "Body")
 	for child in get_children():
@@ -155,6 +167,16 @@ func is_walkable(x: float, z: float) -> bool:
 	return steepness(x, z) < 0.6 and not _is_by_a_tree(Vector2(x, z), 0.8)
 
 
+## Puts a plant exactly here. The rest are scattered around by themselves.
+func add_plant(kind: Plants.Kind, x: float, z: float, size := 1.0) -> void:
+	_planted.get_or_add(kind, []).append(Vector3(x, z, size))
+
+
+## Wears a path into the ground between two places.
+func add_path(from: Vector2, to: Vector2, width := 3.2) -> void:
+	_ways.append(PackedFloat32Array([from.x, from.y, to.x, to.y, width]))
+
+
 ## Darkens the ground here, where a tree or a building keeps the light out.
 func add_shade(x: float, z: float, size: float) -> void:
 	_shade.append(Vector3(x, z, size))
@@ -203,8 +225,8 @@ func _make_heights() -> void:
 			_heights[iz * _side + ix] = _height(ix * CELL - _half, iz * CELL - _half)
 	_smooth_hills()
 	for child in get_children():
-		if child is Sight and child.level > 0.0:
-			_make_level(Vector2(child.position.x, child.position.z), child.level)
+		if child.has_method("shape_land"):
+			child.shape_land(self)
 
 
 ## Rounds off ridges that are too sharp for the size of the grid.
@@ -218,14 +240,31 @@ func _smooth_hills() -> void:
 					_heights[i] = before[i] * 0.4 + (before[i - 1] + before[i + 1] + before[i - _side] + before[i + _side]) * 0.15
 
 
-## Flattens the ground around a spot, with a gentle slope up or down to the rest.
-func _make_level(middle: Vector2, size: float) -> void:
-	var height := ground(middle.x, middle.y)
-	for iz in _side:
-		for ix in _side:
+## Flattens the ground within `size` metres of a spot, with a slope up or down to the rest. It
+## keeps the height that's there unless you give it one.
+func make_level(x: float, z: float, size: float, height := NAN, slope := 0.7) -> void:
+	if is_nan(height):
+		height = ground(x, z)
+	var reach := size * (1.0 + slope)
+	var middle := Vector2(x, z)
+	for iz in range(maxi(ceili((z - reach + _half) / CELL), 0), mini(floori((z + reach + _half) / CELL), _side - 1) + 1):
+		for ix in range(maxi(ceili((x - reach + _half) / CELL), 0), mini(floori((x + reach + _half) / CELL), _side - 1) + 1):
 			var away := middle.distance_to(Vector2(ix * CELL - _half, iz * CELL - _half))
 			var i := iz * _side + ix
-			_heights[i] = lerpf(height, _heights[i], smoothstep(size, size * 1.7, away))
+			_heights[i] = lerpf(height, _heights[i], smoothstep(size, reach, away))
+
+
+## The same for a rectangle, given by two of its corners. `edge` is how wide the slope is.
+func make_level_box(from: Vector2, to: Vector2, height: float, edge := 3.0) -> void:
+	var middle := (from + to) * 0.5
+	var half := (to - from).abs() * 0.5
+	for iz in _side:
+		for ix in _side:
+			var out := (Vector2(ix * CELL - _half, iz * CELL - _half) - middle).abs() - half
+			var away := Vector2(maxf(out.x, 0.0), maxf(out.y, 0.0)).length()
+			if away < edge:
+				var i := iz * _side + ix
+				_heights[i] = lerpf(height, _heights[i], smoothstep(0.0, edge, away))
 
 
 func _height(x: float, z: float) -> float:
@@ -233,19 +272,19 @@ func _height(x: float, z: float) -> float:
 	var away := spot.length()
 	var direction := spot / maxf(away, 0.01)
 	# Villages need a plain coast in front of them for the pier.
-	var wander := wiggle * (1.0 - smoothstep(0.4, 0.95, direction.y) if flat_radius > 0.0 else 1.0)
+	var wander := wiggle * (1.0 - smoothstep(0.4, 0.95, direction.y) if harbor else 1.0)
 	var coast := radius * (1.0 + 2.0 * wander * _coast_noise.get_noise_2d(direction.x * 90.0, direction.y * 90.0))
 	var inland := coast - away
 	if bay > 0.0:
-		inland = minf(inland, spot.distance_to(Vector2(0.0, radius * 0.75)) - radius * bay)
+		inland = minf(inland, spot.distance_to(Vector2(0.0, radius * bay_middle)) - radius * bay)
 
 	if inland < 0.0:
 		# A shallow shelf, then deep water. Harbours get deep sooner so ships can tie up.
-		var shelf := 4.0 if flat_radius > 0.0 else 7.0
+		var shelf := 4.0 if harbor else 7.0
 		return maxf(maxf(inland, -shelf) * BEACH_SLOPE + minf(inland + shelf, 0.0) * 0.36, DEEP)
 
 	var height := minf(inland, 13.0) * BEACH_SLOPE
-	var hills := smoothstep(9.0, radius * 0.75, inland)
+	var hills := smoothstep(hills_start, maxf(radius * 0.75, hills_start + 30.0), inland)
 	if crater:
 		var cone := clampf(1.0 - away / (radius * 0.9), 0.0, 1.0)
 		var rim := 0.8 # how far up the cone the crater starts
@@ -253,18 +292,9 @@ func _height(x: float, z: float) -> float:
 		height += _hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 3.0 * hills
 	else:
 		# Rolling hills. tanh() rounds off the tops and the valleys.
-		height += hills * hill_height * (0.52 + 0.48 * tanh(1.9 * _hill_noise.get_noise_2d(x, z)))
+		height += hills * hill_height * lerpf(0.52 + 0.48 * tanh(1.9 * _hill_noise.get_noise_2d(x, z)), 0.9, dome)
 		height += hills * 0.9 * _hill_noise.get_noise_2d(x * 5.0 + 300.0, z * 5.0)
-	if flat_radius > 0.0:
-		var from_village := spot.distance_to(Vector2(0.0, village_z()))
-		var level := (1.0 - smoothstep(flat_radius * 0.9, flat_radius * 1.5, from_village)) * smoothstep(9.0, 17.0, inland)
-		height = lerpf(height, 2.1, level)
 	return height
-
-
-## Where the middle of the level village ground is.
-func village_z() -> float:
-	return radius - flat_radius - 8.0
 
 
 func _make_ground() -> void:
@@ -292,8 +322,11 @@ func _make_ground() -> void:
 			normals[i] = normal
 			var look := _ground_look(spot)
 			looks[i] = look
-			turf_image[i * 2] = height
-			turf_image[i * 2 + 1] = clampf((look.g - look.r - look.b) * 1.6 - 0.35, 0.0, 1.0) * smoothstep(0.72, 0.84, normal.y)
+	_wear_paths(looks)
+	for i in count:
+		var look := looks[i]
+		turf_image[i * 2] = _heights[i]
+		turf_image[i * 2 + 1] = clampf((look.g - look.r - look.b) * 1.6 - 0.35, 0.0, 1.0) * smoothstep(0.72, 0.84, normals[i].y)
 	_shade_ground(looks)
 
 	var corners := PackedInt32Array()
@@ -327,7 +360,8 @@ func _make_ground() -> void:
 	material.set_shader_parameter("sand", _numbers(sand))
 	material.set_shader_parameter("grass", _numbers(grass))
 	material.set_shader_parameter("rock", _numbers(rock))
-	material.set_shader_parameter("path", _numbers(sand.lerp(Color("8a6a45"), 0.6)))
+	material.set_shader_parameter("path", _numbers(rock.lightened(0.12) if paved else sand.lerp(Color("8a6a45"), 0.6)))
+	material.set_shader_parameter("path_look", Surface.COBBLES if paved else Surface.DIRT)
 	part.material_override = material
 	add_part(part, "Ground")
 
@@ -353,8 +387,6 @@ func _numbers(color: Color) -> Vector3:
 func _ground_look(spot: Vector3) -> Color:
 	var sand_line := 1.7 + 0.9 * _coast_noise.get_noise_2d(spot.x * 4.0, spot.z * 4.0)
 	var look := Color(0, smoothstep(sand_line - 0.5, sand_line + 0.5, spot.y), 0)
-	if spot.y > 0.0:
-		look.r = _trodden(spot.x, spot.z)
 	if crater:
 		var line := hill_height * 0.32 + 5.0 * _hill_noise.get_noise_2d(spot.x * 3.0, spot.z * 3.0)
 		look.b = smoothstep(line - 3.0, line + 3.0, spot.y)
@@ -376,13 +408,20 @@ func _shade_ground(looks: PackedColorArray) -> void:
 				looks[i].a = maxf(looks[i].a * lerpf(0.55, 1.0, smoothstep(patch.z * 0.3, reach, away)), 0.3)
 
 
-## The village square and the path from it to the pier are worn down to sand.
-func _trodden(x: float, z: float) -> float:
-	if flat_radius <= 0.0:
-		return 0.0
-	var square := 1.0 - smoothstep(11.0, 16.0, Vector2(x, z - village_z()).length())
-	var way := (1.0 - smoothstep(2.0, 5.0, absf(x))) * smoothstep(-4.0, 0.0, z - village_z())
-	return maxf(square, way)
+## Where people walk, the grass is worn away.
+func _wear_paths(looks: PackedColorArray) -> void:
+	for way in _ways:
+		var a := Vector2(way[0], way[1])
+		var b := Vector2(way[2], way[3])
+		var half := way[4] * 0.5
+		var reach := half + 2.6
+		for iz in range(maxi(ceili((minf(a.y, b.y) - reach + _half) / CELL), 0), mini(floori((maxf(a.y, b.y) + reach + _half) / CELL), _side - 1) + 1):
+			for ix in range(maxi(ceili((minf(a.x, b.x) - reach + _half) / CELL), 0), mini(floori((maxf(a.x, b.x) + reach + _half) / CELL), _side - 1) + 1):
+				var spot := Vector2(ix * CELL - _half, iz * CELL - _half)
+				var away := spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, a, b))
+				var i := iz * _side + ix
+				if _heights[i] > 0.0:
+					looks[i].r = maxf(looks[i].r, 1.0 - smoothstep(half - 0.6, reach, away))
 
 
 # --- Trees, bushes and boulders -------------------------------------------------------
@@ -401,11 +440,17 @@ func _plant() -> void:
 func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowest: float, highest: float,
 		solid_radius: float, room: float) -> void:
 	var spots: Array[Array] = [[], [], []] # one list for each variant
-	for i in count:
-		var spot := random_spot(random, lowest, highest, room)
-		if spot.is_equal_approx(on_ground(0.0, 0.0)):
-			continue
+	var wanted: Array = _planted.get(kind, [])
+	for i in wanted.size() + count:
+		var spot := Vector3.ZERO
 		var size := random.randf_range(0.8, 1.25)
+		if i < wanted.size():
+			spot = on_ground(wanted[i].x, wanted[i].y)
+			size = wanted[i].z
+		else:
+			spot = random_spot(random, lowest, highest, room)
+			if spot.is_equal_approx(on_ground(0.0, 0.0)):
+				continue
 		var turned := Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * size)
 		spots[i % Plants.VARIANTS].append(Transform3D(turned, spot - Vector3.UP * 0.08))
 		if solid_radius > 0.0:

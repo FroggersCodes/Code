@@ -28,7 +28,10 @@ func _build() -> void:
 	foot.y = _ground(foot.x, foot.z) - 0.1
 	var over := rail + (rail - foot).normalized() * 0.5
 	_model.place = Transform3D(Basis.looking_at(over - foot), (foot + over) * 0.5)
-	_model.box(Vector3(0.0, -0.05, 0.0), Vector3(1.3, 0.1, foot.distance_to(over)), Buildings.PLANK, LowPoly.PLANKS_X)
+	for x: float in [-0.44, 0.0, 0.44]:
+		_model.use(Surface.WOOD, Buildings.GREY_WOOD.darkened(0.08 * absf(x) * 3.0)).box(Vector3(x, -0.05, x * 0.3), Vector3(0.42, 0.1, foot.distance_to(over)))
+	for i in 6: # to get a grip
+		_model.use(Surface.WOOD, Buildings.TIMBER).box(Vector3(0.0, 0.02, (i / 5.0 - 0.5) * (foot.distance_to(over) - 1.0)), Vector3(1.3, 0.05, 0.1))
 	_model.place = Transform3D.IDENTITY
 	_solid_ramp(foot + Vector3.UP * 0.1, over + Vector3.UP * 0.1, 1.3, 0.2) # clear of the rail
 	plank_foot = foot
@@ -51,7 +54,7 @@ func _build() -> void:
 		if i % 3 == 0:
 			Buildings.barrel(_model, Vector3(0.0, -0.3, 0.0))
 		else:
-			_model.box(Vector3.ZERO, Vector3(0.35, 0.1, _model.random.randf_range(1.5, 3.2)), Buildings.TIMBER, LowPoly.PLANKS_X)
+			_model.use(Surface.WOOD, Buildings.GREY_WOOD.darkened(0.2)).box(Vector3.ZERO, Vector3(0.35, 0.1, _model.random.randf_range(1.5, 3.2)))
 	_model.place = Transform3D.IDENTITY
 	for z: float in [-9.0, 0.0, 9.0]:
 		var under := transform * Vector3(0.0, 0.0, z)

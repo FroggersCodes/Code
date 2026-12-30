@@ -5,6 +5,7 @@ extends Node3D
 signal dug_up(treasure: Treasure)
 
 const DIG_SECONDS := 2.6
+const SOIL := Color("94785a")
 
 var scroll: Scroll
 
@@ -13,18 +14,17 @@ var _dirt: CPUParticles3D
 
 
 func _ready() -> void:
-	var marker := LowPoly.new(5)
-	marker.ball(Vector3(0.0, -0.12, 0.0), Vector3(2.3, 0.5, 2.0), Color("8a6a42"), 9, 0.1)
+	var marker := MeshMaker.new(5)
+	marker.use(Surface.DIRT, SOIL).ball(Vector3(0.0, -0.16, 0.0), Vector3(2.5, 0.62, 2.2), 20, 0.09)
 	for turn: float in [PI / 4.0, -PI / 4.0]:
-		marker.place = Transform3D(Basis(Vector3.UP, turn), Vector3(0.0, 0.2, 0.0))
-		marker.box(Vector3.ZERO, Vector3(1.9, 0.08, 0.3), Color("c4302b"), LowPoly.PLANKS_Z)
+		marker.place = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, turn * 0.05), Vector3(0.0, 0.17 + turn * 0.02, 0.0))
+		marker.use(Surface.WOOD, Color("a83228")).box(Vector3.ZERO, Vector3(1.9, 0.06, 0.26))
 	_marker = marker.add_to(self, "Marker")
 
-	var clod := LowPoly.new(2)
-	clod.ball(Vector3.ZERO, Vector3.ONE * 0.1, Color("8a6a42"), 5, 0.2)
+	var clod := MeshMaker.new(2)
+	clod.use(Surface.DIRT, SOIL).ball(Vector3.ZERO, Vector3.ONE * 0.1, 7, 0.25)
 	_dirt = CPUParticles3D.new()
 	_dirt.mesh = clod.build()
-	_dirt.material_override = LowPoly.PAINT
 	_dirt.emitting = false
 	_dirt.amount = 40
 	_dirt.lifetime = 0.8
@@ -52,11 +52,12 @@ func _open() -> void:
 	_dirt.emitting = false
 	dug_up.emit(self)
 
-	var hole := LowPoly.new(6)
-	hole.ball(Vector3(0.0, -0.2, 0.0), Vector3(2.4, 0.5, 2.1), Color("6f5434"), 9, 0.12)
+	var hole := MeshMaker.new(6)
+	hole.use(Surface.DIRT, SOIL).lathe(Vector3(0.0, -0.1, 0.0), PackedVector2Array([Vector2(1.75, 0.0), Vector2(1.45, 0.22), Vector2(1.2, 0.34), Vector2(1.02, 0.3), Vector2(0.85, 0.12)]), 22)
+	hole.use(Surface.DIRT, SOIL.darkened(0.55)).lathe(Vector3(0.0, 0.0, 0.0), PackedVector2Array([Vector2(0.9, 0.03), Vector2(0.0, 0.03)]), 22)
 	hole.add_to(self, "Hole")
-	var chest := LowPoly.new()
-	Find.draw_chest(chest, 1.9)
+	var chest := MeshMaker.new()
+	Riches.chest(chest, 1.9)
 	var model := chest.add_to(self, "Chest")
 	model.position.y = -0.7
 	var you := to_local(get_viewport().get_camera_3d().global_position)

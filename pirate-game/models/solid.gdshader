@@ -11,6 +11,8 @@ uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
 const int ROCK = 4;
 const int IRON = 10;
 const int POLISHED = 11;
+const int WINDOW = 24;
+const int GEM = 25;
 
 varying flat int kind;
 varying float glowing;
@@ -69,13 +71,25 @@ void fragment() {
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
 	} else {
-		look = texture(surfaces, vec3(UV, float(kind))).rgb;
-		vec3 bump = texture(bumps, vec3(UV, float(kind))).rgb;
+		float picture = kind < WINDOW ? float(kind) : 0.0;
+		look = texture(surfaces, vec3(UV, picture)).rgb;
+		vec3 bump = texture(bumps, vec3(UV, picture)).rgb;
 		rough = bump.z;
 		normal = bend(normal, VERTEX, UV, bump.xy * 2.0 - 1.0);
 	}
 	vec3 paint = real(COLOR.rgb * look * 2.0);
 	float metal = kind == POLISHED ? 0.95 : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
+	vec3 lit = real(COLOR.rgb) * glowing * mix(0.35, 3.2, night);
+	if (kind == WINDOW) { // dark and shiny by day, lit from inside at night
+		paint *= 0.05;
+		rough = 0.12;
+		lit *= smoothstep(0.1, 0.6, night);
+	} else if (kind == GEM) { // light gets inside and comes back out coloured
+		normal = normalize(NORMAL);
+		paint = real(COLOR.rgb) * COLOR.a;
+		rough = 0.08;
+		lit += paint * (sky_light + sun_light * 0.35) * (0.25 + 0.75 * pow(max(dot(normal, VIEW), 0.0), 2.0)) * COLOR.a * COLOR.a;
+	}
 
 	vec3 up = (INV_VIEW_MATRIX * vec4(normal, 0.0)).xyz;
 	// Things are darker and shinier at the waterline and in the rain.
@@ -86,7 +100,6 @@ void fragment() {
 	NORMAL = normal;
 	_paint = paint;
 	_finish = vec4(rough, metal, 0.0, COLOR.a);
-	_shade = shade(paint, up, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, rough, metal, COLOR.a)
-			+ real(COLOR.rgb) * glowing * mix(0.35, 3.2, night);
+	_shade = shade(paint, up, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, rough, metal, COLOR.a) + lit;
 	SHOW;
 }

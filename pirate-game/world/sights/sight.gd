@@ -13,7 +13,14 @@ extends Node3D
 
 var island: Island
 
-var _model: LowPoly
+var _model: MeshMaker
+var _leaves: MeshMaker
+
+
+## Called by the island before anything is built on it.
+func shape_land(on_island: Island) -> void:
+	if level > 0.0:
+		on_island.make_level(position.x, position.z, level)
 
 
 func build_on(on_island: Island) -> void:
@@ -23,9 +30,12 @@ func build_on(on_island: Island) -> void:
 			child.free()
 	position.y = island.ground(position.x, position.z)
 	island.keep_clear(position.x, position.z, clearing)
-	_model = LowPoly.new(island.shape_seed)
+	_model = MeshMaker.new(island.shape_seed)
+	_leaves = MeshMaker.new(island.shape_seed)
 	_build()
-	_add(_model.part(), "Model")
+	var part := MeshInstance3D.new()
+	part.mesh = _leaves.build(_model.build(), MeshMaker.LEAVES)
+	_add(part, "Model")
 
 
 func _build() -> void:
