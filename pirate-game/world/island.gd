@@ -4,9 +4,10 @@ extends Node3D
 ## An island made from a grid of heights. Change its numbers in the Inspector and click
 ## Rebuild to see the result. To add an island, duplicate one in world.tscn and move it.
 
-const CELL := 4.0 # metres between grid points
+const CELL := 3.0 # metres between grid points
 const DEEP := -12.0 # height of the seabed away from islands
 const BEACH_SLOPE := 0.13
+const GROUND := preload("res://world/ground.tres")
 
 @export_tool_button("Rebuild", "Reload") var rebuild_button := rebuild
 @export var display_name := "Island"
@@ -25,13 +26,14 @@ const BEACH_SLOPE := 0.13
 @export var flat_radius := 0.0
 
 @export_group("Looks")
-@export var sand := Color("d6bd86")
-@export var grass := Color("6d9f45")
-@export var rock := Color("8d877a")
+@export var sand := Color("cdb58a")
+@export var grass := Color("5d7a38")
+@export var rock := Color("837d70")
 @export var palms := 40
 @export var trees := 0
 @export var dead_trees := 0
 @export var bushes := 50
+@export var ferns := 40
 @export var boulders := 8
 
 var _heights := PackedFloat32Array()
@@ -42,6 +44,10 @@ var _hill_noise := FastNoiseLite.new()
 var _clear: Array[Vector3] = [] # x, z, radius of places where nothing should grow
 var _body: StaticBody3D
 var _trunks := PackedVector2Array() # where trees and boulders are
+var _shade := PackedVector3Array() # x, z and size of the shade under them
+
+## The height of the ground in red and how grassy it is in green, for growing grass on.
+var turf: ImageTexture
 
 
 func _ready() -> void:
@@ -56,13 +62,14 @@ func rebuild() -> void:
 	_make_heights()
 	_clear.clear()
 	_trunks.clear()
+	_shade.clear()
 	_body = StaticBody3D.new()
 	add_part(_body, "Body")
-	_make_ground()
 	for child in get_children():
 		if child.has_method("build_on"): # villages, wrecks, ruins and so on
 			child.build_on(self)
 	_plant()
+	_make_ground()
 
 
 # --- Asking about the ground ----------------------------------------------------------
@@ -148,6 +155,11 @@ func is_walkable(x: float, z: float) -> bool:
 	return steepness(x, z) < 0.6 and not _is_by_a_tree(Vector2(x, z), 0.8)
 
 
+## Darkens the ground here, where a tree or a building keeps the light out.
+func add_shade(x: float, z: float, size: float) -> void:
+	_shade.append(Vector3(x, z, size))
+
+
 func _is_by_a_tree(spot: Vector2, room: float) -> bool:
 	for trunk in _trunks:
 		if trunk.distance_to(spot) < room:
@@ -180,17 +192,30 @@ func _make_heights() -> void:
 	_coast_noise.seed = shape_seed
 	_coast_noise.frequency = 0.01
 	_hill_noise.seed = shape_seed + 100
-	_hill_noise.frequency = 0.014
+	_hill_noise.frequency = 0.0125
 	_hill_noise.fractal_octaves = 3
+	_hill_noise.fractal_gain = 0.27
 	_side = ceili((_reach() + 34.0) * 2.0 / CELL) + 1
 	_half = (_side - 1) * CELL * 0.5
 	_heights.resize(_side * _side)
 	for iz in _side:
 		for ix in _side:
 			_heights[iz * _side + ix] = _height(ix * CELL - _half, iz * CELL - _half)
+	_smooth_hills()
 	for child in get_children():
 		if child is Sight and child.level > 0.0:
 			_make_level(Vector2(child.position.x, child.position.z), child.level)
+
+
+## Rounds off ridges that are too sharp for the size of the grid.
+func _smooth_hills() -> void:
+	for again in 2:
+		var before := _heights.duplicate()
+		for iz in range(1, _side - 1):
+			for ix in range(1, _side - 1):
+				var i := iz * _side + ix
+				if before[i] > 2.5:
+					_heights[i] = before[i] * 0.4 + (before[i - 1] + before[i + 1] + before[i - _side] + before[i + _side]) * 0.15
 
 
 ## Flattens the ground around a spot, with a gentle slope up or down to the rest.
@@ -227,7 +252,9 @@ func _height(x: float, z: float) -> float:
 		height += hill_height * (pow(cone, 1.5) if cone < rim else pow(rim, 1.5) - (cone - rim) * 1.15)
 		height += _hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 3.0 * hills
 	else:
-		height += hills * hill_height * clampf(0.5 + 0.9 * _hill_noise.get_noise_2d(x, z), 0.05, 1.2)
+		# Rolling hills. tanh() rounds off the tops and the valleys.
+		height += hills * hill_height * (0.52 + 0.48 * tanh(1.9 * _hill_noise.get_noise_2d(x, z)))
+		height += hills * 0.9 * _hill_noise.get_noise_2d(x * 5.0 + 300.0, z * 5.0)
 	if flat_radius > 0.0:
 		var from_village := spot.distance_to(Vector2(0.0, village_z()))
 		var level := (1.0 - smoothstep(flat_radius * 0.9, flat_radius * 1.5, from_village)) * smoothstep(9.0, 17.0, inland)
@@ -241,70 +268,121 @@ func village_z() -> float:
 
 
 func _make_ground() -> void:
+	var count := _side * _side
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
+	var looks := PackedColorArray()
+	var turf_image := PackedFloat32Array()
+	points.resize(count)
+	normals.resize(count)
+	looks.resize(count)
+	turf_image.resize(count * 2)
+	for iz in _side:
+		for ix in _side:
+			var i := iz * _side + ix
+			var height := _heights[i]
+			var spot := Vector3(ix * CELL - _half, height, iz * CELL - _half)
+			points[i] = spot
+			# Smooth normals, from how much the ground rises on each side.
+			var east := _heights[i + 1] if ix < _side - 1 else height
+			var west := _heights[i - 1] if ix > 0 else height
+			var south := _heights[i + _side] if iz < _side - 1 else height
+			var north := _heights[i - _side] if iz > 0 else height
+			var normal := Vector3(west - east, CELL * 2.0, north - south).normalized()
+			normals[i] = normal
+			var look := _ground_look(spot)
+			looks[i] = look
+			turf_image[i * 2] = height
+			turf_image[i * 2 + 1] = clampf((look.g - look.r - look.b) * 1.6 - 0.35, 0.0, 1.0) * smoothstep(0.72, 0.84, normal.y)
+	_shade_ground(looks)
+
+	var corners := PackedInt32Array()
 	var solid := PackedVector3Array()
-	var random := RandomNumberGenerator.new()
-	random.seed = shape_seed
 	for iz in _side - 1:
 		for ix in _side - 1:
-			var i := iz * _side + ix
-			var x := ix * CELL - _half
-			var z := iz * CELL - _half
-			if maxf(maxf(_heights[i], _heights[i + 1]), maxf(_heights[i + _side], _heights[i + _side + 1])) < -7.0:
+			var a := iz * _side + ix
+			var b := a + 1
+			var c := a + _side
+			var d := c + 1
+			if maxf(maxf(_heights[a], _heights[b]), maxf(_heights[c], _heights[d])) < -7.0:
 				continue
-			var a := Vector3(x, _heights[i], z)
-			var b := Vector3(x + CELL, _heights[i + 1], z)
-			var c := Vector3(x, _heights[i + _side], z + CELL)
-			var d := Vector3(x + CELL, _heights[i + _side + 1], z + CELL)
 			# Every other square is split the other way, which hides the grid.
-			for corners: Array in ([[a, b, d], [a, d, c]] if (ix + iz) % 2 == 0 else [[a, b, c], [b, d, c]]):
-				var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
-				var color := _ground_color((corners[0] + corners[1] + corners[2]) / 3.0, normal.y, random.randf())
-				for corner: Vector3 in corners:
-					points.append(corner)
-					normals.append(normal)
-					colors.append(color)
-				if a.y > -4.0:
-					solid.append_array(PackedVector3Array(corners))
+			var square := PackedInt32Array([a, b, d, a, d, c] if (ix + iz) % 2 == 0 else [a, b, c, b, d, c])
+			corners.append_array(square)
+			if _heights[a] > -4.0:
+				for i in square:
+					solid.append(points[i])
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_COLOR] = looks
+	arrays[Mesh.ARRAY_INDEX] = corners
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
-	part.material_override = LowPoly.PAINT
+	var material: ShaderMaterial = GROUND.duplicate()
+	material.set_shader_parameter("sand", _numbers(sand))
+	material.set_shader_parameter("grass", _numbers(grass))
+	material.set_shader_parameter("rock", _numbers(rock))
+	material.set_shader_parameter("path", _numbers(sand.lerp(Color("8a6a45"), 0.6)))
+	part.material_override = material
 	add_part(part, "Ground")
 
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(solid)
 	add_solid(shape, Transform3D.IDENTITY)
 
+	var image := Image.create_from_data(_side, _side, false, Image.FORMAT_RGF, turf_image.to_byte_array())
+	image.convert(Image.FORMAT_RGH)
+	turf = ImageTexture.create_from_image(image)
 
-func _ground_color(spot: Vector3, up: float, luck: float) -> Color:
-	var color := grass.lerp(grass.darkened(0.3), clampf(_hill_noise.get_noise_2d(spot.x * 3.0, spot.z * 3.0) + 0.5, 0.0, 1.0))
-	var sand_line := 1.75 + 0.9 * _coast_noise.get_noise_2d(spot.x * 4.0, spot.z * 4.0)
-	if up < 0.76 or (crater and spot.y > hill_height * 0.3 + luck * 5.0):
-		color = rock
-	elif spot.y < 0.35:
-		color = sand.darkened(0.2) # wet
-	elif _is_path(spot):
-		color = sand.lerp(Color("a5835a"), 0.45) # trodden earth
-	elif spot.y < sand_line:
-		color = sand
-	return color.darkened(luck * 0.09)
+
+## How wide the ground grid is, in metres.
+func grid_width() -> float:
+	return _side * CELL
+
+
+func _numbers(color: Color) -> Vector3:
+	return Vector3(color.r, color.g, color.b)
+
+
+## What the ground is like at a spot: red is path, green is grass, blue is rock.
+func _ground_look(spot: Vector3) -> Color:
+	var sand_line := 1.7 + 0.9 * _coast_noise.get_noise_2d(spot.x * 4.0, spot.z * 4.0)
+	var look := Color(0, smoothstep(sand_line - 0.5, sand_line + 0.5, spot.y), 0)
+	if spot.y > 0.0:
+		look.r = _trodden(spot.x, spot.z)
+	if crater:
+		var line := hill_height * 0.32 + 5.0 * _hill_noise.get_noise_2d(spot.x * 3.0, spot.z * 3.0)
+		look.b = smoothstep(line - 3.0, line + 3.0, spot.y)
+	return look
+
+
+## Less light gets to the ground under trees and beside buildings.
+func _shade_ground(looks: PackedColorArray) -> void:
+	for patch in _shade:
+		var reach := patch.z * 1.3
+		var from_x := clampi(ceili((patch.x - reach + _half) / CELL), 0, _side - 1)
+		var to_x := clampi(floori((patch.x + reach + _half) / CELL), 0, _side - 1)
+		var from_z := clampi(ceili((patch.y - reach + _half) / CELL), 0, _side - 1)
+		var to_z := clampi(floori((patch.y + reach + _half) / CELL), 0, _side - 1)
+		for iz in range(from_z, to_z + 1):
+			for ix in range(from_x, to_x + 1):
+				var away := Vector2(ix * CELL - _half - patch.x, iz * CELL - _half - patch.y).length()
+				var i := iz * _side + ix
+				looks[i].a = maxf(looks[i].a * lerpf(0.55, 1.0, smoothstep(patch.z * 0.3, reach, away)), 0.3)
 
 
 ## The village square and the path from it to the pier are worn down to sand.
-func _is_path(spot: Vector3) -> bool:
+func _trodden(x: float, z: float) -> float:
 	if flat_radius <= 0.0:
-		return false
-	return absf(spot.x) < 3.5 and spot.z > village_z() or Vector2(spot.x, spot.z - village_z()).length() < 14.0
+		return 0.0
+	var square := 1.0 - smoothstep(11.0, 16.0, Vector2(x, z - village_z()).length())
+	var way := (1.0 - smoothstep(2.0, 5.0, absf(x))) * smoothstep(-4.0, 0.0, z - village_z())
+	return maxf(square, way)
 
 
 # --- Trees, bushes and boulders -------------------------------------------------------
@@ -317,7 +395,7 @@ func _plant() -> void:
 	_scatter(random, Plants.Kind.DEAD_TREE, dead_trees, 1.2, 30.0, 0.35, 1.6)
 	_scatter(random, Plants.Kind.BOULDER, boulders, 0.2, 40.0, 1.0, 1.8)
 	_scatter(random, Plants.Kind.BUSH, bushes, 1.9, 40.0, 0.0, 1.0)
-	_scatter(random, Plants.Kind.GRASS, bushes * 4, 1.9, 40.0, 0.0, 0.5)
+	_scatter(random, Plants.Kind.FERN, ferns, 2.0, 40.0, 0.0, 0.8)
 
 
 func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowest: float, highest: float,
@@ -329,26 +407,43 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 			continue
 		var size := random.randf_range(0.8, 1.25)
 		var turned := Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * size)
-		spots[i % 3].append(Transform3D(turned, spot - Vector3.UP * 0.1))
+		spots[i % Plants.VARIANTS].append(Transform3D(turned, spot - Vector3.UP * 0.08))
 		if solid_radius > 0.0:
 			var trunk := CylinderShape3D.new()
 			trunk.radius = solid_radius * size
 			trunk.height = 4.0 if kind != Plants.Kind.BOULDER else 1.4 * size
 			add_solid(trunk, Transform3D(Basis.IDENTITY, spot + Vector3.UP * trunk.height * 0.4))
 			_trunks.append(Vector2(spot.x, spot.z))
-	for variant in 3:
-		if spots[variant].is_empty():
-			continue
+		if kind != Plants.Kind.FERN and kind != Plants.Kind.DEAD_TREE:
+			add_shade(spot.x, spot.z, 3.6 if kind == Plants.Kind.TREE else 2.4)
+	for variant in Plants.VARIANTS:
+		if not spots[variant].is_empty():
+			_grow(kind, variant, spots[variant], random)
+
+
+## Draws one kind of plant in many places at once. Simpler ones take over from far away.
+func _grow(kind: Plants.Kind, variant: int, spots: Array, random: RandomNumberGenerator) -> void:
+	var tints: Array[Color] = []
+	for i in spots.size():
+		tints.append(Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.94, 0.78), random.randf()) * random.randf_range(0.84, 1.0))
+	var small := kind == Plants.Kind.BUSH or kind == Plants.Kind.FERN
+	var change := radius + (45.0 if small else 90.0)
+	for far: bool in [false, true]:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = Plants.mesh(kind, variant)
-		many.instance_count = spots[variant].size()
-		for i: int in spots[variant].size():
-			many.set_instance_transform(i, spots[variant][i])
+		many.use_colors = true
+		many.mesh = Plants.mesh(kind, variant, far)
+		many.instance_count = spots.size()
+		for i in spots.size():
+			many.set_instance_transform(i, spots[i])
+			many.set_instance_color(i, Color(tints[i], 1.0))
 		var plants := MultiMeshInstance3D.new()
 		plants.multimesh = many
-		plants.material_override = LowPoly.PAINT
-		if kind == Plants.Kind.GRASS:
+		if far:
+			plants.visibility_range_begin = change
 			plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			plants.visibility_range_end = 220.0
+			if small:
+				plants.visibility_range_end = 420.0 if kind == Plants.Kind.BUSH else 200.0
+		else:
+			plants.visibility_range_end = change
 		add_part(plants, "Plants")

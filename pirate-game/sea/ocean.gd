@@ -24,15 +24,17 @@ const MAX_SHIPS := 4 # how many ships get foam and a wake
 		_send("wave_scale", value)
 
 var time := 0.0
+var material := ShaderMaterial.new()
 
 var _world: World
-var _material := ShaderMaterial.new()
 var _packed := PackedVector4Array()
 
 
 func _ready() -> void:
-	_material.shader = preload("res://sea/ocean.gdshader")
-	_material.render_priority = -10 # the water is see-through, so draw it before other see-through things
+	material.shader = preload("res://sea/ocean.gdshader")
+	material.set_shader_parameter("ripples", preload("res://textures/ripples.webp"))
+	material.set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+	material.render_priority = -10 # the water is see-through, so draw it before other see-through things
 	for wave in WAVES:
 		var direction := Vector2(wave.x, wave.y).normalized()
 		var tightness := TAU / wave.z
@@ -73,7 +75,7 @@ func height_at(point: Vector3) -> float:
 
 ## Keeps the sea under whatever is looking at it.
 func follow(point: Vector3) -> void:
-	# Moving in whole cells stops the facets sliding across the water.
+	# Moving in whole cells stops the waves shimmering.
 	position = Vector3(snappedf(point.x, CELL), 0.0, snappedf(point.z, CELL))
 	_send("center", Vector2(position.x, position.z))
 
@@ -117,22 +119,19 @@ func show_rocks(rocks: Array[Rock], near: Vector3) -> void:
 	_send("rocks", packed)
 
 
-func set_colors(deep: Color, crest: Color, shallow: Color, sky: Color, foam_light: float) -> void:
+func set_colors(deep: Color, crest: Color) -> void:
 	_send("deep_color", deep)
 	_send("crest_color", crest)
-	_send("shallow_color", shallow)
-	_send("sky_color", sky)
-	_send("foam_light", foam_light)
 
 
 func _send(uniform_name: StringName, value: Variant) -> void:
-	_material.set_shader_parameter(uniform_name, value)
+	material.set_shader_parameter(uniform_name, value)
 
 
 func _add_mesh(mesh: Mesh) -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.material_override = _material
+	instance.material_override = material
 	instance.extra_cull_margin = 20.0
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)

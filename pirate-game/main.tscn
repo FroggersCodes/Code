@@ -34,6 +34,7 @@
 [ext_resource type="Resource" path="res://ship/galleon.tres" id="32"]
 [ext_resource type="Script" path="res://wildlife/wildlife.gd" id="33"]
 [ext_resource type="Script" path="res://sounds/sounds.gd" id="34"]
+[ext_resource type="Script" path="res://world/grass.gd" id="35"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -46,6 +47,9 @@ ocean = NodePath("../Ocean")
 script = ExtResource("3")
 
 [node name="World" parent="." instance=ExtResource("8")]
+
+[node name="Grass" type="MultiMeshInstance3D" parent="."]
+script = ExtResource("35")
 
 [node name="Ship" parent="." instance=ExtResource("5")]
 crew = 1

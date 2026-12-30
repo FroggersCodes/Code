@@ -28,39 +28,31 @@ func surface() -> void:
 func _rebuild() -> void:
 	if not is_node_ready():
 		return
+	var lumps := FastNoiseLite.new()
+	lumps.seed = shape_seed
+	lumps.frequency = 0.55
 	var random := RandomNumberGenerator.new()
 	random.seed = shape_seed
 	var tall := radius * random.randf_range(1.0, 1.7)
-	# Each ring is: height, how wide, colour.
-	var rings: Array[Array] = [
-		[-5.0, 1.2, Color("2f3b3f")],
-		[0.9, 1.0, Color("5d6563")],
-		[tall * 0.5, 0.72, Color("858b83")],
-		[tall * 0.82, 0.4, Color("a3a698")],
-	]
-	const SIDES := 8
-	var points: Array[Vector3] = []
-	for ring in rings:
-		for i in SIDES:
-			var angle := TAU * (i + random.randf_range(-0.25, 0.25)) / SIDES
-			var out: float = radius * ring[1] * random.randf_range(0.82, 1.08)
-			points.append(Vector3(cos(angle) * out, ring[0] + random.randf_range(-0.12, 0.12) * tall, sin(angle) * out))
-	var tip := Vector3(random.randf_range(-0.2, 0.2) * radius, tall, random.randf_range(-0.2, 0.2) * radius)
-
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.set_smooth_group(-1)
-	for ring in rings.size():
-		builder.set_color(rings[ring][2])
-		for i in SIDES:
-			var a := points[ring * SIDES + i]
-			var b := points[ring * SIDES + (i + 1) % SIDES]
-			var top := ring == rings.size() - 1
-			var c := tip if top else points[(ring + 1) * SIDES + (i + 1) % SIDES]
-			for corner: Vector3 in [a, b, c]:
-				builder.add_vertex(corner)
-			if not top:
-				for corner: Vector3 in [a, c, points[(ring + 1) * SIDES + i]]:
-					builder.add_vertex(corner)
-	builder.generate_normals()
-	_mesh_instance.mesh = builder.commit()
+	var lean := Vector2.from_angle(random.randf() * TAU) * radius * random.randf_range(0.05, 0.3)
+	const SIDES := 26
+	const RINGS := 15
+	var rows: Array[PackedVector3Array] = []
+	for ring in RINGS + 1:
+		var up := float(ring) / RINGS # from the top down
+		var height := lerpf(tall, -5.0, pow(up, 1.25))
+		var wide := radius * lerpf(0.0, 1.2, pow(up, 0.5))
+		var row := PackedVector3Array()
+		for side in SIDES + 1:
+			var out := Vector2.from_angle(-TAU * (side % SIDES) / SIDES)
+			var look := Vector3(out.x, height / radius * 1.4, out.y) * 1.6
+			# Ledges and cracks, bigger at the bottom.
+			var bump := lumps.get_noise_3dv(look) * 0.55 + absf(lumps.get_noise_3dv(look * 2.3)) * -0.4
+			var reach := wide * (1.0 + bump) + 0.25 * radius * sin(minf(up, 1.0) * PI) * lumps.get_noise_2d(out.x * 2.0 + 9.0, out.y * 2.0)
+			var bend := lean * (1.0 - up)
+			row.append(Vector3(out.x * reach + bend.x, height + lumps.get_noise_3dv(look * 1.7) * radius * 0.35 * minf(up * 4.0, 1.0), out.y * reach + bend.y))
+		rows.append(row)
+	var rock := MeshMaker.new(shape_seed)
+	rock.use(Surface.ROCK, Color("8b8a80").lerp(Color("7d7468"), random.randf()))
+	rock.shell(rows)
+	_mesh_instance.mesh = rock.build()

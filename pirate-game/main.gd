@@ -31,6 +31,7 @@ var _held := 0.0 # seconds you've held E
 @onready var weather: Weather = $Weather
 @onready var ocean: Ocean = $Ocean
 @onready var world: World = $World
+@onready var grass: Grass = $Grass
 @onready var ship: Ship = $Ship
 @onready var gangplank: MeshInstance3D = $Gangplank
 @onready var flotsam: Flotsam = $Flotsam
@@ -206,6 +207,7 @@ func _process(delta: float) -> void:
 	ocean.follow(eye)
 	ocean.show_ships(ships, eye)
 	ocean.show_rocks(world.rocks, eye)
+	grass.follow(eye, world.nearest_island(eye))
 
 
 # --- Spawning -------------------------------------------------------------------------

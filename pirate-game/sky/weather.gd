@@ -7,6 +7,7 @@ signal thunder(away: float) # metres away
 
 const SUNRISE := 6.0
 const SUNSET := 19.0
+const CLOUD_SPEED := 0.0011 # how fast clouds drift in a wind of 1
 
 ## 0 in daylight, 1 in the dark. Lamps and lanterns look at this.
 static var darkness := 0.0
@@ -23,6 +24,11 @@ static var darkness := 0.0
 @export var horizon: Gradient
 @export var light: Gradient
 @export var shade: Gradient
+
+@export_group("Brightness")
+@export var sun_strength := 2.0
+@export var moon_strength := 0.3
+@export var sky_strength := 0.62
 
 @export_group("Sea")
 @export var sea := Color("0d6076")
@@ -47,9 +53,10 @@ var _storm_left := 0.0 # seconds until it starts to clear
 var _next_bolt := 6.0
 var _warned := false
 var _drift := FastNoiseLite.new()
+var _clouds_moved := Vector2.ZERO
+var _wetness := 0.0
 
 @onready var sun: DirectionalLight3D = $Sun
-@onready var clouds: Clouds = $Clouds
 @onready var rain: Rain = $Rain
 @onready var lightning: Lightning = $Lightning
 @onready var _sky: ShaderMaterial = environment.sky.sky_material
@@ -106,7 +113,7 @@ func _blow(delta: float) -> void:
 	var angle := 0.4 + 2.6 * _drift.get_noise_1d(_time * 0.6)
 	var strength := lerpf(0.5, 1.15, 0.5 + 0.9 * _drift.get_noise_1d(_time * 2.0 + 500.0)) + storm * 0.8
 	wind = wind.lerp(Vector2.from_angle(angle) * strength, 1.0 - exp(-0.5 * delta))
-	RenderingServer.global_shader_parameter_set("wind", wind)
+	_tell_shaders("wind", wind)
 	for smoke: Smoke in get_tree().get_nodes_in_group("smoke"):
 		smoke.blow(wind)
 
@@ -142,7 +149,6 @@ func _paint(eye: Vector3, delta: float) -> void:
 	var daylight := smoothstep(-0.12, 0.22, sun_direction.y)
 	var low_sun := 1.0 - smoothstep(0.05, 0.42, absf(sun_direction.y))
 	darkness = maxf(1.0 - smoothstep(-0.04, 0.2, sun_direction.y), storm * 0.55)
-	RenderingServer.global_shader_parameter_set("night", darkness)
 
 	var now := hour / 24.0
 	var dim := lerpf(0.36, 1.0, daylight) # storm clouds are darker at night
@@ -154,32 +160,71 @@ func _paint(eye: Vector3, delta: float) -> void:
 	var is_sun_up := sun_direction.y > 0.0
 	var to_light := sun_direction if is_sun_up else moon_direction
 	sun.look_at_from_position(to_light, Vector3.ZERO)
-	sun.light_color = glare
-	sun.light_energy = (0.62 if is_sun_up else 0.3) * smoothstep(0.0, 0.16, to_light.y) * (1.0 - lerpf(0.3, 0.72, daylight) * storm)
-	environment.ambient_light_color = gloom
-	environment.ambient_light_energy = 0.47 + lightning.flash * 0.9
-	environment.fog_light_color = haze
-	environment.fog_depth_end = lerpf(1900.0, 480.0, storm)
-	environment.fog_depth_begin = lerpf(110.0, 20.0, storm)
+	var strength := (sun_strength if is_sun_up else moon_strength) * smoothstep(0.0, 0.16, to_light.y)
+	strength *= 1.0 - lerpf(0.3, 0.8, daylight) * storm
+	sun.visible = strength > 0.001
+	var direct := _real(glare) * strength
+	var sky := _real(gloom) * sky_strength * lerpf(1.45, 1.0, daylight) + Vector3(0.5, 0.56, 0.72) * lightning.flash * 1.6
+	_tell_shaders("sun_light", direct)
+	_tell_shaders("sky_light", sky)
+	_tell_shaders("ground_light", (direct * maxf(to_light.y, 0.1) * 0.35 + sky * 0.45) * Vector3(0.62, 0.54, 0.42))
+	_tell_shaders("sky_top", _off_film(top))
+	_tell_shaders("sky_edge", _off_film(haze))
+	_tell_shaders("night", darkness)
+	_wetness = move_toward(_wetness, smoothstep(0.35, 0.7, storm), delta * (0.12 if storm > 0.4 else 0.02))
+	_tell_shaders("wet", _wetness)
 
-	_sky.set_shader_parameter("top_color", top)
-	_sky.set_shader_parameter("horizon_color", haze)
-	_sky.set_shader_parameter("sun_color", glare.lerp(Color.WHITE, 0.35))
+	# The same haze twice: for our own shaders, and for everything Godot draws by itself.
+	_tell_shaders("haze", Vector4(haze.r, haze.g, haze.b, lerpf(1700.0, 420.0, storm)))
+	environment.fog_light_color = haze
+	environment.fog_depth_end = lerpf(2100.0, 480.0, storm)
+	environment.fog_depth_begin = lerpf(130.0, 20.0, storm)
+
+	var clear := clampf(1.0 - storm * 1.6, 0.0, 1.0)
+	_sky.set_shader_parameter("sun_color", _real(glare.lerp(Color.WHITE, 0.25)))
 	_sky.set_shader_parameter("sun_direction", sun_direction)
 	_sky.set_shader_parameter("moon_direction", moon_direction)
 	_sky.set_shader_parameter("low_sun", low_sun)
 	_sky.set_shader_parameter("stars", 1.0 - smoothstep(-0.16, 0.02, sun_direction.y))
-	_sky.set_shader_parameter("clear", clampf(1.0 - storm * 1.6, 0.0, 1.0))
+	_sky.set_shader_parameter("clear", clear)
 	_sky.set_shader_parameter("flash", lightning.flash)
 	_sky.set_shader_parameter("twinkle", _time)
 
+	# Clouds go white at noon, pink at dusk and grey in a storm.
+	_clouds_moved += wind * CLOUD_SPEED * delta
+	var haze_light := _off_film(haze)
+	var lit := (_real(glare) * lerpf(0.10, 2.3, daylight) + haze_light * 0.25).lerp(haze_light * 0.8, storm)
+	var dark := (_off_film(top) * 0.35 + haze_light * 0.3).lerp(haze_light * 0.28, storm)
+	for material: ShaderMaterial in [_sky, ocean.material]:
+		material.set_shader_parameter("cloud_drift", _clouds_moved)
+		material.set_shader_parameter("cloud_cover", lerpf(0.42 + 0.26 * _drift.get_noise_1d(_time * 0.8 + 900.0), 1.0, storm))
+		material.set_shader_parameter("cloud_light", lit)
+		material.set_shader_parameter("cloud_shade", dark)
+		material.set_shader_parameter("light_way", to_light)
+
 	ocean.wave_scale = lerpf(calm_waves, storm_waves, storm)
-	ocean.set_colors(sea.lerp(storm_sea, storm), sea_crest.lerp(storm_crest, storm), Color("5fd6c4"), haze, 1.0)
-	var cover := lerpf(0.42 + 0.3 * _drift.get_noise_1d(_time * 0.8 + 900.0), 1.0, storm)
-	clouds.update(eye, wind, cover, delta)
-	var cloud_light := glare.lerp(Color.WHITE, 0.45 * daylight).lerp(haze.lightened(0.15), low_sun * 0.75) * lerpf(0.42, 1.0, maxf(daylight, low_sun * 0.8))
-	clouds.paint(cloud_light.lerp(Color("7f8c94") * dim, storm), top.lerp(haze, 0.55).lerp(Color("4a565e") * dim, storm), haze, to_light)
+	ocean.set_colors(sea.lerp(storm_sea, storm), sea_crest.lerp(storm_crest, storm))
 	rain.update(smoothstep(0.35, 0.8, storm), wind, haze.lightened(0.25), delta)
+
+
+func _tell_shaders(what: StringName, value: Variant) -> void:
+	RenderingServer.global_shader_parameter_set(what, value)
+
+
+## Turns a colour picked on screen into an amount of light. The same as real() in the shaders.
+static func _real(color: Color) -> Vector3:
+	return Vector3(pow(color.r, 2.2), pow(color.g, 2.2), pow(color.b, 2.2))
+
+
+## The amount of light that ends up as this colour on screen: film() in the shaders, backwards.
+static func _off_film(color: Color) -> Vector3:
+	var light := _real(color)
+	for i in 3:
+		var y := clampf(light[i], 0.0, 0.94)
+		var a := 2.51 - 2.43 * y
+		var b := 0.59 * y - 0.03
+		light[i] = (b + sqrt(b * b + 4.0 * a * 0.14 * y)) / (2.0 * a) / 0.47
+	return light
 
 
 ## Rises in the east, passes over the south, and sets in the west. `share` goes from 0 to 1.

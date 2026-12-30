@@ -87,13 +87,46 @@ fire={
 
 [rendering]
 
+driver/depth_prepass/enable=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+ground_light={
+"type": "vec3",
+"value": Vector3(0.27, 0.24, 0.18)
+}
+haze={
+"type": "vec4",
+"value": Vector4(0.75, 0.86, 0.92, 1500)
+}
 night={
+"type": "float",
+"value": 0.0
+}
+sky_edge={
+"type": "vec3",
+"value": Vector3(0.75, 0.9, 1)
+}
+sky_light={
+"type": "vec3",
+"value": Vector3(0.5, 0.62, 0.8)
+}
+sky_top={
+"type": "vec3",
+"value": Vector3(0.12, 0.33, 0.75)
+}
+sun_has_shadows={
+"type": "bool",
+"value": true
+}
+sun_light={
+"type": "vec3",
+"value": Vector3(2.15, 1.9, 1.55)
+}
+wet={
 "type": "float",
 "value": 0.0
 }

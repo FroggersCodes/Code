@@ -1,6 +1,9 @@
 shader_type spatial;
-render_mode depth_draw_always;
+render_mode depth_draw_always, ambient_light_disabled, fog_disabled;
 // The sea. ocean.gd fills in the values, using the same wave maths that ships float on.
+
+#include "res://models/daylight.gdshaderinc"
+#include "res://sky/clouds.gdshaderinc"
 
 uniform vec4 waves[4]; // x, y: direction and tightness. z: height. w: speed
 uniform float wave_time = 0.0;
@@ -9,12 +12,10 @@ uniform vec2 center = vec2(0.0);
 
 uniform sampler2D seabed : filter_linear, repeat_disable; // height of the ground under the water
 uniform float seabed_size = 0.0; // metres across, or 0 if there's no land
+uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable; // red and green tilt the water, blue is foam
 
-uniform vec3 deep_color : source_color = vec3(0.04, 0.37, 0.45);
-uniform vec3 crest_color : source_color = vec3(0.16, 0.62, 0.62);
-uniform vec3 shallow_color : source_color = vec3(0.35, 0.85, 0.78);
-uniform vec3 sky_color : source_color = vec3(0.95, 0.87, 0.72);
-uniform float foam_light = 1.0;
+uniform vec3 deep_color : source_color = vec3(0.05, 0.38, 0.46);
+uniform vec3 crest_color : source_color = vec3(0.23, 0.64, 0.62);
 
 uniform vec4 rocks[32]; // x, z, radius
 uniform int rock_count = 0;
@@ -23,25 +24,9 @@ uniform vec4 hull_sizes[4]; // half length, half width, speed from 0 to 1
 uniform vec4 wakes[64]; // 16 points for each ship: x, z, age from 0 to 1
 uniform int ship_count = 0;
 
-const float CELL = 4.0;
-
 varying vec3 world;
-varying flat float facet_height;
-varying flat float facet_tint;
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.5453);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-			mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-			f.y);
-}
+varying vec2 slope; // how the waves tilt the water here
+varying float swell; // -1 in the troughs, 1 on the crests
 
 float ground_at(vec2 p) {
 	return seabed_size > 0.0 ? textureLod(seabed, p / seabed_size + 0.5, 0.0).r : -12.0;
@@ -51,73 +36,96 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Waves flatten out in the distance, where the mesh turns into one big flat sheet.
 	float near = 1.0 - smoothstep(150.0, 225.0, distance(world.xz, center));
-
-	// Nudge each corner sideways so the facets don't line up in a grid.
-	vec2 corner = floor(world.xz / CELL + 0.5);
-	world.xz += (vec2(hash(corner), hash(corner + 17.0)) - 0.5) * CELL * 0.7 * near;
-
+	// Waves are smaller in shallow water. Ocean.height_at() does the same.
+	float size = mix(0.3, 1.0, smoothstep(0.5, 8.0, -ground_at(world.xz))) * wave_scale * near;
 	float height = 0.0;
 	float tallest = 0.0;
+	slope = vec2(0.0);
 	for (int i = 0; i < 4; i++) {
-		height += waves[i].z * sin(dot(waves[i].xy, world.xz) + waves[i].w * wave_time);
+		float turn = dot(waves[i].xy, world.xz) + waves[i].w * wave_time;
+		height += waves[i].z * sin(turn);
+		slope += waves[i].xy * waves[i].z * cos(turn);
 		tallest += waves[i].z;
 	}
-	// Waves are smaller in shallow water. Ocean.height_at() does the same.
-	float calm = mix(0.3, 1.0, smoothstep(0.5, 8.0, -ground_at(world.xz)));
-	world.y += height * wave_scale * calm * near;
-	facet_height = height / max(tallest, 0.001) * near;
-	facet_tint = (hash(corner + 5.0) - 0.5) * near;
-
+	world.y += height * size;
+	slope *= size;
+	swell = height / max(tallest, 0.001) * near;
 	VERTEX = world - MODEL_MATRIX[3].xyz;
 }
 
 void fragment() {
-	// One normal per triangle gives the faceted look.
-	vec3 normal = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	NORMAL = dot(normal, VIEW) < 0.0 ? -normal : normal;
-
+	vec3 view = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+	float away = length(VERTEX);
 	float depth = max(world.y - ground_at(world.xz), 0.0); // how much water is under this spot
-	float shallow = 1.0 - smoothstep(0.5, 7.0, depth);
-	vec3 water = mix(deep_color, crest_color, clamp(facet_height * 0.55 + 0.35 + facet_tint * 0.22, 0.0, 1.0));
-	water = mix(water, shallow_color, shallow * 0.8);
+	float open = smoothstep(0.2, 3.0, depth);
+
+	// Ripples: two sizes sliding over each other, and big slow ones that show far away.
+	vec2 p = world.xz;
+	vec2 push = wind * wave_time;
+	vec2 tilt = (texture(ripples, p / 9.0 + push * 0.045).rg + texture(ripples, p.yx / 5.3 - push * 0.06).gr - 1.0) * 0.55;
+	tilt += (texture(ripples, p / 43.0 - push * 0.012).rg + texture(ripples, p.yx / 71.0 + push * 0.009).gr - 1.0) * 0.6;
+	tilt *= mix(0.45, 1.0, open) * (0.42 + 0.3 * min(length(wind), 2.0) + 0.25 * wave_scale);
+	vec3 normal = normalize(vec3(-slope.x + tilt.x * 0.5, 1.0, -slope.y + tilt.y * 0.5));
 
 	// Foam: whitecaps when it's rough, and rings around beaches, rocks, ships and their wakes.
-	float speckle = noise(world.xz * 1.1 + wave_time * 0.25) * 0.7 + noise(world.xz * 2.7 - wave_time * 0.2) * 0.3;
-	float foam = smoothstep(0.3, 0.95, facet_height) * clamp(wave_scale - 0.75, 0.0, 0.8);
-	float wash = depth + 0.22 * sin(wave_time * 0.9 + noise(world.xz * 0.12) * 9.0);
-	foam = max(foam, 1.05 - smoothstep(0.1, 0.65, wash));
-	foam = max(foam, 0.62 * (1.0 - smoothstep(0.0, 0.14, abs(fract(depth * 0.55 + wave_time * 0.12) - 0.5) * depth)) * step(depth, 1.7));
+	float foam = smoothstep(0.25, 0.95, swell + tilt.x * 0.4) * clamp(wave_scale - 0.6, 0.0, 0.9);
+	float lap = depth + 0.24 * sin(wave_time * 0.9 + texture(ripples, p / 130.0).r * 14.0);
+	foam = max(foam, 1.1 - smoothstep(0.02, 0.8, lap));
+	foam = max(foam, 0.5 * (1.0 - smoothstep(0.0, 0.16, abs(fract(depth * 0.5 + wave_time * 0.1) - 0.5) * depth)) * step(depth, 1.7));
 	for (int i = 0; i < rock_count; i++) {
-		foam = max(foam, 1.0 - smoothstep(0.0, 2.6, distance(world.xz, rocks[i].xy) - rocks[i].z));
+		foam = max(foam, 1.05 - smoothstep(-0.4, 3.0, distance(p, rocks[i].xy) - rocks[i].z));
 	}
 	for (int ship = 0; ship < ship_count; ship++) {
 		vec4 hull = hulls[ship];
 		vec3 size = hull_sizes[ship].xyz;
-		vec2 from_ship = world.xz - hull.xy;
+		vec2 from_ship = p - hull.xy;
 		if (dot(from_ship, from_ship) > 8100.0) {
 			continue;
 		}
 		float along = clamp(dot(from_ship, hull.zw), -size.x, size.x);
 		float edge = length(from_ship - hull.zw * along) - size.y;
-		foam = max(foam, 0.9 - smoothstep(-0.4, 0.7 + 1.8 * size.z, edge));
+		foam = max(foam, (0.35 + 0.65 * size.z) * (1.0 - smoothstep(-0.3, 0.9 + 1.9 * size.z, edge)));
 		for (int i = ship * 16; i < ship * 16 + 15; i++) {
 			vec2 path = wakes[i + 1].xy - wakes[i].xy;
-			vec2 rel = world.xz - wakes[i].xy;
+			vec2 rel = p - wakes[i].xy;
 			float t = clamp(dot(rel, path) / max(dot(path, path), 0.001), 0.0, 1.0);
 			float age = mix(wakes[i].z, wakes[i + 1].z, t);
-			float width = size.y * mix(0.7, 2.2, age);
+			float width = size.y * mix(0.7, 2.4, age);
 			float across = length(rel - path * t) / width;
-			foam = max(foam, (1.0 - age) * 0.75 * size.z * (1.0 - smoothstep(0.55, 1.0, across)));
+			foam = max(foam, (1.0 - age) * 0.8 * size.z * (1.0 - smoothstep(0.4, 1.05, across)));
 		}
 	}
-	float mask = smoothstep(0.0, 0.12, foam - speckle * 0.95);
+	float lace = texture(ripples, p / 6.5 + push * 0.012 + tilt * 0.02).b * 0.62 + texture(ripples, p.yx / 2.7 - push * 0.02).b * 0.38;
+	float mask = smoothstep(1.0 - foam, 1.3 - foam, lace + foam * 0.32) * smoothstep(0.02, 0.2, foam);
 
-	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	float mirror = glance * 0.75 * (1.0 - mask);
-	ALBEDO = mix(water, vec3(0.9, 0.96, 0.95) * foam_light, mask * 0.85) * (1.0 - mirror);
-	EMISSION = sky_color * mirror;
-	ROUGHNESS = mix(0.3, 0.9, mask);
-	SPECULAR = 0.35;
+	// What you see looking into the water. Crests let light through, so they're greener.
+	vec3 deep = real(deep_color);
+	vec3 thin = real(crest_color);
+	float crest = clamp(swell * 0.5 + 0.3, 0.0, 1.0) * (0.5 + 0.5 * pow(1.0 - max(view.y, 0.0), 2.0));
+	vec3 water = mix(deep, thin, crest * 0.42 * min(wave_scale + 0.35, 1.0));
+	water = mix(thin * vec3(0.9, 1.25, 1.15), water, smoothstep(0.0, 6.5, depth));
+	vec3 light = sky_light + sun_light * max(light_way.y, 0.05) * 0.8;
+	// Sun shining through the back of a wave towards you.
+	float through = pow(max(dot(-view.xz, light_way.xz), 0.0), 3.0) * max(swell, 0.0) * max(normal.x * view.x + normal.z * view.z + 0.3, 0.0);
+	vec3 inside = water * light * 0.62 + thin * sun_light * through * 0.55;
+
+	// Reflections of the sky, stronger the flatter you look along the water.
+	float facing = clamp(dot(normal, view), 0.0, 1.0);
+	float mirror = 0.02 + 0.98 * pow(1.0 - facing * 0.96 - 0.04, 5.0);
+	mirror *= mix(1.0, 0.72, smoothstep(60.0, 500.0, away)) * (1.0 - mask);
+	vec3 back = reflect(-view, normal);
+	back.y = abs(back.y) + 0.02;
+	back = normalize(back);
+	vec3 sky = sky_towards(back, 0.05);
+	vec4 cloud = clouds_towards(back, 3);
+	sky = mix(sky, cloud.rgb, cloud.a * 0.8);
+
+	vec3 froth = vec3(0.86, 0.92, 0.93);
+	_paint = mix(water * 0.12, froth, mask);
+	_finish = vec4(mix(0.17 + 0.1 * smoothstep(20.0, 300.0, away), 0.95, mask), 0.0, 0.0, 1.0);
+	_shade = mix(mix(inside, sky, mirror), froth * mix(ground_light, sky_light, 0.9), mask);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
+	SHOW;
 	// You can see the sand through shallow water.
-	ALPHA = clamp(max(mix(0.42, 1.0, smoothstep(0.0, 4.5, depth)), mask * 0.95) + mirror * 0.5, 0.0, 1.0);
+	ALPHA = clamp(max(mix(0.12, 1.0, 1.0 - exp(-depth * 0.55)), mask) + mirror * 0.8, 0.0, 1.0);
 }
