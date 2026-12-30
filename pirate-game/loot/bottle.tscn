@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dqrk6cnc63e27"]
 
 [ext_resource type="Script" path="res://loot/loot.gd" id="1"]
 

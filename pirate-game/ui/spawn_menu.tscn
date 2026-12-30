@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b7dpck6i8r8mc"]
 
 [ext_resource type="Script" path="res://ui/spawn_menu.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="2"]

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Good" format=3]
+[gd_resource type="Resource" script_class="Good" format=3 uid="uid://c1h8ft35u4fta"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
 

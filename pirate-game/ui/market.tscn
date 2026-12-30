@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://byfuc4krpdrrg"]
 
 [ext_resource type="Script" path="res://ui/market.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="2"]

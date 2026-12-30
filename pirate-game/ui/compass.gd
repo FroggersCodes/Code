@@ -54,8 +54,8 @@ func _draw() -> void:
 	if not facing.is_empty():
 		var text := "%s  %d m" % [facing.label, roundi(facing.away / 10.0) * 10]
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var where := Vector2(clampf(_x(facing.offset) - width * 0.5, 0.0, size.x - width), 73.0)
-		draw_string_outline(font, where, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 7, Color(0.045, 0.105, 0.135, 0.85))
+		var where := Vector2(clampf(_x(facing.offset) - width * 0.5, 0.0, size.x - width), 76.0)
+		draw_style_box(get_theme_stylebox("panel", "Compass"), Rect2(where - Vector2(9.0, 17.0), Vector2(width + 18.0, 24.0)))
 		draw_string(font, where, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLORS[facing.kind])
 
 

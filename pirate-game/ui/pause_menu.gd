@@ -27,6 +27,7 @@ func _ready() -> void:
 		sliders[bus].drag_ended.connect(func(_moved: bool) -> void: settings.save(SETTINGS))
 		sliders[bus].value = settings.get_value("volume", bus, 80.0)
 		sliders[bus].value_changed.emit(sliders[bus].value)
+	visibility_changed.connect(settings.save.bind(SETTINGS)) # for when you use the arrow keys
 
 
 func pause() -> void:

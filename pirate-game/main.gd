@@ -319,7 +319,7 @@ func _sail(delta: float) -> void:
 ## Your crew shouts when something's floating nearby.
 func _keep_a_lookout(delta: float) -> void:
 	_lookout_rest -= delta
-	if _lookout_rest > 0.0 or not player.is_aboard():
+	if _lookout_rest > 0.0 or not player.is_aboard() or skeletons.hunter(ship):
 		return
 	var item := flotsam.spotted(ship.position)
 	if not item:
@@ -366,6 +366,7 @@ func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 		hud.say("\"Thank you, captain!\" The merchant pays you %d gold." % thanks, Hud.GOLD, 5.0)
 	else:
 		hud.say("She's going down! Grab what floats.", Hud.GOLD, 4.0)
+		_lookout_rest = 6.0 # give you time to read that
 	for person in ship.people:
 		person.pose = Person.Pose.CHEER
 	await get_tree().create_timer(5.0, false).timeout

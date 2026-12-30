@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://sp8h4678dbvv"]
 
 [ext_resource type="PackedScene" uid="uid://dq4cv8pf7ewjl" path="res://ship/ship.tscn" id="1"]
 [ext_resource type="Script" path="res://sea/merchant_ship.gd" id="2"]

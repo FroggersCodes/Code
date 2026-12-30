@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d3x0amv10umdw"]
 
 [ext_resource type="Script" path="res://sky/weather.gd" id="1"]
 [ext_resource type="Shader" path="res://sky/sky.gdshader" id="2"]
