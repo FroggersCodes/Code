@@ -6,6 +6,8 @@ extends Resource
 
 @export var display_name := "Ship"
 @export_multiline var description := ""
+## What a shipwright charges for it.
+@export var price := 0
 
 @export_group("Stats")
 ## Metres per second with full sails.
@@ -14,6 +16,10 @@ extends Resource
 @export var turn_rate := 30.0
 ## How much damage it can take.
 @export var max_hull := 100.0
+## Cannons on each side.
+@export var guns := 3
+## How many things fit in the hold.
+@export var hold := 12
 
 @export_group("Shape in metres")
 @export var length := 18.0
@@ -23,3 +29,8 @@ extends Resource
 @export var stern_deck_height := 1.2
 @export var mast_height := 13.0
 @export_range(1, 3) var masts := 2
+
+
+## How deep the keel sits below the water.
+func draft() -> float:
+	return deck_height * 0.9

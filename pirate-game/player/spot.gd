@@ -1,0 +1,29 @@
+@tool
+class_name Spot
+extends Node3D
+## A place where pressing E does something. Add one to any scene, set its text, and connect
+## its "used" signal.
+
+signal used
+
+## What the screen says after "E".
+@export var prompt := "Use"
+## How close you have to be, in metres.
+@export var reach := 2.8
+## Seconds you have to hold E. 0 means a single press.
+@export var hold := 0.0
+@export var enabled := true
+
+
+func _ready() -> void:
+	add_to_group("spots")
+
+
+## Makes a spot in code. `on_use` is called when you press E there.
+static func make(text: String, where: Vector3, on_use: Callable, how_close := 2.8) -> Spot:
+	var spot := Spot.new()
+	spot.prompt = text
+	spot.position = where
+	spot.reach = how_close
+	spot.used.connect(on_use)
+	return spot

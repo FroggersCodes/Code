@@ -1,9 +1,9 @@
 class_name Shipyard
 extends Control
-## The screen where you pick a ship and its colours.
+## The shipwright: pick a ship and its colours.
 
 signal design_changed(type: ShipType, paint: Color, cloth: Color)
-signal launched
+signal closed
 
 ## Add another ShipType here and it gets its own button.
 @export var ships: Array[ShipType] = []
@@ -29,24 +29,24 @@ var _paint: Color
 var _cloth: Color
 
 @onready var _description: Label = %Description
-@onready var _set_sail: Button = %SetSail
-@onready var _best: Label = %Best
+@onready var _done: Button = %Done
 
 
 func _ready() -> void:
-	_type = ships[1]
+	_type = ships[0]
 	_paint = paints.values()[0]
 	_cloth = cloths.values()[0]
 	_add_ship_buttons()
 	_add_swatches(%Paints, paints, func(color: Color) -> void: _paint = color)
 	_add_swatches(%Cloths, cloths, func(color: Color) -> void: _cloth = color)
-	_set_sail.pressed.connect(launched.emit)
+	_done.pressed.connect(func() -> void:
+		hide()
+		closed.emit())
 
 
-func open(best_time: float) -> void:
+func open() -> void:
 	show()
-	_best.text = "Best run: %s" % Hud.clock(best_time) if best_time > 0.0 else "Stay afloat as long as you can."
-	_set_sail.grab_focus()
+	_done.grab_focus()
 	_refresh()
 
 

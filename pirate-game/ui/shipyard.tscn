@@ -120,15 +120,9 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="SetSail" type="Button" parent="Panel/Rows"]
+[node name="Done" type="Button" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Set sail"
+text = "Done"
 
-[node name="Best" type="Label" parent="Panel/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 1

@@ -3,15 +3,17 @@
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="Script" path="res://sea/weather.gd" id="2"]
 [ext_resource type="Script" path="res://sea/ocean.gd" id="3"]
-[ext_resource type="Script" path="res://sea/spawner.gd" id="4"]
+[ext_resource type="Script" path="res://sea/flotsam.gd" id="4"]
 [ext_resource type="PackedScene" path="res://ship/ship.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://loot/chest.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://loot/planks.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://sea/rock.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://world/world.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://ui/shipyard.tscn" id="10"]
-[ext_resource type="PackedScene" path="res://ui/game_over.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://ui/spawn_menu.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://player/player.tscn" id="13"]
+[ext_resource type="Resource" path="res://ship/sloop.tres" id="14"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.184, 0.514, 0.769, 1)
@@ -35,11 +37,12 @@ fog_mode = 1
 fog_light_color = Color(0.847, 0.925, 0.933, 1)
 fog_density = 1.0
 fog_sky_affect = 0.0
-fog_depth_begin = 90.0
-fog_depth_end = 900.0
+fog_depth_begin = 110.0
+fog_depth_end = 1900.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
+player_ship = ExtResource("14")
 
 [node name="Weather" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "ocean")]
 environment = SubResource("environment")
@@ -57,15 +60,20 @@ directional_shadow_max_distance = 90.0
 [node name="Ocean" type="Node3D" parent="."]
 script = ExtResource("3")
 
+[node name="World" parent="." instance=ExtResource("8")]
+
 [node name="Ship" parent="." instance=ExtResource("5")]
 
-[node name="Spawner" type="Node3D" parent="."]
+[node name="Gangplank" type="MeshInstance3D" parent="."]
+
+[node name="Flotsam" type="Node3D" parent="."]
 script = ExtResource("4")
 chest_scene = ExtResource("6")
 planks_scene = ExtResource("7")
-rock_scene = ExtResource("8")
 
-[node name="DockCamera" type="Camera3D" parent="."]
+[node name="Player" parent="." instance=ExtResource("13")]
+
+[node name="MenuCamera" type="Camera3D" parent="."]
 transform = Transform3D(0.819, -0.098, 0.565, 0, 0.985, 0.171, -0.574, -0.14, 0.807, 17, 11, 24)
 current = true
 fov = 55.0
@@ -76,10 +84,20 @@ far = 3000.0
 [node name="Hud" parent="UI" instance=ExtResource("9")]
 visible = false
 
-[node name="Shipyard" parent="UI" instance=ExtResource("10")]
+[node name="SpawnMenu" parent="UI" instance=ExtResource("11")]
 
-[node name="GameOver" parent="UI" instance=ExtResource("11")]
+[node name="Shipyard" parent="UI" instance=ExtResource("10")]
 visible = false
 
 [node name="PauseMenu" parent="UI" instance=ExtResource("12")]
 visible = false
+
+[node name="Curtain" type="ColorRect" parent="UI"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.04, 0.05, 1)

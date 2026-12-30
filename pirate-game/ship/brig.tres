@@ -5,6 +5,9 @@
 [resource]
 script = ExtResource("1")
 display_name = "Brig"
-description = "A bit of everything. A good first ship."
+description = "Tougher, with more guns and a bigger hold."
+price = 500
 top_speed = 10.5
 turn_rate = 32.0
+guns = 3
+hold = 14

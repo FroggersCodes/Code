@@ -38,7 +38,7 @@ func set_storm(amount: float) -> void:
 	sky.ground_horizon_color = horizon
 	sky.ground_bottom_color = calm_sea.lerp(storm_sea, amount)
 	environment.fog_light_color = horizon
-	environment.fog_depth_end = lerpf(900.0, 380.0, amount)
+	environment.fog_depth_end = lerpf(1900.0, 420.0, amount)
 	environment.ambient_light_energy = lerpf(0.5, 0.55, amount)
 	sun.light_energy = lerpf(calm_sunlight, storm_sunlight, amount)
-	ocean.set_colors(calm_sea.lerp(storm_sea, amount), calm_crest.lerp(storm_crest, amount), horizon)
+	ocean.set_colors(calm_sea.lerp(storm_sea, amount), calm_crest.lerp(storm_crest, amount), Color("5fd6c4"), horizon, 1.0)

@@ -1,0 +1,158 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/world.gd" id="1"]
+[ext_resource type="Script" path="res://world/island.gd" id="2"]
+[ext_resource type="Script" path="res://world/village.gd" id="3"]
+[ext_resource type="PackedScene" path="res://sea/rock.tscn" id="4"]
+
+[node name="World" type="Node3D"]
+script = ExtResource("1")
+rock_scene = ExtResource("4")
+
+[node name="Saltwick" type="Node3D" parent="."]
+transform = Transform3D(-0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, -0.5, -560, 0, 330)
+script = ExtResource("2")
+display_name = "Saltwick"
+radius = 88.0
+hill_height = 20.0
+shape_seed = 11
+flat_radius = 34.0
+palms = 46
+bushes = 70
+
+[node name="Village" type="Node3D" parent="Saltwick"]
+script = ExtResource("3")
+about = "Whitewashed cottages under a striped lighthouse. A quiet place to start."
+landmark = 0
+house_count = 7
+
+[node name="GannetCove" type="Node3D" parent="."]
+transform = Transform3D(-0.406737, 0, -0.913545, 0, 1, 0, 0.913545, 0, -0.406737, 590, 0, 260)
+script = ExtResource("2")
+display_name = "Gannet Cove"
+radius = 92.0
+hill_height = 24.0
+shape_seed = 23
+flat_radius = 36.0
+palms = 40
+trees = 22
+bushes = 80
+grass = Color(0.498, 0.6471, 0.2824, 1)
+
+[node name="Village" type="Node3D" parent="GannetCove"]
+script = ExtResource("3")
+about = "Farmers and fishers with a windmill on the hill. Things grow well here."
+landmark = 1
+house_count = 8
+walls = Array[Color]([Color(0.9412, 0.8627, 0.6824, 1), Color(0.9137, 0.7843, 0.5725, 1), Color(0.9529, 0.902, 0.7961, 1)])
+roofs = Array[Color]([Color(0.7059, 0.3333, 0.2275, 1), Color(0.7529, 0.4157, 0.2667, 1)])
+trimmings = Array[Color]([Color(0.3647, 0.498, 0.2902, 1), Color(0.7882, 0.5412, 0.2314, 1), Color(0.302, 0.498, 0.5608, 1)])
+
+[node name="PortEmber" type="Node3D" parent="."]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 30, 0, -640)
+script = ExtResource("2")
+display_name = "Port Ember"
+radius = 86.0
+hill_height = 28.0
+shape_seed = 37
+flat_radius = 34.0
+palms = 18
+trees = 30
+bushes = 50
+grass = Color(0.3725, 0.5412, 0.2706, 1)
+rock = Color(0.4667, 0.4392, 0.4157, 1)
+
+[node name="Village" type="Node3D" parent="PortEmber"]
+script = ExtResource("3")
+about = "Dark timber halls and a watchtower that never sleeps. It looks out on skeleton waters."
+landmark = 2
+house_count = 7
+walls = Array[Color]([Color(0.6627, 0.5294, 0.3765, 1), Color(0.5529, 0.4235, 0.2902, 1), Color(0.7255, 0.6275, 0.4863, 1)])
+roofs = Array[Color]([Color(0.4275, 0.2275, 0.2039, 1), Color(0.3569, 0.2, 0.1882, 1)])
+trimmings = Array[Color]([Color(0.6902, 0.2471, 0.2039, 1), Color(0.2314, 0.2902, 0.3412, 1)])
+
+[node name="ParrotKey" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 40, 0, 60)
+script = ExtResource("2")
+display_name = "Parrot Key"
+radius = 66.0
+hill_height = 24.0
+shape_seed = 5
+palms = 60
+trees = 34
+bushes = 110
+grass = Color(0.3412, 0.5804, 0.2471, 1)
+
+[node name="BrokenKeel" type="Node3D" parent="."]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -330, 0, -290)
+script = ExtResource("2")
+display_name = "Broken Keel"
+radius = 64.0
+hill_height = 12.0
+shape_seed = 14
+palms = 36
+bushes = 50
+
+[node name="MountCinder" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 470, 0, -330)
+script = ExtResource("2")
+display_name = "Mount Cinder"
+radius = 104.0
+hill_height = 66.0
+shape_seed = 8
+crater = true
+palms = 34
+trees = 10
+bushes = 60
+sand = Color(0.5608, 0.5216, 0.4706, 1)
+rock = Color(0.2941, 0.2706, 0.2667, 1)
+boulders = 22
+
+[node name="WhisperingStones" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -180, 0, 640)
+script = ExtResource("2")
+display_name = "Whispering Stones"
+radius = 66.0
+hill_height = 15.0
+shape_seed = 19
+palms = 20
+trees = 14
+bushes = 80
+grass = Color(0.5255, 0.6471, 0.3451, 1)
+
+[node name="CrabCay" type="Node3D" parent="."]
+transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, 330, 0, 700)
+script = ExtResource("2")
+display_name = "Crab Cay"
+radius = 58.0
+hill_height = 9.0
+shape_seed = 27
+bay = 0.55
+palms = 44
+bushes = 40
+
+[node name="PearlLagoon" type="Node3D" parent="."]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -800, 0, -420)
+script = ExtResource("2")
+display_name = "Pearl Lagoon"
+radius = 62.0
+hill_height = 10.0
+shape_seed = 31
+bay = 0.6
+palms = 46
+bushes = 44
+
+[node name="SkullRock" type="Node3D" parent="."]
+transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 760, 0, -700)
+script = ExtResource("2")
+display_name = "Skull Rock"
+radius = 78.0
+hill_height = 30.0
+shape_seed = 44
+palms = 0
+dead_trees = 30
+bushes = 16
+boulders = 26
+sand = Color(0.702, 0.6667, 0.5843, 1)
+grass = Color(0.4196, 0.4392, 0.3137, 1)
+rock = Color(0.4235, 0.4157, 0.4, 1)

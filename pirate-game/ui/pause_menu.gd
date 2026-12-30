@@ -2,18 +2,18 @@ class_name PauseMenu
 extends Control
 ## Esc or P stops the game and gives you the mouse back.
 
-signal dock_pressed
+signal menu_pressed
 
-## Only true while sailing, so you can't pause the shipyard.
+## Only true while playing, so you can't pause the menus.
 var allowed := false
 
 
 func _ready() -> void:
 	%Resume.pressed.connect(resume)
-	%Dock.pressed.connect(func() -> void:
+	%Villages.pressed.connect(func() -> void:
 		get_tree().paused = false
 		hide()
-		dock_pressed.emit())
+		menu_pressed.emit())
 
 
 func pause() -> void:
