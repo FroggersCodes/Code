@@ -16,9 +16,9 @@ var plank_top := Vector3.ZERO
 func _build() -> void:
 	var ship := ShipModel.new()
 	_add(ship, "Hull")
-	ship.build(type, Color("4d5148"), Color("8d8a7a"), 0, true)
-	ship.set_sails(0.3)
-	var pose := Transform3D(TILT * Basis(Vector3.RIGHT, 0.08), Vector3(0.0, _ground(0.0, 0.0) + 0.5, 0.0))
+	ship.build(type, Color.WHITE, Color("8d8a7a"), 0, ShipPaint.Style.WRECKED)
+	ship.set_sails(0.85)
+	var pose := Transform3D(TILT * Basis(Vector3.RIGHT, -0.03), Vector3(0.0, _ground(0.0, 0.0) - 0.3, 0.0))
 	ship.transform = pose
 	_solid(ship.get_node("Hull").mesh.create_trimesh_shape(), pose)
 

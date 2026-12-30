@@ -20,7 +20,8 @@ uniform vec3 crest_color : source_color = vec3(0.23, 0.64, 0.62);
 uniform vec4 rocks[32]; // x, z, radius
 uniform int rock_count = 0;
 uniform vec4 hulls[4]; // each ship's x, z, then its direction
-uniform vec4 hull_sizes[4]; // half length, half width, speed from 0 to 1
+uniform vec4 hull_sizes[4]; // half length, half width, speed from 0 to 1, height
+uniform vec4 hull_paints[4];
 uniform vec4 wakes[64]; // 16 points for each ship: x, z, age from 0 to 1
 uniform int ship_count = 0;
 
@@ -75,6 +76,14 @@ void fragment() {
 	for (int i = 0; i < rock_count; i++) {
 		foam = max(foam, 1.05 - smoothstep(-0.4, 3.0, distance(p, rocks[i].xy) - rocks[i].z));
 	}
+	// Which way this spot reflects things from.
+	float facing = clamp(dot(normal, view), 0.0, 1.0);
+	vec3 back = reflect(-view, normal);
+	back.y = abs(back.y) + 0.02;
+	back = normalize(back);
+	vec3 hull_seen = vec3(0.0);
+	float in_hull = 0.0; // how much of the reflection is a ship's hull
+	float under_hull = 0.0; // less light gets in beside one
 	for (int ship = 0; ship < ship_count; ship++) {
 		vec4 hull = hulls[ship];
 		vec3 size = hull_sizes[ship].xyz;
@@ -84,6 +93,15 @@ void fragment() {
 		}
 		float along = clamp(dot(from_ship, hull.zw), -size.x, size.x);
 		float edge = length(from_ship - hull.zw * along) - size.y;
+		vec2 closest = normalize(hull.xy + hull.zw * along - p);
+		float towards = dot(normalize(back.xz), closest);
+		float high = max(edge, 0.0) / max(towards, 0.05) * back.y / max(length(back.xz), 0.001); // where the reflection meets the hull
+		float hit = (1.0 - smoothstep(0.75, 1.2, high / hull_sizes[ship].w)) * smoothstep(0.0, 0.25, towards) * (1.0 - smoothstep(9.0, 16.0, edge));
+		if (hit > in_hull) {
+			in_hull = hit;
+			hull_seen = real(hull_paints[ship].rgb);
+		}
+		under_hull = max(under_hull, 1.0 - smoothstep(-0.2, 1.7, edge));
 		foam = max(foam, (0.35 + 0.65 * size.z) * (1.0 - smoothstep(-0.3, 0.9 + 1.9 * size.z, edge)));
 		for (int i = ship * 16; i < ship * 16 + 15; i++) {
 			vec2 path = wakes[i + 1].xy - wakes[i].xy;
@@ -110,15 +128,13 @@ void fragment() {
 	vec3 inside = water * light * 0.62 + thin * sun_light * through * 0.55;
 
 	// Reflections of the sky, stronger the flatter you look along the water.
-	float facing = clamp(dot(normal, view), 0.0, 1.0);
 	float mirror = 0.02 + 0.98 * pow(1.0 - facing * 0.96 - 0.04, 5.0);
 	mirror *= mix(1.0, 0.72, smoothstep(60.0, 500.0, away)) * (1.0 - mask);
-	vec3 back = reflect(-view, normal);
-	back.y = abs(back.y) + 0.02;
-	back = normalize(back);
 	vec3 sky = sky_towards(back, 0.05);
 	vec4 cloud = clouds_towards(back, 3);
 	sky = mix(sky, cloud.rgb, cloud.a * 0.8);
+	sky = mix(sky, hull_seen * sky_light * 0.55, in_hull * 0.92);
+	inside *= 1.0 - 0.6 * under_hull;
 
 	vec3 froth = vec3(0.86, 0.92, 0.93);
 	_paint = mix(water * 0.12, froth, mask);

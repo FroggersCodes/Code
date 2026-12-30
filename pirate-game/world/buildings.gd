@@ -175,12 +175,12 @@ static func chimney(model: MeshMaker, foot: Vector3, high: float, color := STONE
 
 # --- Things on the ground -------------------------------------------------------------
 
-static func barrel(model: MeshMaker, foot := Vector3.ZERO, size := 1.0) -> void:
-	_copy(model, "barrel", _draw_barrel, Transform3D(Basis(Vector3.UP, foot.x * 3.0 + foot.z).scaled(Vector3.ONE * size), foot))
+static func barrel(model: MeshMaker, foot := Vector3.ZERO, size := 1.0, wood := PLANK) -> void:
+	_copy(model, "barrel" + wood.to_html(), _draw_barrel.bind(wood), Transform3D(Basis(Vector3.UP, foot.x * 3.0 + foot.z).scaled(Vector3.ONE * size), foot))
 
 
-static func _draw_barrel(model: MeshMaker) -> void:
-	model.use(Surface.PLANKS, PLANK)
+static func _draw_barrel(model: MeshMaker, wood: Color) -> void:
+	model.use(Surface.PLANKS, wood)
 	model.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.0, 0.03), Vector2(0.24, 0.03), Vector2(0.24, 0.0), Vector2(0.27, 0.0),
 			Vector2(0.325, 0.2), Vector2(0.345, 0.45), Vector2(0.325, 0.7), Vector2(0.27, 0.9), Vector2(0.24, 0.9), Vector2(0.24, 0.86), Vector2(0.0, 0.86)]), 16)
 	model.use(Surface.IRON, IRON)
@@ -641,9 +641,9 @@ static func coil(model: MeshMaker, foot: Vector3) -> void:
 
 
 ## A cannon on a wooden carriage, pointing along +Z.
-static func cannon(model: MeshMaker) -> void:
-	_copy(model, "cannon", func(part: MeshMaker) -> void:
-		part.use(Surface.WOOD, Color("6b4a30"))
+static func cannon(model: MeshMaker, wood := Color("6b4a30")) -> void:
+	_copy(model, "cannon" + wood.to_html(), func(part: MeshMaker) -> void:
+		part.use(Surface.WOOD, wood)
 		for side: float in [-1.0, 1.0]:
 			part.box(Vector3(side * 0.24, 0.42, 0.0), Vector3(0.1, 0.34, 1.15))
 			for z: float in [-0.38, 0.4]:

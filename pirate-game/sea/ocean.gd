@@ -88,6 +88,7 @@ func show_ships(ships: Array[Ship], near: Vector3) -> void:
 	closest.resize(mini(closest.size(), MAX_SHIPS))
 	var hulls := PackedVector4Array()
 	var sizes := PackedVector4Array()
+	var paints := PackedVector4Array()
 	var wakes := PackedVector4Array()
 	for ship: Ship in closest:
 		var forward := ship.forward()
@@ -95,16 +96,20 @@ func show_ships(ships: Array[Ship], near: Vector3) -> void:
 		sizes.append(Vector4(
 				ship.type.length * 0.5 - ship.type.beam * 0.5,
 				ship.type.beam * 0.42,
-				clampf(ship.speed / ship.type.top_speed, 0.0, 1.0), 0.0))
+				clampf(ship.speed / ship.type.top_speed, 0.0, 1.0),
+				ship.type.deck_height + ShipShape.RAIL_HEIGHT + ship.type.stern_deck_height * 0.4))
+		paints.append(Vector4(ship.hull_color.r, ship.hull_color.g, ship.hull_color.b, 1.0))
 		for i in Ship.WAKE_POINTS:
 			var point: Vector3 = ship.wake[mini(i, ship.wake.size() - 1)] if ship.wake else Vector3(ship.position.x, ship.position.z, 1.0)
 			wakes.append(Vector4(point.x, point.y, clampf(point.z / Ship.WAKE_SECONDS, 0.0, 1.0), 0.0))
 	_send("ship_count", hulls.size())
 	hulls.resize(MAX_SHIPS)
 	sizes.resize(MAX_SHIPS)
+	paints.resize(MAX_SHIPS)
 	wakes.resize(MAX_SHIPS * Ship.WAKE_POINTS)
 	_send("hulls", hulls)
 	_send("hull_sizes", sizes)
+	_send("hull_paints", paints)
 	_send("wakes", wakes)
 
 

@@ -8,11 +8,14 @@ render_mode ambient_light_disabled, fog_disabled;
 uniform sampler2DArray surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
 
+uniform vec3 coat = vec3(1.0); // the colour of PAINTED parts, so ships can share a mesh
+
 const int ROCK = 4;
 const int IRON = 10;
 const int POLISHED = 11;
 const int WINDOW = 24;
 const int GEM = 25;
+const int PAINTED = 26;
 
 varying flat int kind;
 varying float glowing;
@@ -71,13 +74,19 @@ void fragment() {
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
 	} else {
-		float picture = kind < WINDOW ? float(kind) : 0.0;
+		float picture = kind == PAINTED ? 2.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks
 		look = texture(surfaces, vec3(UV, picture)).rgb;
 		vec3 bump = texture(bumps, vec3(UV, picture)).rgb;
 		rough = bump.z;
+		if (kind == PAINTED) { // it fills in most of the grain and shines a little
+			look = mix(vec3(0.47), look, 0.5);
+			bump.xy = mix(vec2(0.5), bump.xy, 0.7);
+			rough = mix(0.4, rough, 0.35);
+		}
 		normal = bend(normal, VERTEX, UV, bump.xy * 2.0 - 1.0);
 	}
-	vec3 paint = real(COLOR.rgb * look * 2.0);
+	vec3 color = kind == PAINTED ? COLOR.rgb * coat : COLOR.rgb;
+	vec3 paint = real(color * look * 2.0);
 	float metal = kind == POLISHED ? 0.95 : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
 	vec3 lit = real(COLOR.rgb) * glowing * mix(0.35, 3.2, night);
 	if (kind == WINDOW) { // dark and shiny by day, lit from inside at night

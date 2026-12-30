@@ -412,8 +412,24 @@ func sheet(rows: Array[PackedVector3Array], metres := Vector2.ZERO) -> void:
 	_weave(rows, _smooth_normals(rows, false), metres)
 
 
-## The same, but wrapped all the way round, with the first point of each row repeated at the
-## end. Rows go from the top down.
+## A level floor between two edges, such as a deck. Both edges start at the front, which is -Z,
+## and boards run from front to back however the edges bend.
+func deck(left: PackedVector3Array, right: PackedVector3Array) -> void:
+	var tile := Surface.SIZES[_surface] * grain
+	var points := PackedVector3Array()
+	for i in left.size() - 1:
+		points.append_array(PackedVector3Array([left[i], right[i], right[i + 1], left[i], right[i + 1], left[i + 1]]))
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(Vector3.UP)
+	var uvs := PackedVector2Array()
+	for point in points:
+		uvs.append(Vector2(point.z / tile.x, point.x / tile.y))
+	_add(points, normals, uvs)
+
+
+## The same as sheet(), but wrapped all the way round, with the first point of each row repeated
+## at the end. Rows go from the top down.
 func shell(rows: Array[PackedVector3Array], metres := Vector2.ZERO) -> void:
 	if metres == Vector2.ZERO:
 		metres = _measure(rows)

@@ -288,7 +288,7 @@ func _flat(vector: Vector3) -> Vector3:
 func _rebuild() -> void:
 	if _busy or not is_node_ready() or type == null:
 		return
-	model.build(type, hull_color, sail_color, guns(), haunted, flag)
+	model.build(type, hull_color, sail_color, guns(), ShipPaint.Style.HAUNTED if haunted else ShipPaint.Style.SOUND, flag)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_add_crew()
 	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)

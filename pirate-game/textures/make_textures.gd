@@ -25,14 +25,15 @@ func _initialize() -> void:
 	for picture: String in ["surfaces", "surface_bumps"]:
 		if wanted.is_empty() or picture in wanted:
 			await _draw_surfaces(picture)
-	for picture: String in ["clouds", "ripples"]:
+	const EXTRAS: Array[String] = ["clouds", "ripples", "emblems"]
+	for picture in EXTRAS:
 		if wanted.is_empty() or picture in wanted:
-			_set_up("extras", Vector2i(SIDE, SIDE))
-			_material.set_shader_parameter("picture", 0 if picture == "clouds" else 1)
+			_set_up("extras", Vector2i(SIDE, SIDE) if picture != "emblems" else Vector2i(SIDE, SIDE) / 2)
+			_material.set_shader_parameter("picture", EXTRAS.find(picture))
 			_material.set_shader_parameter("pixels", float(SIDE))
 			var image := await _photograph()
 			image.convert(Image.FORMAT_RGB8)
-			_save(image, picture, 0.94)
+			_save(image, picture, 0.94 if picture != "emblems" else 1.0)
 	quit()
 
 
@@ -66,5 +67,5 @@ func _photograph() -> Image:
 
 func _save(image: Image, picture: String, quality: float) -> void:
 	var file := FOLDER + picture + ".webp"
-	image.save_webp(file, true, quality)
+	image.save_webp(file, quality < 1.0, quality) # 1 keeps every pixel exactly
 	print("Saved %s (%d KB)" % [file, FileAccess.get_file_as_bytes(file).size() / 1024])
