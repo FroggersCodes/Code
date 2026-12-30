@@ -1,0 +1,85 @@
+[gd_scene format=3 uid="uid://c0v337c32v1k6"]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://sea/weather.gd" id="2"]
+[ext_resource type="Script" path="res://sea/ocean.gd" id="3"]
+[ext_resource type="Script" path="res://sea/spawner.gd" id="4"]
+[ext_resource type="PackedScene" path="res://ship/ship.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://loot/chest.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://loot/planks.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://sea/rock.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://ui/shipyard.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://ui/game_over.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="12"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+sky_top_color = Color(0.184, 0.514, 0.769, 1)
+sky_horizon_color = Color(0.847, 0.925, 0.933, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.047, 0.373, 0.447, 1)
+ground_horizon_color = Color(0.847, 0.925, 0.933, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.86, 0.93, 1, 1)
+ambient_light_energy = 0.5
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.847, 0.925, 0.933, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 90.0
+fog_depth_end = 900.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Weather" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "ocean")]
+environment = SubResource("environment")
+script = ExtResource("2")
+sun = NodePath("../Sun")
+ocean = NodePath("../Ocean")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.81915206, -0.32898995, 0.46984634, 0, 0.81915206, 0.57357645, -0.57357645, -0.46984634, 0.6710101, 0, 30, 0)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 0.72
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="Ocean" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Ship" parent="." instance=ExtResource("5")]
+
+[node name="Spawner" type="Node3D" parent="."]
+script = ExtResource("4")
+chest_scene = ExtResource("6")
+planks_scene = ExtResource("7")
+rock_scene = ExtResource("8")
+
+[node name="DockCamera" type="Camera3D" parent="."]
+transform = Transform3D(0.819, -0.098, 0.565, 0, 0.985, 0.171, -0.574, -0.14, 0.807, 17, 11, 24)
+current = true
+fov = 55.0
+far = 3000.0
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Hud" parent="UI" instance=ExtResource("9")]
+visible = false
+
+[node name="Shipyard" parent="UI" instance=ExtResource("10")]
+
+[node name="GameOver" parent="UI" instance=ExtResource("11")]
+visible = false
+
+[node name="PauseMenu" parent="UI" instance=ExtResource("12")]
+visible = false

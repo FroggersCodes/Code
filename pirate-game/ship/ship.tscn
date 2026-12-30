@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://dq4cv8pf7ewjl"]
+
+[ext_resource type="Script" path="res://ship/ship.gd" id="1"]
+[ext_resource type="Script" path="res://ship/ship_model.gd" id="2"]
+[ext_resource type="Script" path="res://ship/helm_camera.gd" id="3"]
+[ext_resource type="Resource" path="res://ship/brig.tres" id="4"]
+
+[node name="Ship" type="Node3D"]
+script = ExtResource("1")
+type = ExtResource("4")
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="HelmCamera" type="Camera3D" parent="."]
+fov = 72.0
+near = 0.08
+far = 3000.0
+script = ExtResource("3")

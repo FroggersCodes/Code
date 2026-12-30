@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShipType" format=3 uid="uid://bkoalld041g4u"]
+
+[ext_resource type="Script" path="res://ship/ship_type.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Galleon"
+description = "Slow to turn, but built like a wall."
+top_speed = 8.5
+turn_rate = 24.0
+max_hull = 140.0
+length = 25.0
+beam = 7.0
+deck_height = 2.0
+stern_deck_height = 1.9
+mast_height = 16.5
+masts = 3

@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://d332agc8hsalw"]
+
+[ext_resource type="Script" path="res://loot/loot.gd" id="1"]
+[ext_resource type="Shader" path="res://loot/beam.gdshader" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.72, 0.5, 0.29, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="plank"]
+size = Vector3(0.5, 0.2, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="rope"]
+albedo_color = Color(0.92, 0.85, 0.68, 1)
+
+[sub_resource type="BoxMesh" id="tie"]
+size = Vector3(2.4, 0.3, 0.16)
+
+[sub_resource type="ShaderMaterial" id="beam_material"]
+render_priority = 0
+shader = ExtResource("2")
+shader_parameter/beam_color = Color(0.1, 0.9, 0.52, 1)
+shader_parameter/strength = 0.9
+
+[sub_resource type="CylinderMesh" id="beam_mesh"]
+top_radius = 0.7
+bottom_radius = 0.7
+height = 1.0
+radial_segments = 16
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[node name="Planks" type="Node3D"]
+script = ExtResource("1")
+repair = 20.0
+
+[node name="Body" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+
+[node name="Plank1" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.84, 0, 0.22)
+material_override = SubResource("wood")
+mesh = SubResource("plank")
+
+[node name="Plank2" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 0, -0.18)
+material_override = SubResource("wood")
+mesh = SubResource("plank")
+
+[node name="Plank3" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0, 0.22)
+material_override = SubResource("wood")
+mesh = SubResource("plank")
+
+[node name="Plank4" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.84, 0, -0.18)
+material_override = SubResource("wood")
+mesh = SubResource("plank")
+
+[node name="TopPlank" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(0.94, 0, 0.342, 0, 1, 0, -0.342, 0, 0.94, 0.1, 0.24, 0)
+material_override = SubResource("wood")
+mesh = SubResource("plank")
+
+[node name="FrontRope" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 1)
+material_override = SubResource("rope")
+mesh = SubResource("tie")
+
+[node name="BackRope" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -1)
+material_override = SubResource("rope")
+mesh = SubResource("tie")
+
+[node name="Beam" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 26, 0, 0, 0, 1, 0, 13, 0)
+material_override = SubResource("beam_material")
+cast_shadow = 0
+mesh = SubResource("beam_mesh")

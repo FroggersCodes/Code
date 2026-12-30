@@ -1,0 +1,144 @@
+[gd_scene format=3 uid="uid://cwoa0a5rbpvtg"]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="message"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 7.0
+bg_color = Color(0.045, 0.105, 0.135, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Hud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Flash" type="ColorRect" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.75, 0.12, 0.08, 1)
+
+[node name="Status" type="VBoxContainer" parent="."]
+layout_mode = 1
+offset_left = 28.0
+offset_top = 22.0
+offset_right = 308.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="HullText" type="Label" parent="Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 7
+text = "Hull 100 / 100"
+
+[node name="HullBar" type="ProgressBar" parent="Status"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 16)
+layout_mode = 2
+mouse_filter = 2
+value = 100.0
+show_percentage = false
+
+[node name="SailText" type="Label" parent="Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 7
+text = "Sails 50%"
+
+[node name="TimeText" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100.0
+offset_top = 14.0
+offset_right = 100.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 9
+theme_override_font_sizes/font_size = 36
+text = "0:00"
+horizontal_alignment = 1
+
+[node name="GoldText" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -248.0
+offset_top = 18.0
+offset_right = -28.0
+offset_bottom = 60.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "0 gold"
+horizontal_alignment = 2
+
+[node name="Message" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.2
+anchor_right = 0.5
+anchor_bottom = 0.2
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("message")
+
+[node name="MessageText" type="Label" parent="Message"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="Help" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -150.0
+offset_right = 290.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Text" type="Label" parent="Help"]
+layout_mode = 2
+text = "W lets the sails out, S rolls them up. A and D steer. Esc pauses.
+Green light: planks to patch your leaking hull.
+Gold light: treasure. Stay clear of the rocks."
+horizontal_alignment = 1

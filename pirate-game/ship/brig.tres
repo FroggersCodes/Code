@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ShipType" format=3 uid="uid://mj4uh34pbdaa"]
+
+[ext_resource type="Script" path="res://ship/ship_type.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Brig"
+description = "A bit of everything. A good first ship."
+top_speed = 10.5
+turn_rate = 32.0
