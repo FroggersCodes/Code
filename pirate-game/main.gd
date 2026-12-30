@@ -23,6 +23,8 @@ var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
+var _sail_input := 0.0 # what your crew's doing with the sails
+var _gold_before := 0
 var _spot: Spot # the thing on land it does it to
 var _held := 0.0 # seconds you've held E
 
@@ -39,6 +41,7 @@ var _held := 0.0 # seconds you've held E
 @onready var merchants: Merchants = $Merchants
 @onready var folk: Folk = $Folk
 @onready var wildlife: Wildlife = $Wildlife
+@onready var sounds: Sounds = $Sounds
 @onready var player: Player = $Player
 @onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: Hud = $UI/Hud
@@ -62,6 +65,7 @@ func _ready() -> void:
 	folk.set_up(world)
 	wildlife.set_up(world)
 	_refit()
+	_connect_sounds()
 	var plank := LowPoly.new()
 	plank.box(Vector3.ZERO, Vector3(0.85, 0.07, 1.0), Color("93704a"), LowPoly.PLANKS_X)
 	gangplank.mesh = plank.build()
@@ -93,6 +97,41 @@ func _ready() -> void:
 	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
 	pause_menu.menu_pressed.connect(open_spawn_menu)
 	open_spawn_menu()
+
+
+func _connect_sounds() -> void:
+	sounds.set_up()
+	_gold_before = captain.gold
+	weather.thunder.connect(sounds.thunder)
+	weather.storm_coming.connect(sounds.thunder.bind(2000.0))
+	battle.fired.connect(func(where: Vector3) -> void: sounds.play_at("cannon", where))
+	battle.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 1.0, 0.8))
+	battle.hit.connect(func(_target: Ship, where: Vector3, _shooter: Ship) -> void: sounds.play_at("wood", where))
+	gunner.loaded.connect(func() -> void: sounds.play("reload"))
+	skeletons.noticed_you.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("horn", enemy.position))
+	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position))
+	merchants.sunk.connect(func(lost: MerchantShip) -> void: sounds.play_at("sinking", lost.position))
+	wildlife.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 0.5, 1.3))
+	wildlife.blew.connect(func(where: Vector3) -> void: sounds.play_at("whale", where))
+	flotsam.taken.connect(func(_loot: Loot) -> void: sounds.play("pickup"))
+	discoveries.picked_up.connect(func() -> void: sounds.play("pickup"))
+	discoveries.found_treasure.connect(func() -> void: sounds.play("treasure"))
+	discoveries.burnt.connect(func() -> void: sounds.play("sizzle"))
+	player.splashed.connect(func() -> void: sounds.play("splash"))
+	player.dug.connect(func() -> void: sounds.play("dig"))
+	player.footstep.connect(_on_footstep)
+	for local: Local in folk.everyone():
+		if local.person.kind == Person.Kind.SHIPWRIGHT:
+			local.person.struck.connect(func() -> void: sounds.play_at("hammer", local.global_position + Vector3.UP))
+
+
+func _on_footstep() -> void:
+	var feet := player.global_position
+	var on_pier := villages().any(func(village: Village) -> bool: return village.is_on_pier(feet, 0.0))
+	if player.is_aboard() or on_pier:
+		sounds.play("step_wood")
+	else:
+		sounds.play("step_water" if ocean.height_at(feet) > feet.y + 0.1 else "step_sand")
 
 
 func villages() -> Array[Village]:
@@ -156,6 +195,12 @@ func _process(delta: float) -> void:
 			_go_down()
 	if menu_camera.current:
 		_circle_ship(delta)
+	var hunter := skeletons.hunter(ship)
+	var hunted := state == State.PLAYING and player.is_aboard() and hunter != null and hunter.distance_to(ship.position) < 300.0
+	sounds.update(weather, ship, player, world, wildlife, state == State.PLAYING, hunted, delta)
+	if captain.gold > _gold_before:
+		sounds.play("coins")
+	_gold_before = captain.gold
 	var eye := get_viewport().get_camera_3d().global_position
 	ocean.follow(eye)
 	ocean.show_ships(ships, eye)
@@ -206,6 +251,7 @@ func _tie_up(village: Village) -> void:
 	captain.home = village.island.display_name
 	ship.place(village.berth(ship.type), village.berth_heading())
 	ship.anchored = true
+	sounds.play("bell")
 	_save()
 	player.go_ashore(village.arrival(ship.type), rad_to_deg(village.island.global_rotation.y))
 
@@ -240,6 +286,9 @@ func _sail(delta: float) -> void:
 		ship.anchored = true # man overboard! The crew stops the ship.
 		sail_input = -1.0
 	ship.wind_help = _edge_of_the_map() * (1.25 if discoveries.gift_of_wind > 0.0 else weather.push(ship))
+	if sail_input != _sail_input and sail_input != 0.0 and ship.sails != (1.0 if sail_input > 0.0 else 0.0):
+		sounds.play_at("sails", ship.to_global(Vector3(0.0, ship.type.mast_height * 0.4, 0.0)))
+	_sail_input = sail_input
 	ship.steer(sail_input, turn_input, delta)
 	var speed := ship.speed
 	if world.keep_afloat(ship) and speed > 2.0:
@@ -283,6 +332,7 @@ func _keep_a_lookout(delta: float) -> void:
 
 func damage_ship(damage: float, jolt: float) -> void:
 	ship.hurt(damage)
+	sounds.play("wood", clampf(jolt, 0.4, 1.0), 0.8)
 	_feel_a_hit(jolt)
 
 
@@ -309,7 +359,7 @@ func _on_noticed(_enemy: SkeletonShip) -> void:
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 	if state != State.PLAYING or ship.distance_to(enemy.position) > 260.0:
 		return
-	if enemy.prey is MerchantShip and enemy.prey.hull > 0.0 and enemy.last_hit_by == ship:
+	if enemy.victim and enemy.victim.hull > 0.0 and enemy.last_hit_by == ship:
 		var thanks := randi_range(30, 50)
 		captain.gold += thanks
 		_save()
@@ -344,6 +394,7 @@ func _hint(text: String) -> void:
 
 func _go_down() -> void:
 	state = State.SINKING
+	sounds.play("sinking")
 	battle.clear()
 	hud.hide()
 	pause_menu.allowed = false
@@ -493,6 +544,7 @@ func _update_gangplank() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
 		pause_menu.allowed = false
+		sounds.play("paper")
 		map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())
 
 

@@ -1,8 +1,11 @@
 class_name PauseMenu
 extends Control
-## Esc or P stops the game and gives you the mouse back.
+## Esc or P stops the game and gives you the mouse back. You can set the volume here too.
 
 signal menu_pressed
+
+## Your volumes are kept here, away from your progress.
+const SETTINGS := "user://settings.cfg"
 
 ## Only true while playing, so you can't pause the menus.
 var allowed := false
@@ -14,6 +17,16 @@ func _ready() -> void:
 		get_tree().paused = false
 		hide()
 		menu_pressed.emit())
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS) # there isn't one the first time, and that's fine
+	var sliders: Dictionary[String, HSlider] = {"Master": %Sound, "Music": %Music}
+	for bus in sliders:
+		sliders[bus].value_changed.connect(func(value: float) -> void:
+			AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), (value / 100.0) ** 2.0)
+			settings.set_value("volume", bus, value))
+		sliders[bus].drag_ended.connect(func(_moved: bool) -> void: settings.save(SETTINGS))
+		sliders[bus].value = settings.get_value("volume", bus, 80.0)
+		sliders[bus].value_changed.emit(sliders[bus].value)
 
 
 func pause() -> void:

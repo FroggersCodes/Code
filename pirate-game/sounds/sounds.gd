@@ -1,0 +1,182 @@
+class_name Sounds
+extends Node3D
+## Plays every sound in the game. make_sounds.gd makes the WAV files.
+
+const FOLDER := "res://sounds/%s.wav"
+const SPEED_OF_SOUND := 343.0 # metres per second, so you see a far-off cannon before you hear it
+
+## How loud each sound is, and how many metres away it still sounds that loud. 0 metres means
+## it's right by your ears.
+const MIX: Dictionary[String, Vector2] = {
+	"cannon": Vector2(1.0, 38.0), "reload": Vector2(0.6, 0.0), "wood": Vector2(0.9, 30.0),
+	"splash": Vector2(0.5, 16.0), "sinking": Vector2(1.0, 45.0), "horn": Vector2(0.6, 90.0),
+	"creak": Vector2(0.14, 6.0), "sails": Vector2(0.35, 8.0), "bell": Vector2(0.25, 0.0),
+	"step_sand": Vector2(0.16, 0.0), "step_wood": Vector2(0.7, 0.0), "step_water": Vector2(0.15, 0.0),
+	"coins": Vector2(0.25, 0.0), "pickup": Vector2(0.9, 0.0), "dig": Vector2(0.3, 0.0),
+	"treasure": Vector2(0.4, 0.0), "paper": Vector2(0.2, 0.0), "sizzle": Vector2(0.3, 0.0),
+	"click": Vector2(0.2, 0.0), "hammer": Vector2(0.6, 6.0), "thunder": Vector2(0.9, 0.0),
+	"gull": Vector2(0.22, 20.0), "parrot": Vector2(0.2, 14.0), "cluck": Vector2(0.16, 4.0),
+	"whale": Vector2(0.6, 45.0),
+}
+## These play all the time, louder or quieter depending on what's going on.
+const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune"]
+
+var _streams: Dictionary[String, AudioStream] = {}
+var _background: Dictionary[String, AudioStreamPlayer] = {}
+var _on_the_way: Array[Dictionary] = [] # far-off sounds that haven't reached you yet
+var _ear := Vector3.ZERO
+var _next_bird := 3.0
+var _next_hen := 4.0
+var _next_creak := 5.0
+var _next_tune := 0.0
+
+
+func _ready() -> void:
+	for title in MIX:
+		_streams[title] = load(FOLDER % title)
+	for title in BACKGROUND:
+		var player := AudioStreamPlayer.new()
+		player.stream = load(FOLDER % title)
+		player.volume_linear = 0.0
+		if title in ["drums", "tune"]:
+			player.bus = "Music"
+		_background[title] = player
+		add_child(player)
+		if title != "tune":
+			player.play(randf() * player.stream.get_length())
+	get_tree().node_added.connect(_listen_for_clicks)
+	for button in get_tree().root.find_children("*", "BaseButton", true, false):
+		_listen_for_clicks(button)
+
+
+## Adds the sounds that stay in one place, like campfires.
+func set_up() -> void:
+	for fire: Node3D in get_tree().get_nodes_in_group("fires"):
+		_loop_at(fire, "fire", 0.35, 2.5)
+	for volcano: Node3D in get_tree().get_nodes_in_group("volcanoes"):
+		_loop_at(volcano, "lava", 0.8, 22.0)
+	for stones: Node3D in get_tree().get_nodes_in_group("stones"):
+		_loop_at(stones, "stones", 0.3, 6.0)
+
+
+## Plays a sound right by your ears.
+func play(title: String, loudness := 1.0, pitch := 1.0) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = _streams[title]
+	player.volume_linear = MIX[title].x * loudness
+	player.pitch_scale = pitch * randf_range(0.94, 1.06) # never quite the same twice
+	player.finished.connect(player.queue_free)
+	add_child(player)
+	player.play()
+	return player
+
+
+## Plays a sound somewhere in the world. It takes a moment to reach you if it's far away.
+func play_at(title: String, where: Vector3, loudness := 1.0, pitch := 1.0) -> void:
+	_on_the_way.append({"title": title, "where": where, "loudness": loudness, "pitch": pitch, "wait": _ear.distance_to(where) / SPEED_OF_SOUND})
+
+
+## Thunder is quieter, deeper and later the further away it is.
+func thunder(away: float) -> void:
+	var near := clampf(1.0 - away / 2600.0, 0.12, 1.0)
+	_on_the_way.append({"title": "thunder", "where": Vector3.INF, "loudness": near * near, "pitch": lerpf(0.7, 1.05, near), "wait": away / SPEED_OF_SOUND})
+
+
+## Called once a frame, even while you're choosing a village. `hunted` means skeletons are
+## after you.
+func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife: Wildlife, playing: bool, hunted: bool, delta: float) -> void:
+	_ear = get_viewport().get_camera_3d().global_position
+	for sound in _on_the_way.duplicate():
+		sound.wait -= delta
+		if sound.wait <= 0.0:
+			_on_the_way.erase(sound)
+			_arrive(sound)
+
+	var island := world.nearest_island(_ear)
+	var inland := clampf((island.radius - World.flat_distance(_ear, island.position)) / 45.0, 0.0, 1.0)
+	var storm := weather.storm
+	var rush := ship.speed / 12.0 if player.is_aboard() else 0.5 * player.velocity.length() / Player.SWIM if player.swimming else 0.0
+	_set_level("waves", lerpf(0.15, 0.05, inland) * lerpf(1.0, 2.2, storm), delta)
+	_set_level("wind", clampf(0.1 * (weather.wind.length() - 0.4), 0.03, 0.09) + storm * 0.2, delta)
+	_set_level("rain", 0.28 * smoothstep(0.35, 1.0, storm), delta)
+	_set_level("wake", 0.08 * clampf(rush, 0.0, 1.2) if playing else 0.02, delta)
+	_set_level("crickets", 0.08 * Weather.darkness * inland * (1.0 - storm), delta)
+	_set_level("drums", 0.5 if hunted else 0.0, delta)
+	_play_music(playing, hunted or storm > 0.3, delta)
+	if Weather.darkness < 0.5:
+		_call_of_the_birds(delta)
+	if playing:
+		_next_hen -= delta
+		if _next_hen <= 0.0:
+			_next_hen = randf_range(4.0, 11.0)
+			var hen := wildlife.nearest_hen(_ear)
+			if hen.distance_to(_ear) < 30.0:
+				play_at("cluck", hen)
+		_next_creak -= delta * lerpf(1.0, 2.5, storm)
+		if _next_creak <= 0.0:
+			_next_creak = randf_range(4.0, 11.0)
+			if ship.distance_to(_ear) < 20.0:
+				play_at("creak", ship.to_global(Vector3(0.0, 1.5, randf_range(-0.3, 0.3) * ship.type.length)), 1.0, randf_range(0.7, 1.1))
+
+
+## A shanty while you choose a village, and now and then when the sea is quiet.
+func _play_music(playing: bool, in_trouble: bool, delta: float) -> void:
+	var tune := _background["tune"]
+	if tune.playing:
+		_next_tune = randf_range(260.0, 420.0) if playing else 9.0
+	else:
+		_next_tune -= delta
+		if _next_tune <= 0.0 and not in_trouble:
+			tune.play()
+	_set_level("tune", 0.0 if playing and in_trouble else 0.14 if playing else 0.26, delta)
+
+
+func _call_of_the_birds(delta: float) -> void:
+	_next_bird -= delta
+	if _next_bird > 0.0:
+		return
+	_next_bird = randf_range(3.0, 10.0)
+	var near := get_tree().get_nodes_in_group("flocks").filter(func(flock: Flock) -> bool:
+		return flock.global_position.distance_to(_ear) < 150.0)
+	if near.is_empty():
+		return
+	var flock: Flock = near.pick_random()
+	play_at("parrot" if flock.kind == Flock.Kind.PARROT else "gull", flock.somewhere_up_there(), randf_range(0.6, 1.0), randf_range(0.9, 1.15))
+
+
+func _set_level(title: String, loudness: float, delta: float) -> void:
+	var player := _background[title]
+	player.volume_linear = lerpf(player.volume_linear, loudness, 1.0 - exp(-1.6 * delta))
+	player.stream_paused = player.volume_linear < 0.002 and loudness == 0.0
+
+
+func _arrive(sound: Dictionary) -> void:
+	if sound.where == Vector3.INF:
+		play(sound.title, sound.loudness, sound.pitch)
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.stream = _streams[sound.title]
+	player.volume_linear = MIX[sound.title].x * sound.loudness
+	player.unit_size = MIX[sound.title].y
+	player.max_distance = player.unit_size * 14.0
+	player.pitch_scale = sound.pitch * randf_range(0.94, 1.06)
+	player.finished.connect(player.queue_free)
+	player.position = sound.where
+	add_child(player)
+	player.play()
+
+
+func _loop_at(where: Node3D, title: String, loudness: float, carries: float) -> void:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = load(FOLDER % title)
+	player.volume_linear = loudness
+	player.unit_size = carries
+	player.max_distance = carries * 14.0
+	player.autoplay = true
+	where.add_child(player)
+
+
+## Every button clicks, even while the game is paused.
+func _listen_for_clicks(node: Node) -> void:
+	if node is BaseButton:
+		node.pressed.connect(func() -> void: play("click").process_mode = Node.PROCESS_MODE_ALWAYS)

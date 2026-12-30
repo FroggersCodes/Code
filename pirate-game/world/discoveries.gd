@@ -3,6 +3,9 @@ extends Node3D
 ## Everything you can find on the islands: buried treasure, chests and pearls, the castaway,
 ## the stone circle and the volcano.
 
+signal found_treasure
+signal picked_up
+signal burnt # you touched the lava
 signal changed # your gold, cargo or scrolls are different now
 
 const GIFT_SECONDS := 240.0
@@ -50,6 +53,7 @@ func update(delta: float) -> void:
 		if volcano.burns(_player.position):
 			_player.fling_from(volcano.global_position)
 			_hud.flash()
+			burnt.emit()
 			_hud.say("That's lava!", Hud.BAD)
 
 
@@ -98,6 +102,7 @@ func _on_dug_up(treasure: Treasure) -> void:
 	var found := randi_range(Captain.TREASURE_MIN, Captain.TREASURE_MAX)
 	_captain.gold += found
 	_hud.say("Buried treasure! +%d gold" % found, Hud.GOLD, 4.0)
+	found_treasure.emit()
 	changed.emit()
 
 
@@ -115,6 +120,7 @@ func _on_find_wanted(find: Find) -> void:
 		_captain.gold += found
 		_hud.say("+%d gold" % found, Hud.GOLD)
 	find.vanish()
+	picked_up.emit()
 	changed.emit()
 
 

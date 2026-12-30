@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 signal splashed
 signal footstep
+signal dug # your shovel went in
 
 enum Mode { WHEEL, DECK, FOOT }
 
@@ -242,8 +243,10 @@ func _bump_into_ship() -> void:
 func _swing_shovel(delta: float) -> void:
 	_shovel.visible = digging
 	if not digging:
-		_swing = 0.0
+		_swing = 0.95
 		return
+	if floorf(_swing) != floorf(_swing + delta * 1.3):
+		dug.emit()
 	_swing += delta * 1.3
 	var push := maxf(sin(_swing * TAU), 0.0) # down into the ground
 	var lift := maxf(-sin(_swing * TAU), 0.0) # and up again with some dirt

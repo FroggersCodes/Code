@@ -20,6 +20,7 @@ const HASTE := 0.86 # a little slower than your ship, so you can get away
 var mood := Mood.PATROL
 var patrol: SkeletonPatrol
 var prey: Ship # who it's after
+var victim: MerchantShip # the merchant it attacked, even if it's fighting you now
 
 var _goal := Vector3.INF
 var _loading := 0.0
@@ -40,6 +41,10 @@ func think(targets: Array[Ship], world: World, battle: Battle, delta: float) -> 
 		mood = Mood.PATROL
 		_goal = Vector3.INF
 
+	if mood == Mood.PATROL:
+		victim = null
+	elif prey is MerchantShip:
+		victim = prey
 	if mood == Mood.HUNT and prey != before and not prey is MerchantShip:
 		noticed_you.emit()
 
@@ -64,12 +69,13 @@ func _should_chase(away: float) -> bool:
 	return _is_chasing
 
 
-## The closest target. Merchants are easier pickings, but you look like more fun.
+## The closest target. Merchants are easier pickings, but you look like more fun. They don't
+## change their minds easily.
 func _pick(targets: Array[Ship]) -> Ship:
 	var best: Ship = null
 	var closest := INF
 	for target in targets:
-		var away := World.flat_distance(position, target.position) * (1.0 if target is MerchantShip else 0.6)
+		var away := World.flat_distance(position, target.position) * (1.0 if target is MerchantShip else 0.6) * (0.75 if target == prey else 1.0)
 		if away < closest:
 			closest = away
 			best = target

@@ -72,5 +72,15 @@ func update(player: Player, ship: Ship, ocean: Ocean, delta: float) -> void:
 			add_child(whale)
 
 
+func nearest_hen(ear: Vector3) -> Vector3:
+	var closest := Vector3.INF
+	for critters in _critters:
+		if critters.kind == Critters.Kind.CHICKEN:
+			var hen := critters.nearest_to(ear)
+			if hen.distance_squared_to(ear) < closest.distance_squared_to(ear):
+				closest = hen
+	return closest
+
+
 func _is_open_sea(where: Vector3) -> bool:
 	return _world.is_open_sea(where, 25.0) and _world.nearest_island(where).position.distance_to(where) > _world.nearest_island(where).radius + DEEP_WATER

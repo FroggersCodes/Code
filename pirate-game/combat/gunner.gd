@@ -3,6 +3,8 @@ extends Node
 ## Your crew at the cannons. Look to one side and click, and they fire at whatever you're
 ## looking at.
 
+signal loaded # one side is ready to fire again
+
 const RELOAD := 5.0
 const DAMAGE := 12.0
 const SPREAD := 0.014
@@ -18,7 +20,10 @@ func reset() -> void:
 
 func update(player: Player, ship: Ship, enemies: Array[Ship], battle: Battle, hud: Hud, delta: float) -> void:
 	for side in _loading:
-		_loading[side] = maxf(_loading[side] - delta, 0.0)
+		if _loading[side] > 0.0:
+			_loading[side] = maxf(_loading[side] - delta, 0.0)
+			if _loading[side] == 0.0:
+				loaded.emit()
 	var side := -1.0 if player.yaw > 0.0 else 1.0
 	var is_ready := player.is_aboard() and not player.frozen and absf(absf(player.yaw) - 90.0) < ARC
 	if not is_ready:

@@ -12,6 +12,7 @@ var _time := randf() * 10.0
 
 
 func _ready() -> void:
+	add_to_group("fires")
 	var model := LowPoly.new()
 	model.glow = 1.0
 	for i in 5:

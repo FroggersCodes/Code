@@ -4,6 +4,7 @@ extends Node3D
 
 signal hailed(ship: MerchantShip)
 signal called_for_help(ship: MerchantShip)
+signal sunk(ship: MerchantShip)
 
 const PAINTS: Array[Color] = [Color("2f6f8f"), Color("3f7a4a"), Color("8a4a7a"), Color("b0803a")]
 const CLOTHS: Array[Color] = [Color("e8dcc0"), Color("d8c49a"), Color("c9d7dd"), Color("e6c0a8")]
@@ -70,6 +71,7 @@ func update(player_ship: Ship, skeletons: SkeletonFleet, battle: Battle, flotsam
 func _go_down(ship: MerchantShip, flotsam: Flotsam, delta: float) -> void:
 	if ship not in _lost:
 		_lost[ship] = SECONDS_UNTIL_BACK
+		sunk.emit(ship)
 		for i in 3:
 			flotsam.drop(crate_scene.instantiate(), ship.position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.1) * 8.0)
 	_lost[ship] -= delta

@@ -3,10 +3,11 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 ## Add the name of one test, like "-- voyage", to run only that one.
 
-const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "village_life"]
+const TESTS: Array[String] = ["villages", "voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "village_life", "weather", "wildlife"]
 
 var main: Node
 var failures := 0
+var heard: Dictionary[String, int] = {} # how many times each sound has played
 
 
 func _initialize() -> void:
@@ -18,6 +19,9 @@ func _initialize() -> void:
 			await call(test)
 			_release_keys()
 			main.free()
+	for i in 4: # let the last sounds stop, or Godot complains they're still in use
+		await process_frame
+		OS.delay_msec(40)
 	print("PLAYTEST ", "PASSED" if failures == 0 else "FAILED (%d problems)" % failures)
 	quit(mini(failures, 1))
 
@@ -31,6 +35,10 @@ func _start(test: String, keep_save := false) -> void:
 		DirAccess.remove_absolute(main.save_file)
 	root.add_child(main)
 	await process_frame
+	heard.clear()
+	main.sounds.child_entered_tree.connect(func(sound: Node) -> void:
+		var title: String = sound.stream.resource_path.get_file().get_basename()
+		heard[title] = heard.get(title, 0) + 1)
 
 
 # --- Tests ----------------------------------------------------------------------------
@@ -59,6 +67,7 @@ func villages() -> void:
 		_check(await _walk_to_wheel(), "you can walk to the wheel")
 		_check(await _press_for("Take the wheel"), "you can take the wheel")
 		_check(main.player.mode == Player.Mode.WHEEL and main.moored_at == village, "you're at the wheel, still tied up")
+	_check_heard(["bell", "step_wood", "step_sand", "hammer"])
 
 
 ## Sails from one village to another island, swims ashore, comes back and moors somewhere else.
@@ -105,6 +114,7 @@ func voyage() -> void:
 	_release_keys()
 	await _wait(40)
 	_check(main.moored_at == other and main.player.mode == Player.Mode.FOOT, "mooring puts you on the pier")
+	_check_heard(["sails", "splash", "creak", "step_water"])
 
 
 ## Sells cargo, deals in scrolls and upgrades the ship, then checks it was all saved.
@@ -200,6 +210,7 @@ func treasure() -> void:
 		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
 		_check(captain.scrolls.is_empty(), "digging it up uses the scroll")
 	_check(found.size() == 7, "treasure can be on any of the 7 wild islands")
+	_check_heard(["dig", "treasure", "coins"])
 
 
 ## Climbs, wades and swims to the things worth finding on each island.
@@ -282,6 +293,7 @@ func battle() -> void:
 	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
 	main.skeletons._waiting[enemy.patrol] = 0.0
 	await _wait(3)
+	_check_heard(["horn", "cannon", "wood", "splash", "reload", "sinking", "pickup"])
 	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood != SkeletonShip.Mood.SINK, "another one turns up later")
 
 
@@ -330,13 +342,13 @@ func rescue() -> void:
 	for i in 30 * 60:
 		if enemy.mood == SkeletonShip.Mood.SINK:
 			break
-		enemy.prey = merchant
+		merchant.hull = merchant.max_hull() # so it's still there to thank you
 		_fight(enemy)
 		await process_frame
 	_release_keys()
 	await _wait(5)
 	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink the attacker")
-	print("  the merchant paid %d gold" % (captain.gold - gold))
+	_check(captain.gold >= gold + 30, "the merchant pays you for it (+%d gold)" % (captain.gold - gold))
 
 	merchant.hull = 1.0
 	merchant.hurt(5.0, main.ship)
@@ -394,6 +406,82 @@ func village_life() -> void:
 		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return p.visible), 60.0), "they come out in the morning")
 		main.weather.set_storm(true)
 		_check(await _until(func() -> bool: return people.all(func(p: Villager) -> bool: return not p.visible), 60.0), "they run home in a storm")
+
+
+## Runs through a day and a storm, and sails with and against the wind.
+func weather() -> void:
+	main.spawn_at(main.villages()[0])
+	var sky: Weather = main.weather
+	sky.day_minutes = 1.0
+	sky.night_minutes = 0.6
+	_check(await _until(func() -> bool: return sky.hour > 12.0 and sky.hour < 12.5, 100.0) and Weather.darkness < 0.05, "it's light at noon")
+	_check(await _until(func() -> bool: return sky.hour < 0.5, 100.0) and Weather.darkness > 0.95, "it's dark at midnight")
+	_check(await _until(func() -> bool: return sky.hour > 8.0 and sky.hour < 8.5, 100.0) and Weather.darkness < 0.05, "it gets light again")
+	sky.day_minutes = 600.0
+
+	var warnings := [0, 0]
+	sky.storm_coming.connect(func() -> void: warnings[0] += 1)
+	sky.thunder.connect(func(_away: float) -> void: warnings[1] += 1)
+	sky._next_storm = 30.0
+	_check(await _until(func() -> bool: return sky.storm >= 1.0, 90.0) and warnings[0] == 1, "you're warned before a storm")
+	await _wait(30 * 30)
+	_check(warnings[1] > 0, "there's thunder")
+	_check(main.ocean.height_at(Vector3(400.0, 0.0, 0.0)) != 0.0, "the sea is still moving")
+	_check(await _until(func() -> bool: return sky.storm <= 0.0, 260.0), "it clears up")
+	_check_heard(["thunder"])
+
+	await _set_sail()
+	var speeds: Array[float] = []
+	for way: float in [1.0, -1.0]: # with the wind, then against it
+		main.ship.place(Vector3(60.0, 0.0, 210.0), 0.0)
+		for i in 30 * 14:
+			var goal := main.ship.position + Vector3(sky.wind.x, 0.0, sky.wind.y).normalized() * 200.0 * way as Vector3
+			if i == 0:
+				main.ship.place(main.ship.position, atan2(main.ship.position.x - goal.x, main.ship.position.z - goal.z))
+			_steer(goal)
+			_hold("move_forward", true)
+			await process_frame
+		speeds.append(main.ship.speed)
+	_release_keys()
+	_check(speeds[0] > speeds[1] * 1.2, "wind behind you is faster (%.1f against %.1f m/s)" % speeds)
+
+
+## Chases a crab and a chicken, and waits for dolphins and a whale.
+func wildlife() -> void:
+	main.spawn_at(main.villages()[0])
+	await _wait(5)
+	var animals: Wildlife = main.wildlife
+	for critters in animals._critters:
+		if critters.island != main.villages()[0].island:
+			continue
+		var kind := "crab" if critters.kind == Critters.Kind.CRAB else "chicken"
+		var critter = critters._all[0]
+		main.player.go_ashore(critters.island.to_global(critters.island.on_ground(critter.spot.x, critter.spot.y) + Vector3(2.0, 0.4, 0.0)), 0.0)
+		await _wait(3)
+		var from: Vector2 = critter.spot
+		await _wait(60)
+		_check(critter.spot.distance_to(from) > 1.5, "a %s runs away from you" % kind)
+		var feet: Vector3 = critters.island.on_ground(critter.spot.x, critter.spot.y)
+		_check(feet.y > critters._lowest - 0.01 and feet.y < critters._highest + 0.01, "the %s stays where it belongs" % kind)
+
+	await _set_sail()
+	main.ship.place(Vector3(150.0, 0.0, 230.0), -PI * 0.5)
+	animals._next_dolphins = 3.0
+	animals._next_whale = 6.0
+	var seen := [0, 0]
+	for i in 30 * 60:
+		_hold("move_forward", true)
+		await process_frame
+		var swimming := animals.get_children()
+		seen[0] = maxi(seen[0], swimming.filter(func(animal: Node) -> bool: return animal is Dolphin).size())
+		seen[1] = maxi(seen[1], swimming.filter(func(animal: Node) -> bool: return animal is Whale).size())
+		if i > 300 and swimming.is_empty() and seen[1] > 0:
+			break
+	_release_keys()
+	_check(seen[0] == 3, "dolphins swim along with you")
+	_check(seen[1] == 1, "a whale comes up")
+	_check(animals.get_children().is_empty(), "and they all leave again")
+	_check_heard(["whale", "splash"])
 
 
 ## Lets the camera and the clock run without the player doing anything.
@@ -552,6 +640,12 @@ func _release_keys() -> void:
 func _wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
+
+
+## Checks these sounds have played since the test started.
+func _check_heard(titles: Array[String]) -> void:
+	for title in titles:
+		_check(heard.has(title), "you can hear the %s" % title)
 
 
 func _check(passed: bool, what: String) -> void:

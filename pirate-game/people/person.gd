@@ -4,6 +4,8 @@ extends Node3D
 ## A person or a skeleton, built in code. They face -Z. Set `pose` to change what they're
 ## doing. The same look_seed always gives the same face and clothes.
 
+signal struck # their hammer came down
+
 enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, CASTAWAY, SKELETON }
 enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT }
 
@@ -28,6 +30,7 @@ var is_watching := false
 var _random := RandomNumberGenerator.new()
 var _time := 0.0
 var _stride := 0.0
+var _beat := 0.0
 var _is_near := true
 var _next_look := 0.0
 var _glance := 0.0
@@ -106,6 +109,9 @@ func _animate(delta: float) -> void:
 			height = 0.03 * absf(cos(_stride))
 		Pose.HAMMER:
 			var beat := fmod(_time * 1.1, 1.0)
+			if beat < _beat:
+				struck.emit()
+			_beat = beat
 			right_arm = Vector3(lerpf(0.9, 2.5, smoothstep(0.0, 0.7, beat)) if beat < 0.75 else lerpf(2.5, 0.9, (beat - 0.75) * 4.0), 0.0, 0.1)
 			left_arm = Vector3(0.8, 0.0, 0.15)
 			lean = -0.22

@@ -42,3 +42,11 @@ func update(player: Player, delta: float) -> void:
 			local.process_mode = Node.PROCESS_MODE_INHERIT if is_near else Node.PROCESS_MODE_DISABLED
 			if is_near:
 				local.update(player, delta)
+
+
+## Everyone on every island.
+func everyone() -> Array[Local]:
+	var all: Array[Local] = []
+	for group: Array in locals.values():
+		all.append_array(group)
+	return all

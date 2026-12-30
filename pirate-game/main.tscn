@@ -33,6 +33,7 @@
 [ext_resource type="Script" path="res://ship/ship_type.gd" id="31"]
 [ext_resource type="Resource" path="res://ship/galleon.tres" id="32"]
 [ext_resource type="Script" path="res://wildlife/wildlife.gd" id="33"]
+[ext_resource type="Script" path="res://sounds/sounds.gd" id="34"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -113,6 +114,9 @@ script = ExtResource("28")
 
 [node name="Wildlife" type="Node3D" parent="."]
 script = ExtResource("33")
+
+[node name="Sounds" type="Node3D" parent="."]
+script = ExtResource("34")
 
 [node name="Player" parent="." instance=ExtResource("13")]
 

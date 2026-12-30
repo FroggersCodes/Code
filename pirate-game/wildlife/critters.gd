@@ -74,6 +74,16 @@ func update(player: Player, delta: float) -> void:
 			_show(i)
 
 
+## The place closest to `ear` where there's one of these.
+func nearest_to(ear: Vector3) -> Vector3:
+	var closest := Vector3.INF
+	for critter in _all:
+		var where := island.to_global(island.on_ground(critter.spot.x, critter.spot.y))
+		if where.distance_squared_to(ear) < closest.distance_squared_to(ear):
+			closest = where
+	return closest
+
+
 func _move(critter: Critter, you: Vector2, delta: float) -> void:
 	var from_you := critter.spot - you
 	var scared := from_you.length() < SHY[kind]
