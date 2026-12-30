@@ -79,6 +79,12 @@ func voyage() -> void:
 	var key: Island = main.world.island_named("Parrot Key")
 	_check(await _sail_to(key.position, key.radius + 105.0, 150.0), "you can sail to an island")
 	_check(main.moored_at == null, "setting sail unties the ship")
+	var crackle: AudioStreamPlayer3D = main.ship._fire.find_children("*", "AudioStreamPlayer3D", true, false)[0]
+	_check(crackle.stream_paused, "a healthy ship doesn't crackle")
+	main.ship.hull = main.ship.max_hull() * 0.2
+	await _wait(3)
+	_check(not crackle.stream_paused, "a burning one does")
+	main.ship.hull = main.ship.max_hull()
 	_hold("move_back", true)
 	await _wait(150)
 	_hold("move_back", false)
@@ -115,6 +121,17 @@ func voyage() -> void:
 	await _wait(40)
 	_check(main.moored_at == other and main.player.mode == Player.Mode.FOOT, "mooring puts you on the pier")
 	_check_heard(["sails", "splash", "creak", "step_water"])
+
+	main.pause_menu.pause()
+	var slider: HSlider = main.pause_menu.get_node("%Sound")
+	var yours := slider.value # put back afterwards, because this is your real setting
+	var samples: int = heard.get("coins", 0)
+	slider.value = 40.0 if yours != 40.0 else 50.0
+	await _wait(3)
+	_check(is_equal_approx(AudioServer.get_bus_volume_linear(0), (slider.value / 100.0) ** 2.0), "the slider changes the volume")
+	_check(heard.get("coins", 0) == samples + 1, "you hear how loud it is while paused")
+	slider.value = yours
+	main.pause_menu.resume()
 
 
 ## Sells cargo, deals in scrolls and upgrades the ship, then checks it was all saved.
@@ -293,6 +310,9 @@ func battle() -> void:
 	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
 	main.skeletons._waiting[enemy.patrol] = 0.0
 	await _wait(3)
+	_check(not enemy.visible, "a new one doesn't appear right in front of you")
+	main.ship.place(enemy.patrol.position + Vector3(0.0, 0.0, 700.0), 0.0)
+	await _wait(5)
 	_check_heard(["horn", "cannon", "wood", "splash", "reload", "sinking", "pickup"])
 	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood != SkeletonShip.Mood.SINK, "another one turns up later")
 
@@ -336,19 +356,19 @@ func rescue() -> void:
 	main.ship.place(enemy.position + Vector3(0.0, 0.0, 330.0), 0.0)
 	_check(await _until(func() -> bool: return enemy.prey == merchant and merchant.hunter == enemy, 5.0), "skeletons go after merchants")
 	_check(await _until(func() -> bool: return merchant.hull < merchant.max_hull(), 40.0), "and hit them")
-	enemy.hull = 12.0 # nearly finished
 	main.ship.place(enemy.position + enemy.forward().cross(Vector3.UP) * 60.0, enemy.heading)
 	var gold := captain.gold
 	for i in 30 * 60:
-		if enemy.mood == SkeletonShip.Mood.SINK:
+		if main.ship in enemy.hit_by:
 			break
 		merchant.hull = merchant.max_hull() # so it's still there to thank you
 		_fight(enemy)
 		await process_frame
 	_release_keys()
+	enemy.hurt(999.0, merchant)
 	await _wait(5)
-	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink the attacker")
-	_check(captain.gold >= gold + 30, "the merchant pays you for it (+%d gold)" % (captain.gold - gold))
+	_check(enemy.mood == SkeletonShip.Mood.SINK, "the attacker sinks")
+	_check(captain.gold >= gold + 30, "the merchant pays you for helping, even if their shot was the last (+%d gold)" % (captain.gold - gold))
 
 	merchant.hull = 1.0
 	merchant.hurt(5.0, main.ship)

@@ -19,7 +19,7 @@ download.
 | E | Use things, talk to people, take or leave the wheel. Hold it to dig |
 | Shift, Space | Run, jump |
 | M | Map and scrolls |
-| Esc | Pause and volume |
+| Esc or P | Pause and volume |
 
 ## What to do
 

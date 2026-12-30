@@ -145,17 +145,17 @@ func _paint(eye: Vector3, delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("night", darkness)
 
 	var now := hour / 24.0
-	var dim := lerpf(0.22, 1.0, daylight) # storm clouds are darker at night
+	var dim := lerpf(0.36, 1.0, daylight) # storm clouds are darker at night
 	var top := sky_top.sample(now).lerp(Color("36444d") * dim, storm * 0.92)
 	var haze := horizon.sample(now).lerp(Color("76858a") * dim, storm * 0.92)
 	var glare := light.sample(now)
-	var gloom := shade.sample(now).lerp(Color("8a99a3") * lerpf(0.5, 1.0, daylight), storm * 0.8)
+	var gloom := shade.sample(now).lerp(Color("8a99a3") * lerpf(0.85, 1.0, daylight), storm * 0.8)
 
 	var is_sun_up := sun_direction.y > 0.0
 	var to_light := sun_direction if is_sun_up else moon_direction
 	sun.look_at_from_position(to_light, Vector3.ZERO)
 	sun.light_color = glare
-	sun.light_energy = (0.62 if is_sun_up else 0.3) * smoothstep(0.0, 0.16, to_light.y) * (1.0 - 0.72 * storm)
+	sun.light_energy = (0.62 if is_sun_up else 0.3) * smoothstep(0.0, 0.16, to_light.y) * (1.0 - lerpf(0.3, 0.72, daylight) * storm)
 	environment.ambient_light_color = gloom
 	environment.ambient_light_energy = 0.47 + lightning.flash * 0.9
 	environment.fog_light_color = haze

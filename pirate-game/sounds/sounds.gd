@@ -23,6 +23,8 @@ const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", 
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _background: Dictionary[String, AudioStreamPlayer] = {}
+var _loops: Array[AudioStreamPlayer3D] = [] # fires and other things that stay in one place
+var _sample: AudioStreamPlayer
 var _on_the_way: Array[Dictionary] = [] # far-off sounds that haven't reached you yet
 var _ear := Vector3.ZERO
 var _next_bird := 3.0
@@ -43,6 +45,7 @@ func _ready() -> void:
 		_background[title] = player
 		add_child(player)
 		if title != "tune":
+			player.finished.connect(player.play) # in case your own recording has no loop points
 			player.play(randf() * player.stream.get_length())
 	get_tree().node_added.connect(_listen_for_clicks)
 	for button in get_tree().root.find_children("*", "BaseButton", true, false):
@@ -57,6 +60,15 @@ func set_up() -> void:
 		_loop_at(volcano, "lava", 0.8, 22.0)
 	for stones: Node3D in get_tree().get_nodes_in_group("stones"):
 		_loop_at(stones, "stones", 0.3, 6.0)
+
+
+## Lets you hear how loud you've set the volume, even though the game is paused.
+func sample(bus: String) -> void:
+	if is_instance_valid(_sample) and _sample.bus == bus:
+		return # the last one is still going
+	_sample = play("bell" if bus == "Music" else "coins")
+	_sample.bus = bus
+	_sample.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 ## Plays a sound right by your ears.
@@ -92,6 +104,8 @@ func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife
 			_on_the_way.erase(sound)
 			_arrive(sound)
 
+	for loop in _loops:
+		loop.stream_paused = not loop.is_visible_in_tree() # ships only crackle while they burn
 	var island := world.nearest_island(_ear)
 	var inland := clampf((island.radius - World.flat_distance(_ear, island.position)) / 45.0, 0.0, 1.0)
 	var storm := weather.storm
@@ -173,7 +187,9 @@ func _loop_at(where: Node3D, title: String, loudness: float, carries: float) -> 
 	player.unit_size = carries
 	player.max_distance = carries * 14.0
 	player.autoplay = true
+	player.finished.connect(player.play)
 	where.add_child(player)
+	_loops.append(player)
 
 
 ## Every button clicks, even while the game is paused.

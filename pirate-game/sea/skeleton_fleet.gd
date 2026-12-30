@@ -6,6 +6,7 @@ signal noticed_you(ship: SkeletonShip)
 signal sunk(ship: SkeletonShip)
 
 const SAFE_WATER := 230.0 # they don't dare come this close to a village
+const OUT_OF_SIGHT := 400.0 # how far away you have to be for a new ship to turn up
 
 @export var ship_scene: PackedScene
 @export var chest_scene: PackedScene
@@ -55,9 +56,7 @@ func update(targets: Array[Ship], world: World, ocean: Ocean, battle: Battle, fl
 		if not ship.visible:
 			_waiting[ship.patrol] -= delta
 			if _waiting[ship.patrol] <= 0.0:
-				ship.mood = SkeletonShip.Mood.PATROL
-				ship.place(ship.patrol.random_spot(world), randf() * TAU)
-				ship.show()
+				_bring_back(ship, world)
 			continue
 		if ship.mood == SkeletonShip.Mood.SINK:
 			ship.sink(delta)
@@ -72,6 +71,16 @@ func update(targets: Array[Ship], world: World, ocean: Ocean, battle: Battle, fl
 			ship.wind_help = SkeletonShip.HASTE * _weather.push(ship)
 			ship.think(targets, world, battle, delta)
 		ship.float_on(ocean, delta)
+
+
+## Sends out a new ship, but not where you'd see it appear out of nowhere.
+func _bring_back(ship: SkeletonShip, world: World) -> void:
+	var spot := ship.patrol.random_spot(world)
+	if World.flat_distance(spot, get_viewport().get_camera_3d().global_position) < OUT_OF_SIGHT:
+		return
+	ship.mood = SkeletonShip.Mood.PATROL
+	ship.place(spot, randf() * TAU)
+	ship.show()
 
 
 func _is_out_at_sea(ship: Ship) -> bool:

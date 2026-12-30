@@ -56,7 +56,7 @@ var wind_help := 1.0 # above 1 with the wind behind you
 var anchored := false
 var wake: Array[Vector3] = [] # x, z and age in seconds of points behind the ship
 var people: Array[Person] = []
-var last_hit_by: Ship # whose cannonball it was
+var hit_by: Array[Ship] = [] # everyone who has damaged it
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _turn := 0.0
@@ -110,7 +110,8 @@ func guns() -> int:
 
 func hurt(amount: float, by: Ship = null) -> void:
 	hull = maxf(hull - amount, 0.0)
-	last_hit_by = by
+	if by and by not in hit_by:
+		hit_by.append(by)
 
 
 ## The crew steps aside when you walk up to them. `feet` is where you are on deck.
@@ -164,7 +165,7 @@ func place(where: Vector3, new_heading: float) -> void:
 	rudder = 0.0
 	speed = 0.0
 	anchored = false
-	last_hit_by = null
+	hit_by.clear()
 	_sunk = 0.0
 	wake.clear()
 

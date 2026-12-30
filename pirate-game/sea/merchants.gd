@@ -79,6 +79,12 @@ func _go_down(ship: MerchantShip, flotsam: Flotsam, delta: float) -> void:
 	ship.visible = not ship.is_under_water()
 	if _lost[ship] <= 0.0:
 		_lost.erase(ship)
+		var eye := get_viewport().get_camera_3d().global_position
+		var villages := get_tree().get_nodes_in_group("villages")
+		villages.sort_custom(func(a: Village, b: Village) -> bool:
+			return a.global_position.distance_to(eye) > b.global_position.distance_to(eye))
+		ship.from_village = villages[0] # the furthest one, so you don't see it appear
+		ship.to_village = villages[1]
 		ship.place(MerchantShip.roads(ship.from_village), ship.from_village.berth_heading())
 		ship.hunter = null
 		ship.show()

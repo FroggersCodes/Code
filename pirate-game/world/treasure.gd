@@ -59,6 +59,8 @@ func _open() -> void:
 	Find.draw_chest(chest, 1.9)
 	var model := chest.add_to(self, "Chest")
 	model.position.y = -0.7
+	var you := to_local(get_viewport().get_camera_3d().global_position)
+	model.rotation.y = atan2(you.x, you.z) # so you can see the gold
 	var rise := create_tween()
 	rise.tween_property(model, "position:y", 0.02, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	rise.tween_interval(40.0)

@@ -108,6 +108,7 @@ func _connect_sounds() -> void:
 	battle.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 1.0, 0.8))
 	battle.hit.connect(func(_target: Ship, where: Vector3, _shooter: Ship) -> void: sounds.play_at("wood", where))
 	gunner.loaded.connect(func() -> void: sounds.play("reload"))
+	pause_menu.volume_moved.connect(sounds.sample)
 	skeletons.noticed_you.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("horn", enemy.position))
 	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position))
 	merchants.sunk.connect(func(lost: MerchantShip) -> void: sounds.play_at("sinking", lost.position))
@@ -303,7 +304,7 @@ func _sail(delta: float) -> void:
 		impact = Ship.push_apart(ship, other)
 		if impact > 2.0 and _rock_cooldown <= 0.0:
 			_rock_cooldown = 1.0
-			other.hurt(impact * rock_damage)
+			other.hurt(impact * rock_damage, ship)
 			damage_ship(ceilf(impact * rock_damage * 0.6), clampf(impact / 8.0, 0.2, 1.2))
 			hud.say("You rammed them!", Hud.PLAIN)
 	for other in merchants.ships():
@@ -359,7 +360,7 @@ func _on_noticed(_enemy: SkeletonShip) -> void:
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 	if state != State.PLAYING or ship.distance_to(enemy.position) > 260.0:
 		return
-	if enemy.victim and enemy.victim.hull > 0.0 and enemy.last_hit_by == ship:
+	if enemy.victim and enemy.victim.hull > 0.0 and ship in enemy.hit_by:
 		var thanks := randi_range(30, 50)
 		captain.gold += thanks
 		_save()

@@ -98,6 +98,6 @@ func explain(text: String, seconds := 9.0) -> void:
 func flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()
-	_flash.modulate.a = 0.45
+	_flash.modulate.a = 0.22 # gentle, because cannonballs often land in a row
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(_flash, "modulate:a", 0.0, 0.5)

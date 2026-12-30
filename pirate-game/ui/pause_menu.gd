@@ -3,6 +3,7 @@ extends Control
 ## Esc or P stops the game and gives you the mouse back. You can set the volume here too.
 
 signal menu_pressed
+signal volume_moved(bus: String)
 
 ## Your volumes are kept here, away from your progress.
 const SETTINGS := "user://settings.cfg"
@@ -23,7 +24,9 @@ func _ready() -> void:
 	for bus in sliders:
 		sliders[bus].value_changed.connect(func(value: float) -> void:
 			AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), (value / 100.0) ** 2.0)
-			settings.set_value("volume", bus, value))
+			settings.set_value("volume", bus, value)
+			if visible:
+				volume_moved.emit(bus))
 		sliders[bus].drag_ended.connect(func(_moved: bool) -> void: settings.save(SETTINGS))
 		sliders[bus].value = settings.get_value("volume", bus, 80.0)
 		sliders[bus].value_changed.emit(sliders[bus].value)
