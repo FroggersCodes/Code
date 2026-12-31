@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Keeper"
+rank = 5
+weapons = Array[int]([5])
+size = 1.3
+health = 330.0
+damage = 22.0
+speed = 4.3
+reach = 3.0
+wind_up = 0.8
+rest = 0.9
+combo = 2
+poise = 70.0
+slams = 0.3
+is_boss = true

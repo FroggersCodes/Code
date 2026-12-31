@@ -12,6 +12,13 @@ signal made_noise(title: String, where: Vector3, pitch: float)
 const CELL := 0.8 # metres, for finding a way round things
 const STEEP := 0.55 # how much higher the next cell can be
 const LAVA_LIGHT := Color("ff7630")
+const RELIGHT := 2.7 # metres from your torch
+## How many urns stand about in each kind of room, and how many powder kegs.
+const URNS := {RoomPlan.Kind.MOUTH: 3, RoomPlan.Kind.HALL: 7, RoomPlan.Kind.RIDDLE: 4, RoomPlan.Kind.SHRINE: 2, RoomPlan.Kind.NOOK: 2, RoomPlan.Kind.LAIR: 4,
+		RoomPlan.Kind.CROSSING: 4, RoomPlan.Kind.ARENA: 4, RoomPlan.Kind.HOARD: 5}
+const KEGS := {RoomPlan.Kind.HALL: 2, RoomPlan.Kind.LAIR: 1, RoomPlan.Kind.ARENA: 2}
+const PEARL := preload("res://loot/goods/pearl.tres")
+const WEAK_WALL := 40.0 # how much hitting it takes
 
 var plan: RoomPlan
 var dungeon: Dungeon
@@ -33,14 +40,17 @@ var _taken := PackedVector3Array() # circles that something's standing in: x, z 
 var _blocked := PackedVector3Array() # the ones you can't walk through
 var _paths: AStarGrid2D
 var _corner := Vector2.ZERO # of the grid
+var _bridges: Array[Rect2] = [] # planks that skeletons can walk over
+var _bridge_heights := PackedFloat32Array()
+var _urn_spots: Array[Transform3D] = []
+var _keg_spots: Array[Vector3] = []
+var _urns: Array[Urn] = []
+var _kegs: Array[Keg] = []
+var _weak_walls: Dictionary[int, Breakable] = {} # by the number of the door they block
+var _lights: Array[Lamp] = []
+var _cold: Array[Node3D] = [] # fires and lamps that are out
 var _lava_rows: Array[PackedVector3Array] = []
 var _lava_crust: Array[PackedFloat32Array] = []
-
-
-static func make(with_plan: RoomPlan, in_dungeon: Dungeon) -> Room:
-	var room := Room.new()
-	room.set_up(with_plan, in_dungeon)
-	return room
 
 
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
@@ -57,6 +67,7 @@ func draft() -> void:
 	model = MeshMaker.new(plan.luck)
 	_design()
 	Furnisher.furnish(self)
+	_scatter()
 	_still = model.prepare()
 	if plan.has_lava():
 		_pour()
@@ -125,6 +136,70 @@ func add_lamp(where: Vector3, reach := 11.0, brightness := 2.2, color := Color("
 	_lamps.append({"at": where, "reach": reach, "brightness": brightness, "color": color})
 
 
+## Lays planks over the lava between two banks. `area` is where they go, looking down.
+func add_bridge(area: Rect2, height := 0.0) -> void:
+	_bridges.append(area)
+	_bridge_heights.append(height)
+	take(area.get_center(), minf(area.size.x, area.size.y) * 0.5, false)
+	var is_across := area.size.x > area.size.y
+	var long := maxf(area.size.x, area.size.y)
+	var wide := minf(area.size.x, area.size.y)
+	var middle := area.get_center()
+	var turned := Basis(Vector3.UP, PI * 0.5) if is_across else Basis.IDENTITY
+	model.place = Transform3D(turned, Vector3(middle.x, height, middle.y))
+	for side: float in [-1.0, 1.0]:
+		model.use(Surface.WOOD, Fittings.BLACK_WOOD).box(Vector3(side * (wide * 0.5 - 0.2), -0.17, 0.0), Vector3(0.24, 0.22, long), 0.02)
+	var count := roundi(long / 0.34)
+	for i in count:
+		model.use(Surface.WOOD, Fittings.BLACK_WOOD.lightened(0.06 + model.random.randf() * 0.12))
+		model.box(Vector3(model.random.randf_range(-0.05, 0.05), -0.035, (i + 0.5) / count * long - long * 0.5), Vector3(wide + model.random.randf_range(-0.12, 0.12), 0.07, 0.31), 0.012)
+	model.place = Transform3D.IDENTITY
+	add_box(Transform3D(Basis.IDENTITY, Vector3(middle.x, height - 0.15, middle.y)), Vector3(area.size.x, 0.3, area.size.y))
+
+
+## The height you'd stand at, bridges included.
+func surface(spot: Vector2) -> float:
+	for i in _bridges.size():
+		if _bridges[i].has_point(spot):
+			return _bridge_heights[i]
+	return plan.ground_at(spot)
+
+
+## Pots along the walls, and kegs of powder out in the open.
+func _scatter() -> void:
+	Kit.draft(&"urn", Props.urn)
+	Kit.draft(&"jar", Props.jar)
+	Kit.draft(&"powder_barrel", Props.powder_barrel)
+	var urns: int = URNS.get(plan.kind, 0)
+	for attempt in 160:
+		if _urn_spots.size() >= urns:
+			break
+		var spot := _any_spot()
+		var inside := plan.room_at(spot)
+		if inside < 0.7 or inside > 2.4 or not is_free(spot, 0.4) or is_near_door(spot, 2.8):
+			continue
+		for i in random.randi_range(1, 3): # they come in twos and threes
+			var near := spot + Vector2.from_angle(random.randf() * TAU) * (0.62 if i > 0 else 0.0)
+			if i == 0 or is_free(near, 0.28):
+				_urn_spots.append(Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.85, 1.2)), on_floor(near, -0.02)))
+				take(near, 0.26)
+	var kegs: int = KEGS.get(plan.kind, 0)
+	if kegs > 0 or plan.kind == RoomPlan.Kind.RIDDLE and plan.variant == RoomShapes.Riddle.CANNON:
+		kegs += dungeon.omen.barrels
+	for attempt in 120:
+		if _keg_spots.size() >= kegs:
+			break
+		var spot := _any_spot()
+		if plan.room_at(spot) > 1.4 and is_free(spot, 0.6) and not is_near_door(spot, 4.0):
+			_keg_spots.append(on_floor(spot))
+			take(spot, 0.45)
+
+
+func _any_spot() -> Vector2:
+	var out := plan.reach()
+	return Vector2(random.randf_range(-out, out), random.randf_range(-out, out))
+
+
 ## Works out the lava, with a crust along its banks.
 func _pour() -> void:
 	const STEP := 1.4
@@ -160,7 +235,7 @@ func _survey() -> void:
 	for y in count:
 		for x in count:
 			var spot := _corner + Vector2(x, y) * CELL
-			heights[y * count + x] = plan.floor_at(spot) if plan.room_at(spot) > 0.55 else NAN
+			heights[y * count + x] = _walkable(spot) if plan.room_at(spot) > 0.55 else NAN
 	for y in count:
 		for x in count:
 			var height := heights[y * count + x]
@@ -179,17 +254,24 @@ func _survey() -> void:
 				_paths.set_point_solid(Vector2i(x, y))
 
 
+func _walkable(spot: Vector2) -> float:
+	for i in _bridges.size():
+		if _bridges[i].grow(0.3).has_point(spot):
+			return _bridge_heights[i]
+	return plan.floor_at(spot)
+
+
 # --- Making it real -------------------------------------------------------------------
 
 func build() -> void:
 	is_built = true
 	var from_entrance := transform.affine_inverse() # the walls are measured from there
+	var paint := Cave.paint(plan.look, plan.turn)
 	for mesh in _walls.meshes():
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
-		part.material_override = Cave.paint(plan.look)
+		part.material_override = paint
 		part.transform = from_entrance
-		part.set_instance_shader_parameter("turned", Vector2(cos(plan.turn), sin(plan.turn)))
 		add_child(part)
 	var body := StaticBody3D.new()
 	body.name = "Solid"
@@ -215,6 +297,7 @@ func build() -> void:
 	for lamp in _lamps:
 		var light := Lamp.make(lamp.at, lamp.reach, lamp.brightness)
 		light.light_color = lamp.color
+		_lights.append(light)
 		add_child(light)
 	if plan.has_lava():
 		var lava := Lava.sheet(_lava_rows, _lava_crust)
@@ -238,7 +321,55 @@ func build() -> void:
 	_solids.clear()
 	_lava_rows.clear()
 	_lava_crust.clear()
+	_add_things()
 	_fill()
+
+
+## Urns, kegs, and walls over the secret ways out.
+func _add_things() -> void:
+	for i in _urn_spots.size():
+		var urn := Urn.make(_urn_spots[i], i % 3 == 2)
+		urn.broken.connect(tell.bind(&"urn", i))
+		_urns.append(urn)
+		add_child(urn)
+	for i in _keg_spots.size():
+		add_keg(_keg_spots[i])
+	for i in plan.doors.size():
+		var door := plan.doors[i]
+		if door.tunnel and door.tunnel.is_secret and door.tunnel.from == plan:
+			var wall := Breakable.new()
+			wall.transform = Room.facing_in(door.at, door.way, door.height)
+			wall.health = WEAK_WALL
+			wall.middle = Vector3(0.0, 1.5, 0.0)
+			wall.radius = 1.7
+			wall.add_child(Kit.part(&"weak_wall", Props.weak_wall))
+			wall.add_box(Vector3(3.9, 3.8, 0.8))
+			wall.struck.connect(func(where: Vector3) -> void:
+				made_noise.emit("crumble", where, 1.2)
+				Burst.shards(self, to_local(where), Color("6a625a"), 7, 0.8))
+			wall.broken.connect(tell.bind(&"secret", i))
+			_weak_walls[i] = wall
+			add_child(wall)
+	if dungeon.omen.is_dark:
+		for fire in fires:
+			_put_out(fire)
+		for light in _lights:
+			if light.light_color != LAVA_LIGHT:
+				_put_out(light)
+
+
+func add_keg(where: Vector3) -> Keg:
+	var keg := Keg.make(where)
+	keg.blew.connect(func(done: Keg) -> void: dungeon.fight.explode(done.global_position, Keg.RADIUS, 26.0, 75.0))
+	_kegs.append(keg)
+	add_child(keg)
+	return keg
+
+
+func _put_out(light: Node3D) -> void:
+	light.set_process(false)
+	light.hide()
+	_cold.append(light)
 
 
 ## Where a doorway stands, with +Z pointing into the room.
@@ -254,6 +385,11 @@ func _fill() -> void:
 
 func _has_gate(_door: RoomPlan.Door) -> bool:
 	return false
+
+
+## True for the door that goes further in.
+func is_way_on(door: RoomPlan.Door) -> bool:
+	return door.tunnel != null and door.tunnel.from == plan and not door.tunnel.to.is_side
 
 
 func shut_gates() -> void:
@@ -273,9 +409,20 @@ func meet() -> void:
 	pass
 
 
+## False while there's a fight going on.
+func is_calm() -> bool:
+	return true
+
+
 ## Called every frame while you're in here or close by.
 func update(_delta: float) -> void:
-	pass
+	if _cold and dungeon.has_torch() and dungeon.here == self:
+		var you := dungeon.player.global_position
+		for light in _cold:
+			var to := light.global_position - you
+			if Vector2(to.x, to.z).length() < RELIGHT and to.y < 4.0:
+				tell(&"lit", fires.size() + _lights.find(light) if light is Lamp else fires.find(light))
+				break
 
 
 ## Something that happened in here, which everybody in the dungeon should know about. It's the only
@@ -284,8 +431,50 @@ func tell(what: StringName, value: Variant = true) -> void:
 	_on_told(what, value)
 
 
-func _on_told(_what: StringName, _value: Variant) -> void:
-	pass
+func _on_told(what: StringName, value: Variant) -> void:
+	match what:
+		&"urn": _empty_urn(value)
+		&"secret": _open_secret(value)
+		&"lit":
+			var light: Node3D = fires[value] if value < fires.size() else _lights[value - fires.size()]
+			if light in _cold:
+				_cold.erase(light)
+				light.set_process(true)
+				light.show()
+				made_noise.emit("flames", light.global_position, 1.3)
+				Burst.glitter(self, light.position + Vector3.UP * 0.3, dungeon.flame, 0.6)
+
+
+## Some have a few coins in them, and some have a heart that's still warm.
+func _empty_urn(which: int) -> void:
+	var urn := _urns[which]
+	urn.is_broken = true
+	urn.collision_layer = 0
+	made_noise.emit("shatter", urn.global_position, randf_range(0.9, 1.15))
+	var luck := RandomNumberGenerator.new()
+	luck.seed = plan.luck + which * 31
+	var roll := luck.randf()
+	var where := urn.position + Vector3.UP * 0.4
+	if roll < 0.52:
+		Burst.coins(self, where, 7)
+		dungeon.find_gold(luck.randi_range(3, 8) + int(plan.depth * 7.0))
+	elif roll < 0.68:
+		Burst.glitter(self, where, Color("ff5a4a"), 0.7)
+		dungeon.heal(20.0)
+	elif roll < 0.72:
+		Burst.glitter(self, where, Color("e8f4ff"), 0.7)
+		dungeon.find_good(PEARL)
+
+
+func _open_secret(which: int) -> void:
+	var wall := _weak_walls[which]
+	wall.is_broken = true
+	wall.collision_layer = 0
+	wall.hide()
+	made_noise.emit("crumble", wall.global_position + Vector3.UP, 0.7)
+	for i in 5:
+		Burst.shards(self, wall.transform * Vector3(i * 0.8 - 1.6, 1.0 + (i % 2) * 1.2, 0.0), Color("6a625a"), 9, 1.7)
+	dungeon.say("There's something behind it!", Hud.GOLD)
 
 
 ## Where you are, in the room's own directions.
@@ -303,7 +492,16 @@ func holds(point: Vector3, inside := 0.4) -> bool:
 # --- Where skeletons can walk ---------------------------------------------------------
 
 func height_at(point: Vector3) -> float:
-	return global_position.y + plan.ground_at(spot_of(point))
+	return global_position.y + surface(spot_of(point))
+
+
+func is_on_bridge(point: Vector3) -> bool:
+	var spot := spot_of(point)
+	return _bridges.any(func(area: Rect2) -> bool: return area.has_point(spot))
+
+
+func burns_at(point: Vector3) -> bool:
+	return plan.has_lava() and to_local(point).y < plan.lava + 0.12
 
 
 func can_stand(point: Vector3) -> bool:
@@ -324,8 +522,11 @@ func next_step(from: Vector3, to: Vector3) -> Vector3:
 		if _is_clear(start, path[i]):
 			best = i
 			break
-	var spot := _corner + Vector2(path[best]) * CELL
-	return to_global(on_floor(spot))
+	return to_global(_on_top(_corner + Vector2(path[best]) * CELL))
+
+
+func _on_top(spot: Vector2) -> Vector3:
+	return Vector3(spot.x, surface(spot), spot.y)
 
 
 func _cell(spot: Vector2) -> Vector2i:
@@ -371,4 +572,4 @@ func somewhere(away_from: Vector3, least := 5.0, near := Vector2.INF, within := 
 			best = spot
 		if best_score >= least:
 			break
-	return to_global(on_floor(best))
+	return to_global(_on_top(best))

@@ -51,6 +51,10 @@
 [ext_resource type="Script" path="res://ship/carpenter.gd" id="49"]
 [ext_resource type="PackedScene" path="res://loot/canvas.tscn" id="50"]
 [ext_resource type="Script" path="res://ui/graphics.gd" id="51"]
+[ext_resource type="Script" path="res://dungeon/dungeon.gd" id="52"]
+[ext_resource type="Resource" path="res://combat/gear/forge_hammer.tres" id="53"]
+[ext_resource type="Resource" path="res://combat/gear/cinder_cutlass.tres" id="54"]
+[ext_resource type="Resource" path="res://combat/gear/twin_pistol.tres" id="55"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -102,10 +106,14 @@ script = ExtResource("49")
 
 [node name="Fighter" type="Node3D" parent="."]
 script = ExtResource("44")
-everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42")])
+everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42"), ExtResource("53"), ExtResource("54"), ExtResource("55")])
 
 [node name="Ambush" type="Node3D" parent="."]
 script = ExtResource("48")
+
+[node name="Dungeon" type="Node3D" parent="."]
+position = Vector3(470, 500, -300)
+script = ExtResource("52")
 
 [node name="SkeletonFleet" type="Node3D" parent="."]
 script = ExtResource("23")

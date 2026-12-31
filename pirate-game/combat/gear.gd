@@ -11,6 +11,8 @@ extends Resource
 @export var icon: Texture2D
 ## What the smith wants for it. 0 if it isn't for sale.
 @export var price := 0
+## Doesn't show up on the wheel until you've got it.
+@export var is_secret := false
 
 @export_group("Fighting")
 ## How much one hit hurts. For guns, that's each ball.

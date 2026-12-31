@@ -18,12 +18,7 @@ static func smoke(parent: Node3D, where: Vector3, way: Vector3, size := 1.0) -> 
 	burst._grow(0.6 * size, 4.6 * size)
 	burst._fade([Color(1.0, 0.8, 0.45, 0.95), Color(0.82, 0.82, 0.8, 0.55), Color(0.85, 0.86, 0.87, 0.0)], [0.0, 0.08, 1.0])
 	burst._play(parent, where)
-	var flash := OmniLight3D.new()
-	flash.light_color = Color("ffb050")
-	flash.light_energy = 4.0
-	flash.omni_range = 12.0 * sqrt(size)
-	burst.add_child(flash)
-	burst.create_tween().tween_property(flash, "light_energy", 0.0, 0.18)
+	_flash(burst, Color("ffb050"), 4.0, 12.0 * sqrt(size), 0.18)
 
 
 ## A column of water. `size` 1 is a cannonball.
@@ -164,7 +159,100 @@ static func coins(parent: Node3D, where: Vector3, count: int) -> void:
 	burst._play(parent, where)
 
 
+## A ball of fire that turns into black smoke. `size` is how many metres it reaches.
+static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
+	var burst := _make(20, 0.95, Smoke.square(), Smoke.PUFF)
+	burst.direction = Vector3.UP
+	burst.spread = 90.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = size * 0.22
+	burst.initial_velocity_min = size * 0.6
+	burst.initial_velocity_max = size * 2.6
+	burst.damping_min = 4.0
+	burst.damping_max = 8.0
+	burst.gravity = Vector3.UP * 2.4
+	burst._grow(size * 0.35, size * 1.05)
+	burst._fade([Color(1.0, 0.93, 0.6, 0.95), Color(1.0, 0.5, 0.14, 0.9), Color(0.24, 0.17, 0.14, 0.6), Color(0.2, 0.17, 0.16, 0.0)], [0.0, 0.22, 0.5, 1.0])
+	burst._play(parent, where)
+	for i in 2:
+		var bits := _make(16, 0.8, _shape("ember", func(shape: MeshMaker) -> void:
+			shape.glow = 1.0
+			shape.use(Surface.PLAIN, Color("ffa03c")).ball(Vector3.ZERO, Vector3.ONE * 0.09, 5)), MeshMaker.SOLID)
+		bits.direction = Vector3.UP
+		bits.spread = 75.0
+		bits.initial_velocity_min = size * 1.4
+		bits.initial_velocity_max = size * 3.6
+		bits.gravity = Vector3.DOWN * 11.0
+		bits._grow(1.0, 0.1)
+		bits._play(parent, where)
+	_flash(burst, Color("ff9a3c"), 6.0, size * 4.5, 0.4)
+
+
+## A jet of flame straight up out of the ground.
+static func geyser(parent: Node3D, where: Vector3, size := 2.0) -> void:
+	var burst := _make(26, 0.9, Smoke.square(), Smoke.PUFF)
+	burst.explosiveness = 0.55
+	burst.direction = Vector3.UP
+	burst.spread = 9.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = size * 0.3
+	burst.initial_velocity_min = 3.0
+	burst.initial_velocity_max = 9.5
+	burst.gravity = Vector3.UP * 1.5
+	burst._grow(size * 0.35, size * 0.95)
+	burst._fade([Color(1.0, 0.9, 0.5, 0.95), Color(1.0, 0.45, 0.1, 0.85), Color(0.3, 0.12, 0.08, 0.35), Color(0.2, 0.15, 0.14, 0.0)], [0.0, 0.3, 0.7, 1.0])
+	burst._play(parent, where)
+	_flash(burst, Color("ff7a2c"), 5.0, size * 5.0, 0.7)
+
+
+## Bits of pottery, stone or wood.
+static func shards(parent: Node3D, where: Vector3, color: Color, count := 14, size := 1.0) -> void:
+	var burst := _make(count, 1.1, _shape("shard" + color.to_html(), func(shape: MeshMaker) -> void:
+		shape.use(Surface.ROCK, color).ball(Vector3.ZERO, Vector3(0.13, 0.05, 0.1), 5, 0.3)), MeshMaker.SOLID)
+	burst.direction = Vector3.UP
+	burst.spread = 70.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.2 * size
+	burst.initial_velocity_min = 1.0 * sqrt(size)
+	burst.initial_velocity_max = 4.5 * sqrt(size)
+	burst.gravity = Vector3.DOWN * 12.0
+	burst.scale_amount_min = 0.4 * size
+	burst.scale_amount_max = 1.2 * size
+	burst._play(parent, where)
+	dust(parent, where, color.lightened(0.15), 0.3 * size)
+
+
+## Light and sparks in any colour, for magic.
+static func glitter(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> void:
+	var burst := _make(34, 1.3, _shape("glitter" + color.to_html(), func(shape: MeshMaker) -> void:
+		shape.glow = 1.0
+		shape.use(Surface.PLAIN, color.lightened(0.25)).ball(Vector3.ZERO, Vector3.ONE * 0.05, 5)), MeshMaker.SOLID)
+	burst.explosiveness = 0.8
+	burst.direction = Vector3.UP
+	burst.spread = 180.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.4 * size
+	burst.initial_velocity_min = 0.8 * size
+	burst.initial_velocity_max = 3.4 * size
+	burst.gravity = Vector3.UP * 0.8
+	burst.damping_min = 1.0
+	burst.damping_max = 3.0
+	burst._grow(1.0, 0.0)
+	burst._play(parent, where)
+	_flash(burst, color, 3.5, 8.0 * size, 0.8)
+
+
 # --- Shared parts ---------------------------------------------------------------------
+
+static func _flash(burst: Burst, color: Color, brightness: float, reach: float, seconds: float) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = brightness
+	light.omni_range = reach
+	light.position.y = 0.6
+	burst.add_child(light)
+	burst.create_tween().tween_property(light, "light_energy", 0.0, seconds)
+
 
 static func _make(count: int, seconds: float, shape: Mesh, paint: Material) -> Burst:
 	var burst := Burst.new()

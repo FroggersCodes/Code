@@ -263,8 +263,9 @@ static func _paint(hollow: Hollow, walls: Walls, low: Vector3i, size: Vector3i, 
 		walls.colors.append(Color(hollow.heat(point), built, fire, clampf(light * 1.12, 0.25, 1.0)))
 
 
-## What the walls of one part of the mountain look like.
-static func paint(look: Hollow.Look) -> ShaderMaterial:
+## What the walls of one part of the mountain look like. Give it the way a room's turned, and the rows
+## of stones run along its walls.
+static func paint(look: Hollow.Look, turn := 0.0) -> ShaderMaterial:
 	if look not in _paints:
 		var material: ShaderMaterial = PAINT.duplicate()
 		material.set_shader_parameter("rock", ROCKS[look])
@@ -286,4 +287,8 @@ static func paint(look: Hollow.Look) -> ShaderMaterial:
 				material.set_shader_parameter("ground_size", 3.4)
 				material.set_shader_parameter("veins", 1.0)
 		_paints[look] = material
-	return _paints[look]
+	if turn == 0.0:
+		return _paints[look]
+	var turned: ShaderMaterial = _paints[look].duplicate()
+	turned.set_shader_parameter("turned", Vector2(cos(turn), sin(turn)))
+	return turned

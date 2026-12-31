@@ -4,8 +4,9 @@ extends Resource
 ## duplicate a file, change its numbers and add it to a wave in combat/threats.
 
 @export var title := ""
-## 1 wears rags and 5 is a captain. It sets their clothes and the colour of their eyes.
-@export_range(1, 5) var rank := 1
+## 1 wears rags and 5 is a captain. It sets their clothes and the colour of their eyes. 6 is burnt
+## black, with a fire where its heart was.
+@export_range(1, 6) var rank := 1
 ## Each one carries one of these.
 @export var weapons: Array[Outfit.Item] = []
 @export var size := 1.0
@@ -29,6 +30,14 @@ extends Resource
 @export var parry := 0.0
 ## Stays back and fires a pistol.
 @export var shoots := false
+## Stays back and throws bombs.
+@export var throws := false
+## Its heart bursts into flames a moment after you break it.
+@export var bursts := false
+## Its two-handed swings shake the ground. Jump over the wave.
+@export var quakes := false
+## How often a swing is one of those, from 0 to 1.
+@export var slams := 0.0
 ## Gets a health bar at the top of the screen, and calls for help when it's half beaten.
 @export var is_boss := false
 

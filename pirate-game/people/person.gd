@@ -19,8 +19,8 @@ const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7} # how many different ones the
 @export var kind := Kind.VILLAGER
 @export var look_seed := 1
 @export var pose := Pose.STAND
-## Only for skeletons: 1 is a deckhand and 5 is a captain.
-@export_range(1, 5) var rank := 1
+## Only for skeletons: 1 is a deckhand, 5 is a captain, and 6 has been in a fire.
+@export_range(1, 6) var rank := 1
 @export var holding := Item.NONE:
 	set(value):
 		_is_dressed = _is_dressed and value == holding
@@ -101,7 +101,7 @@ static func prepare(of_kind: Kind, with_seed: int, of_rank := 1, item := Item.NO
 
 
 ## Collects whoever has just been drawn, and starts on the next one.
-static func _keep_drawing() -> void:
+static func keep_drawing() -> void:
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
@@ -132,7 +132,7 @@ func _ready() -> void:
 	_random.seed = look_seed * 7919
 	_time = _random.randf() * 10.0
 	scale = Vector3.ONE * (_random.randf_range(0.96, 1.05) if kind == Kind.SKELETON else Outfit.new(kind, look_seed).tall)
-	if rank >= 5:
+	if rank == 5:
 		scale *= 1.14
 	add_child(figure)
 	_skin.visibility_range_end = SEE
@@ -143,7 +143,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not _orders.is_empty():
-		_keep_drawing()
+		keep_drawing()
 	_time += delta
 	_waited += delta
 	_next_look -= delta

@@ -27,6 +27,8 @@ var mode := Mode.FOOT
 var swimming := false
 var frozen := false # true while a menu is open
 var digging := false # true while you're holding E to dig
+## What brands do to your legs.
+var powers := Powers.new()
 var has_fallen := false # knocked out
 ## Where you're looking, in degrees from -180 to 180. Measured from the ship's bow when
 ## you're aboard. Left is positive.
@@ -101,6 +103,13 @@ func fling_from(point: Vector3) -> void:
 	shake(0.8)
 
 
+## Knocks you back a step or two.
+func push_from(point: Vector3, force: float) -> void:
+	var away := (position - point) * Vector3(1.0, 0.0, 1.0)
+	var way := away.normalized() if away.length() > 0.05 else -look_direction() * Vector3(1.0, 0.0, 1.0)
+	velocity += way * force + Vector3.UP * force * 0.45
+
+
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
@@ -153,7 +162,7 @@ func _wants_jump() -> bool:
 func _speed() -> float:
 	if hands.is_blocking or hands.is_aiming:
 		return WALK * 0.55
-	return RUN if Input.is_action_pressed("run") else WALK
+	return (RUN if Input.is_action_pressed("run") else WALK) * powers.speed
 
 
 ## Sticks you to the ship, so you rock with it.
@@ -218,7 +227,7 @@ func _walk(delta: float) -> void:
 	if swimming:
 		velocity.y = lerpf(velocity.y, clampf((water - FLOAT_DEPTH - position.y) * 5.0, -3.0, 3.0), 1.0 - exp(-6.0 * delta))
 	elif is_on_floor() and _wants_jump():
-		velocity.y = JUMP
+		velocity.y = JUMP * powers.spring
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()

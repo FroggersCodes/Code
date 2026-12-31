@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Long Arm"
+note = "Reach a metre further"
+color = Color(0.616, 1.000, 0.937, 1)
+changes = Dictionary[StringName, float]({
+&"reach": 1.0
+})

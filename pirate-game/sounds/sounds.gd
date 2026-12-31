@@ -22,9 +22,12 @@ const MIX: Dictionary[String, Vector2] = {
 	"clash": Vector2(0.45, 5.0), "crack": Vector2(0.55, 5.0), "bones": Vector2(0.6, 6.0),
 	"rattle": Vector2(0.45, 6.0), "hurt": Vector2(0.7, 0.0), "rumble": Vector2(0.9, 25.0), "toll": Vector2(0.5, 40.0),
 	"rip": Vector2(0.7, 14.0), "chop": Vector2(0.6, 5.0), "balls": Vector2(0.45, 0.0), "lumber": Vector2(0.55, 0.0), "canvas": Vector2(0.4, 0.0),
+	"boom": Vector2(0.95, 14.0), "flames": Vector2(0.5, 7.0), "clang": Vector2(0.7, 11.0), "chains": Vector2(0.4, 9.0),
+	"shatter": Vector2(0.45, 5.0), "crumble": Vector2(0.55, 7.0), "grind": Vector2(0.55, 8.0), "spikes": Vector2(0.4, 5.0),
+	"step_stone": Vector2(0.28, 0.0), "ghost": Vector2(0.4, 8.0), "chime": Vector2(0.45, 10.0), "power": Vector2(0.5, 0.0),
 }
 ## These play all the time, louder or quieter depending on what's going on.
-const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune"]
+const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune", "cave"]
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _background: Dictionary[String, AudioStreamPlayer] = {}
@@ -101,18 +104,28 @@ func thunder(away: float) -> void:
 	_on_the_way.append({"title": "thunder", "where": Vector3.INF, "loudness": near * near, "pitch": lerpf(0.7, 1.05, near), "wait": away / SPEED_OF_SOUND})
 
 
+## The crackle and the bubbling in one room of the dungeon.
+func add_room(room: Room) -> void:
+	for fire in room.fires.slice(0, 2):
+		_loop_at(fire, "fire", 0.28, 2.2)
+	var lava := room.get_node_or_null("Lava")
+	if lava:
+		_loop_at(lava, "lava", 0.5, 8.0)
+
+
+## Instead of update(), while you're under the mountain.
+func update_below(fighting: bool, delta: float) -> void:
+	_listen(delta)
+	for title in BACKGROUND:
+		if title != "tune":
+			_set_level(title, 0.16 if title == "cave" else 0.5 if title == "drums" and fighting else 0.0, delta)
+	_play_music(true, true, delta)
+
+
 ## Called once a frame, even while you're choosing a village. `hunted` means skeletons are
 ## after you.
 func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife: Wildlife, playing: bool, hunted: bool, delta: float) -> void:
-	_ear = get_viewport().get_camera_3d().global_position
-	for sound in _on_the_way.duplicate():
-		sound.wait -= delta
-		if sound.wait <= 0.0:
-			_on_the_way.erase(sound)
-			_arrive(sound)
-
-	for loop in _loops:
-		loop.stream_paused = not loop.is_visible_in_tree() # ships only crackle while they burn
+	_listen(delta)
 	var island := world.nearest_island(_ear)
 	var inland := clampf((island.radius - World.flat_distance(_ear, island.position)) / 45.0, 0.0, 1.0)
 	var storm := weather.storm
@@ -123,6 +136,7 @@ func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife
 	_set_level("wake", 0.08 * clampf(rush, 0.0, 1.2) if playing else 0.02, delta)
 	_set_level("crickets", 0.08 * Weather.darkness * inland * (1.0 - storm), delta)
 	_set_level("drums", 0.5 if hunted else 0.0, delta)
+	_set_level("cave", 0.0, delta)
 	_play_music(playing, hunted or storm > 0.3, delta)
 	if Weather.darkness < 0.5:
 		_call_of_the_birds(delta)
@@ -138,6 +152,20 @@ func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife
 			_next_creak = randf_range(4.0, 11.0)
 			if ship.distance_to(_ear) < 20.0:
 				play_at("creak", ship.to_global(Vector3(0.0, 1.5, randf_range(-0.3, 0.3) * ship.type.length)), 1.0, randf_range(0.7, 1.1))
+
+
+func _listen(delta: float) -> void:
+	_ear = get_viewport().get_camera_3d().global_position
+	for sound in _on_the_way.duplicate():
+		sound.wait -= delta
+		if sound.wait <= 0.0:
+			_on_the_way.erase(sound)
+			_arrive(sound)
+	for i in range(_loops.size() - 1, -1, -1):
+		if is_instance_valid(_loops[i]):
+			_loops[i].stream_paused = not _loops[i].is_visible_in_tree() # ships only crackle while they burn
+		else:
+			_loops.remove_at(i) # its room is gone
 
 
 ## A shanty while you choose a village, and now and then when the sea is quiet.

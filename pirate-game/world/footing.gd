@@ -17,3 +17,8 @@ func can_stand(_point: Vector3) -> bool:
 ## The point to head for next to get from one place to another.
 func next_step(_from: Vector3, to: Vector3) -> Vector3:
 	return to
+
+
+## True where there's lava. They don't last long in it.
+func burns_at(_point: Vector3) -> bool:
+	return false

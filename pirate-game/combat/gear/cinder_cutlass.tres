@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/cinder_cutlass.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Ashbeard's Cutlass"
+note = "Quick, and it never went out"
+item = 13
+icon = ExtResource("2")
+damage = 21.0
+reach = 2.8
+seconds = 0.6
+knock = 1.2
+burns = true
+is_secret = true

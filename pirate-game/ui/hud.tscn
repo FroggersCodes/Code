@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://ui/reticle.gd" id="4"]
 [ext_resource type="Script" path="res://ui/wind_dial.gd" id="5"]
 [ext_resource type="Script" path="res://ui/skulls.gd" id="6"]
+[ext_resource type="Script" path="res://ui/trip_panel.gd" id="7"]
 
 [sub_resource type="StyleBoxFlat" id="message"]
 content_margin_left = 20.0
@@ -72,6 +73,15 @@ anchor_bottom = 1.0
 mouse_filter = 2
 texture = SubResource("hurt")
 expand_mode = 1
+
+[node name="Blind" type="ColorRect" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Reticle" type="Control" parent="."]
 unique_name_in_owner = true
@@ -336,6 +346,16 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 4
 alignment = 2
+
+[node name="Trip" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("7")
 
 [node name="Held" type="PanelContainer" parent="."]
 unique_name_in_owner = true

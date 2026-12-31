@@ -24,7 +24,8 @@ var allowed := false:
 		if not allowed:
 			_put_down()
 
-var _things: Array[Gear] = []
+var _all: Array[Gear] = []
+var _things: Array[Gear] = [] # the ones on the wheel
 var _captain: Captain
 var _push := Vector2.ZERO # which way you've moved the mouse
 var _choice := -1 # nothing until you move it
@@ -32,14 +33,19 @@ var _open_for := 0.0
 
 
 func set_up(things: Array[Gear], captain: Captain) -> void:
-	_things = things
+	_all = things
 	_captain = captain
 	hide()
+
+
+func _choose_things() -> void:
+	_things = _all.filter(func(gear: Gear) -> bool: return not gear.is_secret or gear in _captain.gear)
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		if allowed and Input.is_action_just_pressed("items"):
+			_choose_things()
 			_push = Vector2.ZERO
 			_choice = -1
 			_open_for = 0.0
@@ -93,6 +99,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not allowed or not event.is_pressed() or event.is_echo():
 		return
+	_choose_things()
 	if event is InputEventKey:
 		var number: int = event.physical_keycode - KEY_1
 		if number >= 0 and number < _things.size() and _things[number] in _captain.gear:
@@ -114,6 +121,7 @@ func _draw() -> void:
 	var middle := size * 0.5
 	var grow := lerpf(0.9, 1.0, seen)
 	var slots := _things.size() + 1
+	var icon := minf(ICON, PI * (INNER + OUTER) / slots) # they get smaller when there are a lot
 	var font := get_theme_font("font", "Label")
 	draw_circle(middle, (INNER - 8.0) * grow, Color(DARK, 0.9 * seen), true, -1.0, true)
 	for i in slots:
@@ -128,8 +136,8 @@ func _draw() -> void:
 		var out := Vector2.from_angle(angle)
 		var spot := middle + out * (INNER + OUTER) * 0.5 * grow
 		var picture := gear.icon if gear else HAND
-		draw_texture_rect(picture, Rect2(spot - Vector2.ONE * ICON * 0.5, Vector2.ONE * ICON), false, Color(1.0, 1.0, 1.0, seen) if is_mine else Color(0.3, 0.38, 0.42, 0.45 * seen))
-		if gear:
+		draw_texture_rect(picture, Rect2(spot - Vector2.ONE * icon * 0.5, Vector2.ONE * icon), false, Color(1.0, 1.0, 1.0, seen) if is_mine else Color(0.3, 0.38, 0.42, 0.45 * seen))
+		if gear and i < 9:
 			var label := middle + out * (far - 15.0) + Vector2(-20.0, 5.0)
 			draw_string(font, label, str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 40.0, 15, Color(PAPER, (0.75 if is_mine else 0.3) * seen))
 	if _choice >= 0:

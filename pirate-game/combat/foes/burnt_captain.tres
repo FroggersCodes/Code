@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Captain Ashbeard"
+rank = 6
+weapons = Array[int]([13])
+size = 1.28
+health = 760.0
+damage = 21.0
+speed = 4.6
+reach = 3.0
+wind_up = 0.7
+rest = 0.8
+combo = 3
+poise = 95.0
+parry = 0.15
+slams = 0.25
+is_boss = true

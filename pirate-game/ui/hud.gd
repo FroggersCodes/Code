@@ -87,20 +87,29 @@ func show_enemy(enemy: SkeletonShip) -> void:
 
 ## How the fight's going. Pass null when there isn't one.
 func show_fight(threat: Threat, wave := 0, left := 0, boss: Guardian = null) -> void:
-	%Fight.visible = threat != null
 	if not threat:
+		show_struggle("")
+	elif boss:
+		show_struggle(boss.foe.title, threat.level, boss.health / boss.foe.health)
+	elif left == 0:
+		show_struggle("Get ready...", threat.level)
+	elif threat.waves.size() == 1:
+		show_struggle("%d left" % left, threat.level)
+	else:
+		show_struggle("Wave %d of %d, %d left" % [wave, threat.waves.size(), left], threat.level)
+
+
+## The panel at the top: how dangerous it is, a few words, and the health of whoever's in charge, from
+## 0 to 1. Pass "" to hide it.
+func show_struggle(text: String, level := 1, boss := -1.0) -> void:
+	%Fight.visible = text != ""
+	if text == "":
 		return
-	%Skulls.level = threat.level
-	%FightText.text = "Wave %d of %d, %d left" % [wave, threat.waves.size(), left]
-	if threat.waves.size() == 1:
-		%FightText.text = "%d left" % left
-	if left == 0:
-		%FightText.text = "Get ready..."
-	%BossBar.visible = boss != null
-	if boss:
-		%FightText.text = boss.foe.title
-		%BossBar.value = boss.health / boss.foe.health
-		%BossBar.self_modulate = Threat.color(threat.level)
+	%Skulls.level = level
+	%FightText.text = text
+	%BossBar.visible = boss >= 0.0
+	%BossBar.value = boss
+	%BossBar.self_modulate = Threat.color(level)
 
 
 ## Only while you're on foot, and only if you're hurt or in a fight.
@@ -120,6 +129,13 @@ func show_captain(captain: Captain) -> void:
 		var left := captain.supplies[supply]
 		_counts[supply].text = str(left)
 		_counts[supply].add_theme_color_override("font_color", PLAIN if left > 0 else BAD)
+
+
+## What you've got so far on a trip into the mountain. Pass null when you're not on one.
+func show_trip(dungeon: Dungeon) -> void:
+	for each: Control in [_gold_text, _cargo_text, %Supplies]:
+		each.visible = dungeon == null
+	%Trip.show_trip(dungeon)
 
 
 ## Shows what's in your hands, in the corner. Null for nothing.
@@ -155,6 +171,14 @@ func explain(text: String, seconds := 9.0) -> void:
 	_help_tween = create_tween()
 	_help_tween.tween_interval(seconds)
 	_help_tween.tween_property(_help, "modulate:a", 0.0, 1.0)
+
+
+## Fills the screen with a colour, and lets you see again a moment later.
+func blind(color: Color, seconds := 0.8) -> void:
+	var tween := create_tween()
+	%Blind.color = color
+	%Blind.modulate.a = 1.0
+	tween.tween_property(%Blind, "modulate:a", 0.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func flash() -> void:

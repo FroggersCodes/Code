@@ -47,6 +47,7 @@ var _held := 0.0 # seconds you've held E
 @onready var carpenter: Carpenter = $Carpenter
 @onready var fighter: Fighter = $Fighter
 @onready var ambush: Ambush = $Ambush
+@onready var dungeon: Dungeon = $Dungeon
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
 @onready var merchants: Merchants = $Merchants
 @onready var folk: Folk = $Folk
@@ -79,6 +80,7 @@ func _ready() -> void:
 	item_wheel.set_up(fighter.everything, captain)
 	ambush.set_up(player, fighter, hud)
 	ambush.set_up_on(world)
+	dungeon.set_up(weather, player, fighter, hud)
 	discoveries.set_up(world, player, hud, captain)
 	skeletons.set_up(world, weather)
 	merchants.set_up(world, weather)
@@ -105,6 +107,7 @@ func _ready() -> void:
 	discoveries.disturbed.connect(ambush.begin)
 	ambush.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
+	dungeon.leaving.connect(_leave_dungeon)
 	battle.hit.connect(_on_ship_hit)
 	battle.ripped.connect(_on_sail_ripped)
 	gunner.ran_low.connect(func(left: int) -> void:
@@ -113,7 +116,7 @@ func _ready() -> void:
 		hud.say("You're out of cannonballs. Traders sell them, and some islands have old guns.", Hud.BAD, 4.0))
 	carpenter.finished.connect(func(report: String) -> void: hud.say(report, Hud.PLAIN, 3.0))
 	fighter.chopped.connect(discoveries.chop)
-	weather.storm_coming.connect(func() -> void: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
+	weather.storm_coming.connect(func() -> void: if not dungeon.is_on: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
 	merchants.called_for_help.connect(func(other: MerchantShip) -> void:
@@ -176,6 +179,12 @@ func _connect_sounds() -> void:
 	fighter.parried.connect(func(where: Vector3) -> void: sounds.play_at("clash", where))
 	fighter.hurt.connect(func() -> void: sounds.play("hurt"))
 	ambush.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
+	dungeon.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
+	dungeon.dug_out.connect(sounds.add_room)
+	fighter.warded.connect(func() -> void: sounds.play("chime", 0.7, 1.6))
+	fighter.saved.connect(func() -> void:
+		sounds.play("power")
+		hud.say("Not yet, says the mountain. You get back up.", Hud.GOLD, 4.0))
 	for local: Local in folk.everyone():
 		if local.person.kind in [Person.Kind.SHIPWRIGHT, Person.Kind.SMITH]:
 			var title := "hammer" if local.person.kind == Person.Kind.SHIPWRIGHT else "anvil"
@@ -184,6 +193,9 @@ func _connect_sounds() -> void:
 
 func _on_footstep() -> void:
 	var feet := player.global_position
+	if dungeon.is_on:
+		sounds.play("step_wood" if dungeon.is_on_wood(feet) else "step_stone")
+		return
 	var on_pier := villages().any(func(village: Village) -> bool: return village.is_on_pier(feet, 0.0))
 	if player.is_aboard() or on_pier:
 		sounds.play("step_wood")
@@ -237,7 +249,9 @@ func _process(delta: float) -> void:
 	for each in ships:
 		each.model.set_wind(weather.wind)
 	battle.update(ships, world, ocean, delta)
-	if state == State.PLAYING:
+	if state == State.PLAYING and dungeon.is_on:
+		_explore(delta)
+	elif state == State.PLAYING:
 		_update_gangplank()
 		player.update(delta)
 		if player.is_aboard():
@@ -261,7 +275,10 @@ func _process(delta: float) -> void:
 		_circle_ship(delta)
 	var hunter := skeletons.hunter(ship)
 	var hunted := state == State.PLAYING and player.is_aboard() and hunter != null and hunter.distance_to(ship.position) < 300.0
-	sounds.update(weather, ship, player, world, wildlife, state == State.PLAYING, hunted or ambush.is_on(), delta)
+	if dungeon.is_on:
+		sounds.update_below(dungeon.busy != null, delta)
+	else:
+		sounds.update(weather, ship, player, world, wildlife, state == State.PLAYING, hunted or ambush.is_on(), delta)
 	if captain.gold > _gold_before:
 		sounds.play("coins")
 	_gold_before = captain.gold
@@ -347,8 +364,18 @@ func _black_out() -> void:
 	player.has_fallen = true
 	pause_menu.allowed = false
 	ambush.celebrate()
+	dungeon.fight.celebrate()
 	await get_tree().create_timer(1.6, false).timeout
 	if state != State.PLAYING:
+		return
+	if dungeon.is_on:
+		_behind_curtain(func() -> void:
+			var lost := dungeon.haul.describe()
+			player.has_fallen = false
+			fighter.recover()
+			_come_out()
+			pause_menu.allowed = true
+			hud.say("You wake up outside the iron door.%s" % (" The mountain kept %s." % lost if lost != "" else ""), Hud.BAD, 7.0))
 		return
 	_behind_curtain(func() -> void:
 		var lost := mini(int(captain.gold * 0.1), MOST_ROBBED)
@@ -361,6 +388,73 @@ func _black_out() -> void:
 		fighter.recover()
 		pause_menu.allowed = true
 		hud.say("You wake up on your ship.%s" % (" %d gold is missing." % lost if lost > 0 else ""), Hud.BAD, 5.0))
+
+
+# --- Under the mountain ---------------------------------------------------------------
+
+## Goes in through the iron door. The dungeon has to have been prepared.
+func enter_dungeon() -> void:
+	dungeon.finish()
+	_behind_curtain(func() -> void:
+		_show_world(false)
+		dungeon.enter()
+		hud.show_trip(dungeon))
+
+
+## One frame of being down there.
+func _explore(delta: float) -> void:
+	player.update(delta)
+	fighter.update(false, delta)
+	dungeon.update(delta)
+	_update_action(delta)
+	_update_trip_hud()
+	graphics.watch()
+
+
+func _update_trip_hud() -> void:
+	hud.show_ship(ship, false)
+	hud.show_mending(carpenter)
+	hud.show_enemy(null)
+	hud.show_health(fighter.health, true)
+	var marks := dungeon.compass_marks()
+	hud.compass.point(player.global_position, _bearing(), marks)
+
+
+## Everything outside the mountain. It carries on without you, but you can't see it from in there.
+func _show_world(is_seen: bool) -> void:
+	for each: Node3D in [world, ocean, grass, ship, gangplank, flotsam, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
+		each.visible = is_seen
+
+
+## Back out into the daylight, with whatever's in your sack.
+func _leave_dungeon() -> void:
+	_behind_curtain(func() -> void:
+		var haul := dungeon.haul
+		_come_out()
+		if haul.is_empty():
+			hud.say("You leave with nothing.", Hud.PLAIN, 4.0)
+			return
+		var sold := 0
+		for good in haul.goods:
+			if captain.hold_used() < captain.hold_size():
+				captain.stow(good)
+			else:
+				sold += good.value
+		for gear in haul.gear:
+			if gear not in captain.gear:
+				captain.gear.append(gear)
+		captain.gold += haul.gold + sold
+		_save()
+		hud.say("You carry out %s." % haul.describe(), Hud.GOLD, 8.0))
+
+
+## Puts you down in front of the iron door.
+func _come_out() -> void:
+	dungeon.leave()
+	_show_world(true)
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		gate.close()
+		player.go_ashore(gate.to_global(Vector3(0.0, 0.3, 2.0)), rad_to_deg(gate.global_rotation.y) + 180.0)
 
 
 # --- Sailing --------------------------------------------------------------------------
@@ -467,7 +561,7 @@ func _on_noticed(_enemy: SkeletonShip) -> void:
 
 
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
-	if state != State.PLAYING or ship.distance_to(enemy.position) > 260.0:
+	if state != State.PLAYING or dungeon.is_on or ship.distance_to(enemy.position) > 260.0:
 		return
 	if enemy.victim and enemy.victim.hull > 0.0 and ship in enemy.hit_by:
 		var thanks := randi_range(30, 50)
@@ -655,7 +749,7 @@ func _update_gangplank() -> void:
 # --- Menus ----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
+	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen and not dungeon.is_on:
 		pause_menu.allowed = false
 		sounds.play("paper")
 		map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())

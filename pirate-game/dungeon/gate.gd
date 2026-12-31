@@ -58,7 +58,7 @@ func shut() -> void:
 	_slide.tween_callback(func() -> void:
 		made_noise.emit("clang", global_position + Vector3.UP, 0.9)
 		for x: float in [-1.2, 0.0, 1.2]:
-			Burst.dust(self, to_global(Vector3(x, 0.1, 0.0)), Color("7d7264"), 0.35))
+			Burst.dust(self, Vector3(x, 0.1, 0.0), Color("7d7264"), 0.35))
 	_slide.tween_property(_bars, "position:y", 0.07, 0.06)
 	_slide.tween_property(_bars, "position:y", 0.0, 0.07)
 

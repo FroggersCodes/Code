@@ -6,7 +6,8 @@ class_name SkeletonMaker
 const Joint := Figure.Joint
 const SKULL := 0.206
 const SKULL_MIDDLE := Vector3(0.0, 1.642, -0.004)
-const EYES: Array[Color] = [Color("5dffb0"), Color("a8ff5a"), Color("ffd34d"), Color("ff9038"), Color("ff3a24")]
+const EYES: Array[Color] = [Color("5dffb0"), Color("a8ff5a"), Color("ffd34d"), Color("ff9038"), Color("ff3a24"), Color("ffc04a")]
+const BURNT := 6 # the rank of the ones that have been in a fire
 const RAGS: Array[Color] = [Color("5a3034"), Color("35424f"), Color("4b4a35"), Color("57483a")]
 
 
@@ -14,9 +15,13 @@ static func draw(model: MeshMaker, look_seed: int, rank := 1, holding := Outfit.
 	var random := RandomNumberGenerator.new()
 	random.seed = look_seed * 104729
 	var bone := Bones.BONE.lerp(Bones.OLD_BONE, random.randf_range(0.0, 0.9)).darkened(random.randf_range(0.0, 0.08))
+	if rank == BURNT:
+		bone = Color("6b5a50").darkened(random.randf_range(0.0, 0.2))
 	_draw_head(model, bone, rank, random)
 	_draw_ribs(model, bone, random)
 	_draw_pelvis(model, bone)
+	if rank == BURNT:
+		_draw_embers(model)
 	for side: float in [-1.0, 1.0]:
 		_draw_arm(model, bone, side, holding != Outfit.Item.NONE and side > 0.0)
 		_draw_leg(model, bone, side)
@@ -42,8 +47,8 @@ static func _draw_head(model: MeshMaker, color: Color, rank: int, random: Random
 	model.grain = BodyMaker.CLOTH_GRAIN / BodyMaker.HEAD_SIZE
 	model.place = Transform3D(Basis.from_scale(Vector3.ONE * BodyMaker.HEAD_SIZE), SKULL_MIDDLE + Vector3(0.0, -0.016, 0.004))
 	var cloth: Color = [Color("7a2626"), Color("2f4a58"), Color("4d4a2f"), Color("3a2c40")][random.randi() % 4]
-	if rank >= 3 or random.randf() < 0.25:
-		HeadMaker.draw_hat(model, Outfit.Hat.TRICORN, Color("26221f") if rank < 5 else Color("1a1417"), rank)
+	if rank >= 3 and rank != BURNT or random.randf() < 0.25:
+		HeadMaker.draw_hat(model, Outfit.Hat.TRICORN, Color("26221f") if rank < 5 else Color("1a1417"), mini(rank, 5))
 	elif random.randf() < 0.6:
 		HeadMaker.draw_hat(model, Outfit.Hat.BANDANA, cloth)
 	model.place = Transform3D.IDENTITY
@@ -180,6 +185,17 @@ static func _draw_leg(model: MeshMaker, color: Color, side: float) -> void:
 		model.tube(PackedVector3Array([ball, ball.lerp(tip, 0.55), tip]), PackedFloat32Array([thick, thick * 0.75, thick * 0.85]), 5)
 
 
+## A fire where its heart was, and sparks along its bones.
+static func _draw_embers(model: MeshMaker) -> void:
+	model.glow = 1.0
+	model.bone = Joint.CHEST
+	model.use(Surface.PLAIN, Color("ffb03c")).ball(Vector3(-0.015, 1.31, -0.01), Vector3(0.12, 0.14, 0.1), 9, 0.2)
+	model.use(Surface.PLAIN, Color("ff6a1c")).ball(Vector3(0.02, 1.25, -0.005), Vector3(0.13, 0.11, 0.1), 8, 0.25)
+	for i in 7:
+		model.use(Surface.PLAIN, Color("ff8a2c")).ball(Vector3(0.13 * sin(i * 2.4), 1.2 + 0.035 * i, 0.075 * cos(i * 2.4) - 0.01), Vector3.ONE * 0.022, 5)
+	model.glow = 0.0
+
+
 ## Low ranks wear rags. Officers have coats and belts, and captains have gold on everything.
 static func _draw_clothes(model: MeshMaker, rank: int, random: RandomNumberGenerator) -> void:
 	var look := Outfit.new(Outfit.Kind.SAILOR, 1) # only for the size of a body
@@ -187,6 +203,9 @@ static func _draw_clothes(model: MeshMaker, rank: int, random: RandomNumberGener
 	look.face = Outfit.Face.BROAD
 	var rag: Color = RAGS[random.randi() % RAGS.size()]
 	model.bone = -1
+	if rank == BURNT:
+		rag = Color("2e2725")
+		rank = 3
 	if rank >= 4:
 		BodyMaker.draw_coat(model, Color("2c2a35") if rank == 4 else Color("4a1418"), look, 0.8)
 	elif rank == 3 or random.randf() < 0.55: # a waistcoat hanging open

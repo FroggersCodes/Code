@@ -24,11 +24,13 @@ const TORCH_TOP := Vector3(0.0, 0.5, 0.0)
 const MUZZLES: Dictionary[Item, Vector3] = {
 	Item.PISTOL: Vector3(0.0, 0.088, -0.36),
 	Item.BLUNDERBUSS: Vector3(0.0, 0.085, -0.6),
+	Item.TWIN_PISTOL: Vector3(0.0, 0.088, -0.36),
 }
 ## Where a blade's edge starts and ends, for the streak it leaves in the air.
 const BLADES: Dictionary[Item, Vector2] = {
 	Item.CUTLASS: Vector2(0.25, 0.74), Item.RUSTY_CUTLASS: Vector2(0.25, 0.74), Item.DEAD_MANS_BLADE: Vector2(0.28, 0.9),
 	Item.AXE: Vector2(0.4, 0.56), Item.SHOVEL: Vector2(0.85, 1.2), Item.TORCH: Vector2(0.4, 0.55), Item.BONE_CLUB: Vector2(0.3, 0.52),
+	Item.FORGE_HAMMER: Vector2(0.4, 0.66), Item.CINDER_CUTLASS: Vector2(0.25, 0.74),
 }
 
 
@@ -44,6 +46,18 @@ static func draw(model: MeshMaker, item: Item) -> void:
 		Item.BLUNDERBUSS: _blunderbuss(model)
 		Item.DEAD_MANS_BLADE: _dead_mans_blade(model)
 		Item.BONE_CLUB: _bone_club(model)
+		Item.BOMB: bomb(model, Vector3(0.0, 0.03, -0.06))
+		Item.FORGE_HAMMER: _forge_hammer(model)
+		Item.CINDER_CUTLASS:
+			_cutlass(model, Color("3a3230"), Color("8a4a24"))
+			_embers(model)
+		Item.TWIN_PISTOL:
+			_pistol(model)
+			model.glow = 0.9
+			model.use(Surface.PLAIN, Color("ff7a24"))
+			for i in 4: # rings of hot iron round the barrel
+				model.spar(Vector3(0.0, 0.088, -0.16 - i * 0.045), Vector3(0.0, 0.088, -0.168 - i * 0.045), 0.0165, 0.0165, 10)
+			model.glow = 0.0
 
 
 # --- Tools ----------------------------------------------------------------------------
@@ -236,6 +250,50 @@ static func _bone_club(model: MeshMaker) -> void:
 		var out := Vector3(cos(i * 2.4), 0.12, sin(i * 2.4)).normalized()
 		var root := Vector3(0.0, 0.38 + i * 0.026, 0.0)
 		model.spar(root, root + out * 0.062, 0.0045, 0.0008, 5)
+
+
+## An iron ball full of powder, with its fuse lit.
+static func bomb(model: MeshMaker, middle: Vector3, size := 1.0) -> void:
+	model.use(Surface.IRON, Color("2b2c2e")).ball(middle, Vector3.ONE * 0.2 * size, 16)
+	model.spar(middle + Vector3.UP * 0.085 * size, middle + Vector3.UP * 0.125 * size, 0.032 * size, 0.03 * size, 10)
+	model.use(Surface.ROPE, Color("8d7a52"))
+	model.tube(PackedVector3Array([middle + Vector3(0.0, 0.12, 0.0) * size, middle + Vector3(0.01, 0.16, 0.0) * size, middle + Vector3(0.035, 0.19, 0.0) * size]), PackedFloat32Array([0.008, 0.008, 0.007]), 6)
+	model.glow = 1.0
+	model.use(Surface.PLAIN, Color("ffd27a")).ball(middle + Vector3(0.037, 0.195, 0.0) * size, Vector3.ONE * 0.03 * size, 6)
+	model.glow = 0.0
+
+
+## A block of iron from the forge, still hot, on an axe's handle.
+static func _forge_hammer(model: MeshMaker) -> void:
+	model.use(Surface.WOOD, WALNUT)
+	model.tube(PackedVector3Array([Vector3(0.0, -0.24, 0.018), Vector3(0.0, -0.21, 0.012), Vector3(0.0, -0.1, -0.002), Vector3(0.0, 0.12, -0.004), Vector3(0.0, 0.36, 0.003), Vector3(0.0, 0.6, 0.0)]), PackedFloat32Array([0.019, 0.0205, 0.0165, 0.016, 0.0165, 0.018]), 10)
+	model.use(Surface.LEATHER, GRIP_LEATHER)
+	for y: float in [-0.055, -0.03, -0.005, 0.02, 0.045]:
+		model.lathe(Vector3(0.0, y, -0.003), PackedVector2Array([Vector2(0.017, 0.0), Vector2(0.0195, 0.006), Vector2(0.0195, 0.016), Vector2(0.017, 0.022)]), 10)
+	model.use(Surface.IRON, Color("37393c")).box(Vector3(0.0, 0.54, -0.01), Vector3(0.115, 0.13, 0.25), 0.016)
+	for z: float in [-0.13, 0.11]:
+		model.box(Vector3(0.0, 0.54, z), Vector3(0.135, 0.15, 0.045), 0.012)
+	model.use(Surface.IRON, BRASS.darkened(0.3)).box(Vector3(0.0, 0.612, -0.01), Vector3(0.05, 0.03, 0.06), 0.008)
+	model.glow = 0.9
+	model.use(Surface.PLAIN, Color("ff7a24"))
+	model.box(Vector3(0.0, 0.54, -0.155), Vector3(0.1, 0.115, 0.012), 0.005) # the face that does the hitting
+	for side: float in [-1.0, 1.0]:
+		model.box(Vector3(side * 0.058, 0.54, -0.01), Vector3(0.004, 0.012, 0.15), 0.001)
+		for i in 3:
+			model.box(Vector3(side * 0.058, 0.54, -0.055 + i * 0.045), Vector3(0.004, 0.06, 0.009), 0.001)
+	model.glow = 0.0
+
+
+## Cracks of fire along a cutlass.
+static func _embers(model: MeshMaker) -> void:
+	model.glow = 1.0
+	model.use(Surface.PLAIN, Color("ff7a24"))
+	for i in 12:
+		var up := 0.12 + i * 0.05
+		var bend := 0.085 * pow((up - 0.05) / 0.7, 2.0)
+		for side: float in [-1.0, 1.0]:
+			model.spar(Vector3(side * 0.0036, up, bend + 0.004 - 0.008 * (i % 2)), Vector3(side * 0.0034, up + 0.05, bend + 0.012 - 0.008 * ((i + 1) % 2)), 0.0016, 0.0016, 4)
+	model.glow = 0.0
 
 
 # --- Guns -----------------------------------------------------------------------------

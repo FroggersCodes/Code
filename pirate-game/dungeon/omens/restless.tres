@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Omen" format=3]
+
+[ext_resource type="Script" path="res://dungeon/omen.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The dead won't lie still"
+note = "Burn them, or they get up again."
+color = Color(0.365, 1.000, 0.690, 1)
+is_restless = true

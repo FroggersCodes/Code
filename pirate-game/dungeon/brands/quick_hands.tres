@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Quick Hands"
+note = "You swing and reload a third faster"
+color = Color(1.000, 0.886, 0.478, 1)
+changes = Dictionary[StringName, float]({
+&"quick": 0.72,
+&"reload": 0.6
+})

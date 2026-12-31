@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/twin_pistol.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "The Twin's Pistol"
+note = "Its brother is still out there"
+item = 14
+icon = ExtResource("2")
+damage = 62.0
+knock = 2.6
+balls = 1
+spread = 0.3
+reload = 1.7
+is_secret = true

@@ -176,12 +176,12 @@ func _paint(delta: float) -> void:
 	var top := sky_top.sample(now).lerp(Color("36444d") * dim, storm * 0.92)
 	var haze := horizon.sample(now).lerp(Color("76858a") * dim, storm * 0.92)
 	var glare := light.sample(now)
-	var gloom := shade.sample(now).lerp(Color("8a99a3") * lerpf(0.85, 1.0, daylight), storm * 0.8)
+	var overhead := shade.sample(now).lerp(Color("8a99a3") * lerpf(0.85, 1.0, daylight), storm * 0.8)
 
 	# The curse turns everything dark and green, but never too dark to fight in.
 	top = top.lerp(Color("10282c"), curse * 0.93)
 	haze = haze.lerp(Color("3f6a5e"), curse * 0.92)
-	gloom = gloom.lerp(Color("9fd0ba"), curse * 0.85)
+	overhead = overhead.lerp(Color("9fd0ba"), curse * 0.85)
 	var overcast := maxf(storm, curse * 0.95)
 
 	var is_sun_up := sun_direction.y > 0.0
@@ -191,7 +191,7 @@ func _paint(delta: float) -> void:
 	strength *= (1.0 - lerpf(0.3, 0.8, daylight) * storm) * (1.0 - lerpf(0.0, 0.72, daylight) * curse)
 	sun.visible = strength > 0.001
 	var direct := _real(glare) * strength * Vector3.ONE.lerp(Vector3(0.8, 1.0, 0.84), curse)
-	var sky := _real(gloom) * sky_strength * lerpf(1.45, 1.0, daylight) + Vector3(0.5, 0.56, 0.72) * lightning.flash * 1.6
+	var sky := _real(overhead) * sky_strength * lerpf(1.45, 1.0, daylight) + Vector3(0.5, 0.56, 0.72) * lightning.flash * 1.6
 	_tell_shaders("sun_light", direct)
 	_tell_shaders("sky_light", sky)
 	_tell_shaders("ground_light", (direct * maxf(to_light.y, 0.1) * 0.35 + sky * 0.45) * Vector3(0.62, 0.54, 0.42))

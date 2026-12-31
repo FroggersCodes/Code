@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Salamander"
+note = "Fire and lava barely hurt"
+color = Color(1.000, 0.353, 0.141, 1)
+changes = Dictionary[StringName, float]({
+&"cool": 0.25
+})

@@ -6,7 +6,7 @@ render_mode unshaded, skip_vertex_transform, blend_mix, depth_draw_never, cull_d
 
 uniform sampler2D cloud_map : filter_linear_mipmap, repeat_enable;
 uniform vec3 color : source_color = vec3(1.0, 0.55, 0.16);
-instance uniform float luck = 0.0;
+uniform float luck = 0.0;
 
 void vertex() {
 	vec3 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;

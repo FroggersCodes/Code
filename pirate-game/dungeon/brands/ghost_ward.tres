@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ghost Ward"
+note = "The first two blows in every room do nothing"
+color = Color(0.365, 1.000, 0.690, 1)
+changes = Dictionary[StringName, float]({
+&"ward": 2.0
+})

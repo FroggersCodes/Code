@@ -10,6 +10,8 @@ signal cracked(where: Vector3) # you hit some bones
 signal parried(where: Vector3) # somebody stopped your swing
 signal changed # you're holding something else
 signal hurt
+signal warded # a brand took a blow for you
+signal saved # you would have fallen, but a brand got you back up
 signal fell # you're out of health
 
 enum Outcome { HIT, BLOCKED, PERFECT }
@@ -32,6 +34,8 @@ const GRUMBLES: Array[String] = ["Oi! Put that away!", "Watch it!", "Are you mad
 ## What you're holding, or null.
 var gear: Gear
 var health := FULL_HEALTH
+## What your brands do. You only have those in the dungeon.
+var powers := Powers.new()
 
 var _player: Player
 var _captain: Captain
@@ -91,7 +95,7 @@ func update(can_dig: bool, delta: float) -> void:
 	if Input.is_action_just_pressed("fire"):
 		_clicked = EAGER
 	if gear and gear.is_gun():
-		_hud.reticle.show_aim(1.0 - hands.reloading / gear.reload, false)
+		_hud.reticle.show_aim(1.0 - hands.reloading / (gear.reload * powers.reload), false)
 	if _clicked <= 0.0 or hands.is_blocking:
 		return
 	if not gear:
@@ -103,7 +107,7 @@ func update(can_dig: bool, delta: float) -> void:
 			_shoot()
 	elif hands.can_swing():
 		_clicked = 0.0
-		hands.swing(gear.seconds)
+		hands.swing(gear.seconds * powers.quick)
 		swung.emit()
 
 
@@ -111,9 +115,10 @@ func update(can_dig: bool, delta: float) -> void:
 func _land_swing() -> void:
 	var eye := _player.camera.global_position
 	var look := _player.look_direction()
-	if _hit_skeletons(eye, look) or _annoy_someone(eye, look):
+	var has_hit := _hit_skeletons(eye, look)
+	if _smash_things(eye, look) or has_hit or _annoy_someone(eye, look):
 		return
-	var wall := _look_for(eye, eye + look * gear.reach)
+	var wall := _look_for(eye, eye + look * _reach())
 	if not wall:
 		return
 	Burst.dust(self, wall.position, Color("8d7f69"), 0.25)
@@ -123,9 +128,29 @@ func _land_swing() -> void:
 		thudded.emit(wall.position)
 
 
+func _reach() -> float:
+	return gear.reach + powers.reach
+
+
+## Hits urns, barrels and weak walls in front of you. Returns false if there weren't any.
+func _smash_things(eye: Vector3, look: Vector3) -> bool:
+	var has_hit := false
+	for thing: Breakable in get_tree().get_nodes_in_group("breakables"):
+		var to := thing.heart() - eye
+		if thing.is_broken or not thing.is_visible_in_tree() or to.length() > _reach() + thing.radius + 0.4:
+			continue
+		# How far your swing passes from its middle. Low things don't need you to look down.
+		var flat := (to * Vector3(1, 0, 1)).normalized()
+		if flat.dot((look * Vector3(1, 0, 1)).normalized()) < cos(minf(0.5 + thing.radius / maxf(to.length(), 0.5), 1.3)):
+			continue
+		has_hit = true
+		thing.hurt(gear.damage * powers.damage * (3.0 if gear.chops else 1.0), thing.heart() - to.normalized() * thing.radius)
+	return has_hit
+
+
 func _shoot() -> void:
 	var hands := _player.hands
-	hands.fire(gear.reload)
+	hands.fire(gear.reload * powers.reload)
 	_player.kick(2.6 if gear.balls > 1 else 1.7)
 	shot.emit(gear)
 	var eye := _player.camera.global_position
@@ -143,7 +168,7 @@ func _hit_skeletons(eye: Vector3, look: Vector3) -> bool:
 	for guardian: Guardian in get_tree().get_nodes_in_group("guardians"):
 		var to := guardian.global_position - _player.global_position
 		var flat := to * Vector3(1, 0, 1)
-		var is_close := flat.length() < gear.reach + 0.3 and absf(to.y) < 2.0
+		var is_close := flat.length() < _reach() + 0.3 and absf(to.y) < 2.0
 		if guardian.collision_layer == 0 or not is_close or flat.normalized().dot(ahead) < (0.55 if flat.length() > 1.0 else 0.1):
 			continue
 		var chest := guardian.global_position + Vector3.UP * 1.2
@@ -151,7 +176,7 @@ func _hit_skeletons(eye: Vector3, look: Vector3) -> bool:
 			continue # there's something in the way
 		has_hit = true
 		var where := chest - flat.normalized() * 0.3
-		if guardian.hurt(gear.damage, flat.normalized() * gear.knock * 2.6, gear.burns, gear.knock < HEAVY):
+		if guardian.hurt(gear.damage * powers.damage, flat.normalized() * gear.knock * 2.6, gear.burns or powers.burns > 0.0, gear.knock < HEAVY):
 			heal(gear.drain)
 			Burst.chips(self, where)
 			_hud.reticle.mark_hit()
@@ -168,12 +193,14 @@ func _fly(from: Vector3, way: Vector3) -> void:
 	if hit and hit.collider is Guardian:
 		var guardian: Guardian = hit.collider
 		var is_head: bool = hit.position.y - guardian.global_position.y > 1.42 * guardian.foe.size
-		guardian.hurt(gear.damage * (HEADSHOT if is_head else 1.0), way * gear.knock * 2.6)
+		guardian.hurt(gear.damage * powers.damage * (HEADSHOT if is_head else 1.0), way * gear.knock * 2.6, powers.burns > 0.0)
 		Burst.chips(self, hit.position, 6)
 		_hud.reticle.mark_hit()
 		cracked.emit(hit.position)
 	elif hit:
 		Burst.dust(self, hit.position, Color("8d7f69"), 0.2)
+		if hit.collider is Breakable:
+			hit.collider.hurt(gear.damage * powers.damage, hit.position)
 	elif way.y < 0.0 and -from.y / way.y < RANGE:
 		Burst.splash(self, from - way * (from.y / way.y), 0.12)
 
@@ -202,19 +229,35 @@ func take_blow(damage: float, from: Vector3, is_slam: bool) -> Outcome:
 	var to := ((from - _player.global_position) * Vector3(1, 0, 1)).normalized()
 	var ahead := (_player.look_direction() * Vector3(1, 0, 1)).normalized()
 	if not _player.hands.is_blocking or ahead.dot(to) < 0.3:
-		_wound(damage, from)
+		if _ward_off():
+			return Outcome.BLOCKED
+		_wound(damage * powers.armour, from)
 		return Outcome.HIT
 	_player.hands.flinch(0.0)
 	_player.shake(0.2)
 	if _is_timed and _guarding < PERFECT_TIME:
 		return Outcome.PERFECT
-	_lose(damage * (SLAM_THROUGH if is_slam else THROUGH))
+	_lose(damage * powers.armour * (SLAM_THROUGH if is_slam else THROUGH))
 	return Outcome.BLOCKED
 
 
 ## You can't block these.
 func take_shot(damage: float, from: Vector3) -> void:
-	_wound(damage, from)
+	if not _ward_off():
+		_wound(damage * powers.armour, from)
+
+
+## Fire and lava. You can't block those either.
+func burn(damage: float, from: Vector3) -> void:
+	_wound(damage * powers.cool, from)
+
+
+func _ward_off() -> bool:
+	if powers.wards_left <= 0:
+		return false
+	powers.wards_left -= 1
+	warded.emit()
+	return true
 
 
 func _wound(damage: float, from: Vector3) -> void:
@@ -230,9 +273,15 @@ func _wound(damage: float, from: Vector3) -> void:
 func _lose(amount: float) -> void:
 	_unhurt = 0.0
 	health = maxf(health - amount, 0.0)
-	if health == 0.0 and not _is_down:
-		_is_down = true
-		fell.emit()
+	if health > 0.0 or _is_down:
+		return
+	if powers.second_wind > 0.0:
+		powers.second_wind -= 1.0
+		health = FULL_HEALTH * 0.6
+		saved.emit()
+		return
+	_is_down = true
+	fell.emit()
 
 
 func heal(amount: float) -> void:

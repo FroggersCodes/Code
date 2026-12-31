@@ -15,7 +15,7 @@ uniform float ground_look = 20.0; // which picture the floor uses
 uniform float ground_size = 2.6; // how many metres of floor it covers
 uniform float veins = 0.0;
 
-instance uniform vec2 turned = vec2(1.0, 0.0); // which way its walls run
+uniform vec2 turned = vec2(1.0, 0.0); // which way its walls run
 
 const float PLAIN = 0.0;
 const float MASONRY = 3.0;

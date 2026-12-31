@@ -8,7 +8,7 @@ extends SceneTree
 const RATE := 22050 # samples a second
 const FOLDER := "res://sounds/"
 ## These play round and round, so their ends have to join up.
-const LOOPS: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "fire", "lava", "stones", "drums"]
+const LOOPS: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "fire", "lava", "stones", "drums", "cave"]
 
 var _random := RandomNumberGenerator.new()
 
@@ -25,6 +25,8 @@ func _initialize() -> void:
 		"swing": _swing, "equip": _equip, "thud": _thud, "pistol": _pistol, "blast": _blast, "anvil": _anvil,
 		"clash": _clash, "crack": _crack, "bones": _bones, "rattle": _rattle, "hurt": _hurt, "rumble": _rumble, "toll": _toll,
 		"rip": _rip, "chop": _chop, "balls": _balls, "lumber": _lumber, "canvas": _canvas,
+		"cave": _cave, "boom": _boom, "flames": _flames, "clang": _clang, "chains": _chains, "shatter": _shatter, "crumble": _crumble,
+		"grind": _grind, "spikes": _spikes, "step_stone": _step_stone, "ghost": _ghost, "chime": _chime, "power": _power,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
 	}
 	var only := OS.get_cmdline_user_args()
@@ -455,6 +457,142 @@ func _toll() -> PackedFloat32Array:
 	var bell := _knock([98.0, 196.6, 233.4, 294.0, 391.0, 523.0], [4.5, 3.6, 2.8, 2.0, 1.4, 0.8], 3.4)
 	_mix(bell, _fade(_even(_muffle(_hiss(0.1), 1200.0)), 0.001, 0.012), 0.0, 0.3)
 	return bell
+
+
+# --- Under the mountain ---------------------------------------------------------------
+
+## Air moving a long way off, and drips that echo.
+func _cave() -> PackedFloat32Array:
+	const SECONDS := 14.0
+	var air := _even(_join(_muffle(_muffle(_hiss(SECONDS + 1.5), 160.0), 240.0), SECONDS), 0.4)
+	for i in air.size():
+		air[i] *= 0.7 + 0.3 * sin(TAU * 2.0 * i / air.size())
+	for i in 13:
+		var when := _random.randf() * SECONDS
+		var note := _random.randf_range(900.0, 1900.0)
+		var loud := _random.randf_range(0.12, 0.4)
+		for echo in 4:
+			_mix(air, _fade(_glide(note, note * 1.35, 0.09), 0.002, 0.018 + 0.01 * echo), when + echo * 0.19, loud * pow(0.42, echo), true)
+	return air
+
+
+## Powder going up in a closed room.
+func _boom() -> PackedFloat32Array:
+	var bang := _silence(2.6)
+	_mix(bang, _fade(_even(_muffle(_hiss(0.3), 2600.0)), 0.001, 0.04), 0.0, 1.5)
+	_mix(bang, _fade(_glide(96.0, 28.0, 1.5), 0.003, 0.34), 0.0, 2.8)
+	_mix(bang, _fade(_even(_muffle(_muffle(_hiss(1.6), 420.0), 520.0)), 0.01, 0.26), 0.0, 1.6)
+	for echo in 3:
+		_mix(bang, _fade(_even(_muffle(_muffle(_hiss(1.2), 190.0), 260.0)), 0.03, 0.3), 0.22 + echo * 0.27, 0.7 * pow(0.55, echo))
+	for i in 14: # bits coming down again
+		_mix(bang, _knock([_random.randf_range(300.0, 1400.0)], [0.03], 0.08), _random.randf_range(0.35, 1.7), _random.randf_range(0.05, 0.2))
+	return _squash(bang, 1.0)
+
+
+## Fire rushing out of something.
+func _flames() -> PackedFloat32Array:
+	var rush := _thin(_muffle(_hiss(1.15), 1500.0), 140.0)
+	for i in rush.size():
+		var t := float(i) / RATE
+		rush[i] *= smoothstep(0.0, 0.09, t) * smoothstep(1.15, 0.35, t) * (0.7 + 0.3 * sin(TAU * 21.0 * t + sin(TAU * 7.0 * t)))
+	rush = _even(rush)
+	_mix(rush, _fade(_glide(105.0, 62.0, 0.8), 0.03, 0.2), 0.0, 0.9)
+	return rush
+
+
+## An iron gate hitting the floor.
+func _clang() -> PackedFloat32Array:
+	var gate := _knock([148.0, 233.0, 371.0, 588.0, 902.0, 1430.0, 2210.0], [0.55, 0.6, 0.45, 0.4, 0.3, 0.2, 0.12], 1.6)
+	_mix(gate, _fade(_even(_muffle(_hiss(0.2), 1800.0)), 0.001, 0.03), 0.0, 1.0)
+	_mix(gate, _fade(_glide(86.0, 44.0, 0.4), 0.002, 0.1), 0.0, 1.4)
+	for i in 5: # it bounces
+		_mix(gate, _knock([233.0, 588.0, 1430.0], [0.16, 0.12, 0.07], 0.4), 0.09 + 0.055 * i, 0.4 * pow(0.6, i))
+	return gate
+
+
+func _chains() -> PackedFloat32Array:
+	var chain := _silence(1.9)
+	for i in 34:
+		var note := _random.randf_range(1500.0, 2900.0)
+		_mix(chain, _knock([note, note * 1.47, note * 2.3], [0.045, 0.03, 0.02], 0.1), 0.02 + i * 0.05 + _random.randf_range(-0.012, 0.012), _random.randf_range(0.25, 0.8))
+	_mix(chain, _fade(_even(_muffle(_hiss(1.8), 420.0)), 0.15, 0.6), 0.0, 0.35)
+	return chain
+
+
+## A pot in pieces.
+func _shatter() -> PackedFloat32Array:
+	var pot := _knock([420.0, 980.0, 1740.0], [0.05, 0.045, 0.03], 0.75)
+	_mix(pot, _fade(_even(_thin(_hiss(0.12), 1600.0)), 0.0005, 0.018), 0.0, 0.9)
+	for i in 16:
+		var note := _random.randf_range(1700.0, 5200.0)
+		_mix(pot, _knock([note, note * 1.6], [0.022, 0.014], 0.07), 0.02 + 0.55 * pow(_random.randf(), 1.6), _random.randf_range(0.12, 0.5))
+	return pot
+
+
+## Stones sliding down a heap.
+func _crumble() -> PackedFloat32Array:
+	var fall := _fade(_even(_muffle(_hiss(1.3), 700.0)), 0.02, 0.35)
+	for i in 22:
+		var note := _random.randf_range(130.0, 620.0)
+		_mix(fall, _knock([note, note * 2.1], [0.05, 0.025], 0.14), pow(_random.randf(), 1.5) * 1.1, _random.randf_range(0.3, 1.0))
+	return _squash(fall, 0.8)
+
+
+## Something heavy being dragged over stone.
+func _grind() -> PackedFloat32Array:
+	var drag := _muffle(_thin(_hiss(1.5), 90.0), 480.0)
+	for i in drag.size():
+		var t := float(i) / RATE
+		drag[i] *= smoothstep(0.0, 0.12, t) * smoothstep(1.5, 1.1, t) * (0.55 + 0.45 * absf(sin(TAU * 13.0 * t + 2.0 * sin(TAU * 3.0 * t))))
+	drag = _even(drag)
+	_mix(drag, _fade(_glide(58.0, 52.0, 1.4), 0.1, 0.5), 0.0, 0.8)
+	return drag
+
+
+func _spikes() -> PackedFloat32Array:
+	var points := _knock([2350.0, 3710.0, 5200.0], [0.09, 0.07, 0.05], 0.5)
+	_mix(points, _fade(_even(_thin(_hiss(0.18), 2400.0)), 0.004, 0.03), 0.0, 0.8)
+	_mix(points, _knock([210.0, 460.0], [0.05, 0.03], 0.2), 0.05, 1.0)
+	return points
+
+
+## Boots on rock.
+func _step_stone() -> PackedFloat32Array:
+	var step := _knock([170.0, 420.0, 1150.0], [0.028, 0.018, 0.008], 0.2)
+	_mix(step, _fade(_even(_thin(_muffle(_hiss(0.12), 2600.0), 500.0)), 0.004, 0.02), 0.01, 0.5)
+	return step
+
+
+## A long breath with a voice in it.
+func _ghost() -> PackedFloat32Array:
+	const SECONDS := 2.8
+	var moan := _silence(SECONDS)
+	var breath := _even(_thin(_muffle(_hiss(SECONDS), 1300.0), 420.0))
+	var turn := 0.0
+	for i in moan.size():
+		var t := float(i) / RATE
+		var hz := 210.0 + 70.0 * sin(PI * t / SECONDS) + 6.0 * sin(TAU * 5.2 * t)
+		turn += TAU * hz / RATE
+		var swell := sin(PI * minf(t / SECONDS, 1.0)) ** 1.4
+		moan[i] = swell * (0.5 * sin(turn) + 0.22 * sin(turn * 2.02) + 0.12 * sin(turn * 2.98) + breath[i] * 0.3)
+	return moan
+
+
+## A small bell with one clear note.
+func _chime() -> PackedFloat32Array:
+	var bell := _knock([330.0, 662.0, 991.0, 1390.0, 2050.0], [1.5, 1.0, 0.7, 0.4, 0.2], 2.4)
+	_mix(bell, _fade(_even(_muffle(_hiss(0.05), 3000.0)), 0.001, 0.006), 0.0, 0.25)
+	return bell
+
+
+## Taking a brand: a chord that climbs out of nothing.
+func _power() -> PackedFloat32Array:
+	var chord := _silence(2.6)
+	for i in 7:
+		var note: float = [110.0, 165.0, 220.0, 330.0, 440.0, 554.4, 660.0][i]
+		_mix(chord, _fade(_glide(note * 0.97, note, 2.2), 0.25, 0.55), i * 0.07, 0.75 / (1.0 + i * 0.3))
+	_mix(chord, _fade(_even(_thin(_hiss(1.5), 3000.0)), 0.4, 0.3), 0.1, 0.22)
+	return chord
 
 
 # --- Supplies -------------------------------------------------------------------------

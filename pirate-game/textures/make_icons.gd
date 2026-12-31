@@ -1,7 +1,8 @@
 extends SceneTree
 ## Takes the pictures of tools and weapons that you see on the wheel and in the shops. Run it
 ## again if you change a model in ItemMaker:
-##   godot --path . --script textures/make_icons.gd
+##   godot --path . --script textures/make_icons.gd -- axe pistol
+## Leave out the names to do them all.
 
 @warning_ignore_start("integer_division")
 
@@ -16,6 +17,9 @@ const PICTURES: Dictionary[String, Outfit.Item] = {
 	"pistol": Outfit.Item.PISTOL,
 	"blunderbuss": Outfit.Item.BLUNDERBUSS,
 	"dead_mans_blade": Outfit.Item.DEAD_MANS_BLADE,
+	"forge_hammer": Outfit.Item.FORGE_HAMMER,
+	"cinder_cutlass": Outfit.Item.CINDER_CUTLASS,
+	"twin_pistol": Outfit.Item.TWIN_PISTOL,
 }
 
 var _view := SubViewport.new()
@@ -37,7 +41,10 @@ func _initialize() -> void:
 	for light: String in ["sky_light", "ground_light", "sky_top", "sky_edge"]:
 		RenderingServer.global_shader_parameter_set(light, Vector3(1.25, 1.3, 1.4))
 	await process_frame
+	var wanted := OS.get_cmdline_user_args() # just some of them, if you name them after --
 	for title in PICTURES:
+		if wanted and title not in wanted:
+			continue
 		var item := PICTURES[title]
 		var model := MeshMaker.new()
 		ItemMaker.draw(model, item)
@@ -62,10 +69,15 @@ func _initialize() -> void:
 				Stores.bolt(model, 0.85),
 	}
 	for title in heaps:
+		if wanted and title not in wanted:
+			continue
 		var model := MeshMaker.new()
 		heaps[title].call(model)
 		var lean := Basis(Vector3.RIGHT, 0.42) * Basis(Vector3.UP, [0.62, 0.7, 0.85][heaps.keys().find(title)])
 		await _photograph(title, model.part(), lean)
+	if wanted and "hand" not in wanted:
+		quit()
+		return
 	var hand := MeshMaker.new() # for when you're not holding anything
 	hand.place.basis = Basis(Vector3.RIGHT, PI) # fingers up
 	hand.graft(preload("res://people/hands/open.res"))

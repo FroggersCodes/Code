@@ -252,6 +252,7 @@ func gear() -> void:
 	_check(captain.in_hand.title == "Cutlass", "you can't choose a pistol you don't have")
 	await _choose(7)
 	_check(captain.in_hand == null and not hands.visible, "you can put everything away")
+	_check(main.item_wheel._things.size() == 7 and main.fighter.everything.size() == 10, "the wheel keeps quiet about what the bosses carry")
 	_check(Engine.time_scale == 1.0, "time goes back to normal")
 
 	captain.gold = 90 + 160 + 320 + 5
@@ -1138,7 +1139,8 @@ func _choose(slot: int) -> void:
 	_hold("items", true)
 	await _wait(12)
 	var push := InputEventMouseMotion.new()
-	push.screen_relative = Vector2.from_angle(TAU * slot / (main.fighter.everything.size() + 1) - PI * 0.5) * 60.0
+	var on_wheel: Array[Gear] = main.item_wheel._things
+	push.screen_relative = Vector2.from_angle(TAU * slot / (on_wheel.size() + 1) - PI * 0.5) * 60.0
 	Input.parse_input_event(push)
 	await _wait(3)
 	_check(main.item_wheel.visible and Engine.time_scale < 0.5, "the wheel opens and time slows down")

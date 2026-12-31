@@ -5,7 +5,7 @@ extends Node3D
 
 const FLAME := preload("res://models/flame.gdshader")
 
-static var _paints: Dictionary[Color, ShaderMaterial] = {}
+static var _paints: Dictionary[Color, Array] = {} # a few of each colour, so that they don't all flicker together
 static var _sparks: Dictionary[Color, Mesh] = {}
 
 @export var size := 1.0
@@ -23,10 +23,14 @@ var _time := randf() * 10.0
 func _ready() -> void:
 	add_to_group("fires")
 	if not _paints.has(color):
-		_paints[color] = ShaderMaterial.new()
-		_paints[color].shader = FLAME
-		_paints[color].set_shader_parameter("color", color)
-		_paints[color].set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+		_paints[color] = []
+		for i in 5:
+			var paint := ShaderMaterial.new()
+			paint.shader = FLAME
+			paint.set_shader_parameter("color", color)
+			paint.set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+			paint.set_shader_parameter("luck", (i + randf()) / 5.0)
+			_paints[color].append(paint)
 	add_child(_flames)
 	_flames.scale = Vector3.ONE * size
 	for spot: Vector3 in [Vector3.ZERO] if size < 1.4 else [Vector3.ZERO, Vector3(0.34, 0.0, 0.1), Vector3(-0.3, 0.0, 0.2), Vector3(0.05, 0.0, -0.32)]:
@@ -35,8 +39,7 @@ func _ready() -> void:
 		square.size = Vector2(1.25, 1.5)
 		square.center_offset.y = 0.72
 		flame.mesh = square
-		flame.material_override = _paints[color]
-		flame.set_instance_shader_parameter("luck", randf())
+		flame.material_override = _paints[color].pick_random()
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		flame.extra_cull_margin = 1.0
 		flame.position = spot

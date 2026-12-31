@@ -22,6 +22,7 @@ const SHOOT_FROM := Vector2(7.0, 14.0) # metres
 const RING := 3.5 # how far away they wait for their turn
 const STEADY_SECONDS := 1.6 # after it staggers it can't be staggered again for this long
 const CHARGE := 1.5 # how much faster they come when it's their turn, so you can't just walk backwards
+const THROW_SECONDS := 0.75 # drawing its arm back with a bomb
 
 var foe: Foe
 var health := 1.0
@@ -32,6 +33,10 @@ var is_gone := false # it has sunk into the ground, so the Ambush can delete it
 var fire: Fire
 var person := Person.new()
 var aim_at := Vector3.ZERO # it swings round after you slowly, so keep moving
+## It fell in the lava, so there's nothing left of it to blow up or bring back.
+var is_melted := false
+## Nothing can hurt it for now.
+var is_safe := false
 
 var _ground: Footing
 var _time := 0.0 # seconds in this mood
@@ -50,6 +55,9 @@ var _asked := false
 var _side := 1.0 # which way it circles
 var _detour := 0.0
 var _detour_side := 1.0
+var _next_look := 0.0 # seconds until it checks where you are again
+var _route := Vector3.ZERO # where it's walking to right now
+var _sees_you := true
 var _shape := CollisionShape3D.new()
 
 
@@ -87,13 +95,23 @@ func _ready() -> void:
 	person.is_watching = true
 
 
+## The island or the room it belongs to.
+func ground() -> Footing:
+	return _ground
+
+
 func is_standing() -> bool:
 	return mood not in [Mood.BROKEN, Mood.LEAVE]
 
 
 ## True when it could start an attack if the Ambush lets it.
 func is_waiting() -> bool:
-	return mood == Mood.CHASE and _rest <= 0.0 and not foe.shoots
+	return mood == Mood.CHASE and _rest <= 0.0 and not stays_back()
+
+
+## True for the ones who'd rather hurt you from over there.
+func stays_back() -> bool:
+	return foe.shoots or foe.throws
 
 
 func is_slamming() -> bool:
@@ -111,6 +129,8 @@ func muzzle() -> Vector3:
 func hurt(amount: float, push: Vector3, burns := false, can_parry := false) -> bool:
 	if not is_standing():
 		return true
+	if is_safe:
+		return false
 	var is_ready := mood == Mood.CHASE and -global_basis.z.dot(-push.normalized()) > 0.3
 	if can_parry and is_ready and randf() < foe.parry:
 		_shove = push * 0.5
@@ -172,7 +192,14 @@ func _burn(delta: float) -> void:
 		fire = null
 
 
+## Falls to pieces right away.
+func crumble() -> void:
+	if is_standing():
+		_break(Vector3.ZERO)
+
+
 func _break(push: Vector3) -> void:
+	health = 0.0
 	has_turn = false
 	collision_layer = 0
 	person.position.y = minf(person.position.y, 0.0)
@@ -205,7 +232,12 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 	_shaken = maxf(_shaken - 9.0 * delta, 0.0)
 	_steady -= delta
 	_burn(delta)
+	if is_standing() and mood != Mood.RISE and _ground.burns_at(position):
+		is_melted = true
+		made_noise.emit("sizzle", 0.8)
+		_break(Vector3.UP * 2.0)
 	var you := player.global_position
+	_look_for(player, delta)
 	var to := (you - position) * Vector3(1, 0, 1)
 	person.watching = you + Vector3.UP * 1.5
 	person.kick = move_toward(person.kick, 0.0, delta * 4.0)
@@ -240,6 +272,19 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 			_move(Vector3.ZERO, others, delta)
 
 
+## Checks where you are, and works out how to get there.
+func _look_for(player: Player, delta: float) -> void:
+	_next_look -= delta
+	if _next_look > 0.0 or mood in [Mood.RISE, Mood.BROKEN, Mood.LEAVE]:
+		return
+	_next_look = randf_range(0.18, 0.3)
+	var you := player.global_position
+	_route = _ground.next_step(position, you)
+	if stays_back():
+		var line := PhysicsRayQueryParameters3D.create(position + Vector3.UP * 1.5 * foe.size, you + Vector3.UP * 1.3, 1, [player.get_rid()])
+		_sees_you = get_world_3d().direct_space_state.intersect_ray(line).is_empty()
+
+
 func _start(new_mood: Mood) -> void:
 	mood = new_mood
 	_time = 0.0
@@ -261,41 +306,48 @@ func _rise() -> void:
 func _chase(to: Vector3, player: Player, others: Array[Guardian], delta: float) -> void:
 	var away := to.length()
 	var way := to / maxf(away, 0.01)
+	var on := ((_route - position) * Vector3(1, 0, 1)).normalized() # the way to walk, round any corners
+	if on == Vector3.ZERO:
+		on = way
+	# On a different level it's no use swinging. It has to come round.
+	var is_level := absf(player.global_position.y - position.y) < 1.6
 	var wanted := Vector3.ZERO
-	if foe.shoots:
-		if away > SHOOT_FROM.y:
-			wanted = way * foe.speed
+	if stays_back():
+		if away > SHOOT_FROM.y or not _sees_you:
+			wanted = on * foe.speed
 		elif away < SHOOT_FROM.x:
 			wanted = -way * foe.speed * 0.7
 		else:
 			wanted = way.cross(Vector3.UP) * _side * foe.speed * 0.4
+		if _sees_you and away < SHOOT_FROM.y + 4.0 and _rest <= 0.0:
 			if not _loaded:
 				_start(Mood.RELOAD)
-			elif _rest <= 0.0:
+			else:
 				aim_at = player.global_position
-				made_noise.emit("click", 0.8)
+				made_noise.emit("click" if foe.shoots else "rattle", 0.8)
 				_start(Mood.AIM)
-	elif has_turn and away < foe.reach - 0.2:
+	elif has_turn and is_level and away < foe.reach - 0.2:
 		# You get longer to turn round when it's behind you.
 		var is_seen := player.look_direction().dot(-way) > 0.4
 		_swings_left = randi_range(1, foe.combo)
-		person.which_swing = FightMoves.SLAM if foe.is_boss and randf() < 0.35 else randi() % 2
+		person.which_swing = FightMoves.SLAM if randf() < foe.slams else randi() % 2
 		_wind = foe.wind_up * (1.0 if is_seen else 1.35) * (1.5 if is_slamming() else 1.0)
 		made_noise.emit("rattle", 0.75 if is_slamming() else 1.0)
 		_start(Mood.WIND_UP)
 	elif has_turn:
-		wanted = way * foe.speed * CHARGE
-	elif away > RING + 1.0:
-		wanted = way * foe.speed
+		wanted = on * foe.speed * CHARGE
+	elif away > RING + 1.0 or not is_level:
+		wanted = on * foe.speed
 	else:
 		wanted = way * clampf(away - RING, -1.0, 1.0) * foe.speed + way.cross(Vector3.UP) * _side * foe.speed * 0.3
 		if randf() < delta * 0.25:
 			_side = -_side
 	if mood != Mood.CHASE:
 		wanted = Vector3.ZERO
-	_turn_to(way, 7.0, delta)
+	var is_far := away > 6.0 or not is_level
+	_turn_to(on if is_far and wanted != Vector3.ZERO and not stays_back() else way, 7.0, delta)
 	_move(wanted, others, delta)
-	_walk_like(away > 6.0)
+	_walk_like(is_far)
 
 
 func _wind_up(to: Vector3, others: Array[Guardian], delta: float) -> void:
@@ -338,6 +390,9 @@ func _recover(others: Array[Guardian], delta: float) -> void:
 
 
 func _aim(you: Vector3, others: Array[Guardian], delta: float) -> void:
+	if foe.throws:
+		_throw(you, others, delta)
+		return
 	person.pose = Person.Pose.AIM
 	aim_at = aim_at.lerp(you, 1.0 - exp(-5.0 * delta))
 	var to := aim_at - position
@@ -351,6 +406,23 @@ func _aim(you: Vector3, others: Array[Guardian], delta: float) -> void:
 	if _time > AIM_SECONDS + 0.45:
 		_rest = foe.rest * randf_range(0.6, 1.6)
 		_start(Mood.RELOAD)
+
+
+## Lobs a bomb at where you are now, so don't stay there.
+func _throw(you: Vector3, others: Array[Guardian], delta: float) -> void:
+	person.pose = Person.Pose.SWING
+	person.which_swing = 0
+	person.progress = _time / THROW_SECONDS if _time < THROW_SECONDS else minf(1.0 + (_time - THROW_SECONDS) * 1.9, 2.0)
+	_turn_to(((you - position) * Vector3(1, 0, 1)).normalized(), 6.0, delta)
+	_move(Vector3.ZERO, others, delta)
+	if _loaded and person.progress >= FightMoves.HIT:
+		_loaded = false
+		aim_at = you
+		fired.emit(self)
+	if person.progress >= 2.0:
+		_loaded = true
+		_rest = foe.rest * randf_range(0.8, 1.5)
+		_start(Mood.CHASE)
 
 
 func _lie_there(delta: float) -> void:
@@ -378,8 +450,8 @@ func _move(wanted: Vector3, others: Array[Guardian], delta: float) -> void:
 	if _detour > 0.0:
 		_detour -= delta
 		wanted = wanted.rotated(Vector3.UP, 1.2 * _detour_side)
-	if wanted != Vector3.ZERO and not _ground.can_stand(position + wanted.normalized() * 0.8):
-		wanted = Vector3.ZERO
+	if wanted != Vector3.ZERO and _ground.can_stand(position):
+		wanted = _keep_dry(wanted)
 	var grip := 1.0 - exp(-10.0 * delta)
 	_shove = _shove.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
 	velocity.x = lerpf(velocity.x, wanted.x + _shove.x, grip) if _shove.length() < 0.5 else _shove.x
@@ -391,6 +463,15 @@ func _move(wanted: Vector3, others: Array[Guardian], delta: float) -> void:
 	if _detour <= 0.0 and speed > 1.0 and is_on_wall() and Vector2(get_real_velocity().x, get_real_velocity().z).length() < speed * 0.4:
 		_detour = randf_range(0.5, 0.9)
 		_detour_side = 1.0 if randf() < 0.5 else -1.0
+
+
+## Turns aside from lava, the sea and the edges of things. Stops if there's no way past.
+func _keep_dry(wanted: Vector3) -> Vector3:
+	for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+		var way := wanted.rotated(Vector3.UP, turn)
+		if _ground.can_stand(position + way.normalized() * 0.7):
+			return way
+	return Vector3.ZERO
 
 
 ## Runs with its arms swinging, or steps about with its weapon up.

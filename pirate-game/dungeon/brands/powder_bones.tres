@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Powder in the Bones"
+note = "Skeletons blow up when you break them"
+color = Color(1.000, 0.604, 0.235, 1)
+changes = Dictionary[StringName, float]({
+&"blasts": 40.0
+})

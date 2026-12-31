@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Forgemaster"
+rank = 6
+weapons = Array[int]([12])
+size = 1.7
+health = 820.0
+damage = 26.0
+speed = 3.5
+reach = 3.7
+wind_up = 1.0
+rest = 1.0
+combo = 2
+poise = 130.0
+quakes = true
+slams = 0.55
+is_boss = true

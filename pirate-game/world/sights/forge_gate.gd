@@ -231,6 +231,21 @@ func _add_door() -> void:
 	_door = Node3D.new()
 	_door.position = DOOR
 	_add(_door, "Door")
+	draw_wheel().add_to(_door, "Wheel")
+	_spot = Spot.make("Knock on the iron door", Vector3(0.0, 1.0, FACE + 1.6), knocked.emit, 4.2)
+	_add(_spot, "Knock")
+	var shape := CylinderShape3D.new()
+	shape.height = 0.7
+	shape.radius = DOOR_SIZE + 0.4
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.rotation.x = PI * 0.5
+	body.add_child(collider)
+	_door.add_child(body)
+
+
+static func draw_wheel() -> MeshMaker:
 	var wheel := MeshMaker.new(8)
 	wheel.place = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO) # upright, facing +Z
 	wheel.use(Surface.IRON, Color("2d2c30"))
@@ -251,18 +266,8 @@ func _add_door() -> void:
 	wheel.place = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.12, 0.42))
 	Bones.skull(wheel, 1.75, Color("77706a"), 1.4, 0.6)
 	Bones.eyes(wheel, 1.75, Color("7a2c12"))
-	wheel.add_to(_door, "Wheel")
-	_spot = Spot.make("Knock on the iron door", Vector3(0.0, 1.0, FACE + 1.6), knocked.emit, 4.2)
-	_add(_spot, "Knock")
-	var shape := CylinderShape3D.new()
-	shape.height = 0.7
-	shape.radius = DOOR_SIZE + 0.4
-	var body := StaticBody3D.new()
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.rotation.x = PI * 0.5
-	body.add_child(collider)
-	_door.add_child(body)
+	wheel.place = Transform3D.IDENTITY
+	return wheel
 
 
 ## Posts along the way up, and a bridge where it crosses the lava.

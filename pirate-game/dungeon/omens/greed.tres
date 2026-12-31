@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Omen" format=3]
+
+[ext_resource type="Script" path="res://dungeon/omen.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Gold fever"
+note = "Twice the gold, and twice as angry about it."
+color = Color(1.000, 0.800, 0.329, 1)
+gold = 2.0
+health = 1.35

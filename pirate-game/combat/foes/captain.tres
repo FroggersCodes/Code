@@ -17,4 +17,5 @@ rest = 0.8
 combo = 3
 poise = 75.0
 parry = 0.15
+slams = 0.35
 is_boss = true

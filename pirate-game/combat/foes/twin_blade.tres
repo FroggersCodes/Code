@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Twins"
+rank = 5
+weapons = Array[int]([13])
+size = 1.08
+health = 640.0
+damage = 18.0
+speed = 4.8
+reach = 2.7
+wind_up = 0.62
+rest = 0.7
+combo = 3
+poise = 60.0
+parry = 0.2
+is_boss = true

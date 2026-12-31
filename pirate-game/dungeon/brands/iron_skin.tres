@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Iron Skin"
+note = "Blows hurt a third less"
+color = Color(0.725, 0.769, 0.800, 1)
+changes = Dictionary[StringName, float]({
+&"armour": 0.67
+})
