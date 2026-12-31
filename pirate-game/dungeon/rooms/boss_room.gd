@@ -21,41 +21,52 @@ func _cast_boss(foe: Foe) -> Foe:
 	return copy
 
 
-func _find(foe: Foe) -> Guardian:
-	for guardian in standing():
-		if guardian.foe == foe:
-			return guardian
-	return null
+func knows(what: StringName, which: int) -> bool:
+	return what == &"worse" and which in [1, 2] or super(what, which)
 
 
-## The next part of the fight. You get a breather, and so does he.
-func _turn_worse(who: Guardian, words: String) -> void:
-	who.reel(1.6)
-	dungeon.heal(30.0)
-	made_noise.emit("rumble", who.position, 0.65)
-	dungeon.player.shake(0.6)
-	dungeon.say(words, Hud.BAD, 3.5)
+func on_told(what: StringName, value: int) -> void:
+	super(what, value)
+	if what == &"worse":
+		_get_worse(value)
 
 
-## Circles that you have to get out of. One's always where you're heading.
-func _rain(count: int, radius: float, seconds: float, damage: float, falls: bool) -> Array[Vector3]:
-	var spots: Array[Vector3] = []
-	var you := dungeon.player.global_position
+## The next part of the fight. The files in combat/foes say how it starts, and this changes it.
+func _get_worse(_part: int) -> void:
+	pass
+
+
+## You get a breather, and so does he.
+func _pause_for(words: String) -> void:
+	var him := _find(boss)
+	if him and dungeon.is_led_by_you:
+		him.reel(1.6)
+	heal(30.0)
+	made_noise.emit("rumble", him.position if him else ears(), 0.65)
+	shake(0.6)
+	say(words, Hud.BAD, 3.5)
+
+
+## Circles that you have to get out of. There's always one where you're heading, and one for each of your
+## friends. Returns how many there are.
+func _rain(count: int, radius: float, seconds: float, damage: float, falls: bool) -> int:
+	var aims := dungeon.people_by(self, true)
+	count += maxi(aims.size() - 1, 0)
 	for i in count:
-		var where := you + dungeon.player.velocity * Vector3(1, 0, 1) * 0.6 if i == 0 else somewhere(you, 2.6)
+		var where := dungeon.heading(aims[i], 0.6) if i < aims.size() else somewhere(2.6)
 		if not can_stand(where):
-			where = somewhere(you, 1.5)
-		spots.append(where)
+			where = somewhere(1.5)
 		dungeon.fight.add_blast(where, self, radius, seconds + i * 0.12, damage, 0.0, false, falls)
-	return spots
+	return count
 
 
 func _finish() -> void:
 	for guardian in standing():
 		guardian.crumble()
 	dungeon.is_beaten = true
-	dungeon.haul.beaten = boss.title
-	dungeon.heal(100.0)
-	dungeon.player.shake(0.8)
-	made_noise.emit("power", dungeon.player.global_position, 0.8)
-	dungeon.say("The way to the hoard is open!", Hud.GOLD, 5.0)
+	if not dungeon.is_catching_up:
+		dungeon.haul.beaten = boss.title
+	heal(100.0)
+	shake(0.8)
+	made_noise.emit("power", ears(), 0.8)
+	say("The way to the hoard is open!", Hud.GOLD, 5.0)

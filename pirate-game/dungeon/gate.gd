@@ -66,10 +66,14 @@ func shut(is_quiet := false) -> void:
 	_slide.tween_property(_bars, "position:y", 0.0, 0.07)
 
 
-func lift() -> void:
+func lift(is_quiet := false) -> void:
 	if not is_shut:
 		return
 	is_shut = false
+	if is_quiet:
+		_shape.set_deferred("disabled", true)
+		_bars.position.y = HIGH
+		return
 	made_noise.emit("chains", global_position + Vector3.UP * 2.0, 1.0)
 	_start().tween_property(_bars, "position:y", HIGH, SECONDS_UP).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_slide.parallel().tween_callback(func() -> void: _shape.disabled = true).set_delay(SECONDS_UP * 0.55)

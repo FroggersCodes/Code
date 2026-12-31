@@ -50,9 +50,13 @@ func _try_key() -> void:
 		dungeon.say("Locked. Somebody on the way down must have the key.")
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	return what == &"unlocked" or super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
-	if what == &"unlocked" and not is_unlocked:
+	if what == &"unlocked":
 		is_unlocked = true
 		_lock.enabled = false
 		lift_gates()

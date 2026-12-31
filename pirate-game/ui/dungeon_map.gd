@@ -21,10 +21,16 @@ var _size := 1.0 # dots for each metre
 
 func open(dungeon: Dungeon, you: Vector3, bearing: float) -> void:
 	_dungeon = dungeon
-	_you = _flat(dungeon.to_local(you))
+	move_to(you, bearing)
+	_unfold()
+
+
+## The game doesn't stop while you're reading if there are friends about, so this keeps up with all of you.
+func move_to(you: Vector3, bearing: float) -> void:
+	_you = _flat(_dungeon.to_local(you))
 	_bearing = bearing
 	_look_round()
-	_unfold()
+	_marks.queue_redraw()
 
 
 ## Works out what you know, and how big it can be on the page.
@@ -33,7 +39,7 @@ func _look_round() -> void:
 	_unknown.clear()
 	var seen := Rect2(_you, Vector2.ZERO)
 	for room in _dungeon.rooms:
-		if not room.is_known:
+		if not room.is_charted:
 			continue
 		var outline := PackedVector2Array()
 		for i in 72:
@@ -43,16 +49,16 @@ func _look_round() -> void:
 			seen = seen.expand(at)
 		_outlines[room] = outline
 		for door in room.plan.doors:
-			if door.tunnel and not door.tunnel.is_secret and not _passage(door.tunnel).is_known:
+			if door.tunnel and not door.tunnel.is_secret and not _passage(door.tunnel).is_charted:
 				var out := Vector2(door.out.x, door.out.z)
 				_unknown.append({"from": door.flat(), "to": door.flat() + out * 5.5})
 	for passage in _dungeon.passages:
-		if passage.is_known:
+		if passage.is_charted:
 			for point in passage.plan.line:
 				seen = seen.expand(_flat(point))
 			for end: RoomPlan.Door in [passage.plan.start, passage.plan.end]:
 				var beyond: RoomPlan = passage.plan.from if end == passage.plan.start else passage.plan.to
-				if not _dungeon.rooms[beyond.index].is_known:
+				if not _dungeon.rooms[beyond.index].is_charted:
 					_unknown.append({"from": end.flat(), "to": end.flat() - Vector2(end.out.x, end.out.z) * 3.0})
 	for way in _unknown:
 		seen = seen.expand(way.to)
@@ -87,7 +93,7 @@ func _draw_marks() -> void:
 	if not _dungeon or not _dungeon.plan:
 		return
 	for passage in _dungeon.passages:
-		if passage.is_known:
+		if passage.is_charted:
 			_draw_tunnel(passage.plan)
 	for way in _unknown:
 		_marks.draw_dashed_line(_on_chart(way.from), _on_chart(way.to), Color(INK, 0.6), 2.5, 6.0, true, true)
@@ -100,6 +106,10 @@ func _draw_marks() -> void:
 	for room: Room in _outlines:
 		_draw_contents(room)
 	_write_names()
+	for mate in _dungeon.company():
+		var at := _on_chart(_flat(_dungeon.to_local(mate.global_position)))
+		_marks.draw_circle(at, 6.0, BLUE, true, -1.0, true)
+		_write_middle(mate.called, at + Vector2(0, -10), 15, BLUE)
 	_draw_arrow(_on_chart(_you), 12.0, _bearing)
 	_marks.draw_rect(CHART, INK, false, 2.0)
 	_write_words()
@@ -120,7 +130,7 @@ func _draw_room(room: Room) -> void:
 	_marks.draw_colored_polygon(outline, STONE[room.plan.look])
 	_marks.draw_polyline(outline + PackedVector2Array([outline[0]]), INK, 2.5, true)
 	for door in room.plan.doors:
-		if not door.tunnel or _passage(door.tunnel).is_known:
+		if not door.tunnel or _passage(door.tunnel).is_charted:
 			var out := Vector2(door.out.x, door.out.z)
 			_marks.draw_line(_on_chart(door.flat() - out * 0.9), _on_chart(door.flat() + out * 0.9), STONE[room.plan.look], (TunnelPlan.HALF * 2.0 - 0.3) * _size)
 	for pillar in room.plan.pillars:
@@ -174,7 +184,7 @@ func _write_names() -> void:
 	for way in _unknown:
 		in_the_way.append(Rect2(_on_chart(way.to) - Vector2.ONE * 12.0, Vector2.ONE * 24.0))
 	for passage in _dungeon.passages:
-		if passage.is_known:
+		if passage.is_charted:
 			for point in passage.plan.line:
 				in_the_way.append(Rect2(_on_chart(_flat(point)) - Vector2.ONE * 5.0, Vector2.ONE * 10.0))
 	for room: Room in _outlines:

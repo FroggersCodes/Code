@@ -5,7 +5,6 @@ extends Room
 
 var is_solved := false
 
-var _mistakes := 0
 var _sleepers: Array[Foe] = []
 var _prize_spot := Vector2.ZERO
 
@@ -13,7 +12,7 @@ var _prize_spot := Vector2.ZERO
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
 	_sleepers = dungeon.crew.pick(4, plan.depth * 0.9, random)
-	Skirmish.prepare(_sleepers, 5.0 + plan.depth * 100.0)
+	cast.append_array(_sleepers)
 
 
 func _design() -> void:
@@ -39,18 +38,21 @@ func _wake(count: int) -> void:
 	for i in count:
 		var foe: Foe = _sleepers.pop_front()
 		_sleepers.append(foe)
-		bring_in(foe, somewhere(dungeon.player.global_position, 4.5))
+		bring_in(foe, somewhere(4.5))
 
 
 ## You got it wrong.
 func _mistake() -> void:
-	_mistakes += 1
-	dungeon.player.shake(0.3)
+	shake(0.3)
 	if standing().size() < 4:
 		_wake(2)
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	return what == &"solved" or super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
 	if what == &"solved" and not is_solved:
 		is_solved = true
@@ -59,6 +61,6 @@ func _on_told(what: StringName, value: Variant) -> void:
 
 func _solve() -> void:
 	lift_gates()
-	made_noise.emit("power", dungeon.player.global_position, 1.0)
-	dungeon.say("That's it! The way's open.", Hud.GOOD, 3.5)
-	add_chest(2, facing_you(_prize_spot)).rise()
+	made_noise.emit("power", ears(), 1.0)
+	say("That's it! The way's open.", Hud.GOOD, 3.5)
+	raise_chest(2, _prize_spot)

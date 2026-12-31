@@ -205,11 +205,9 @@ func add_one(foe: Foe) -> void:
 	add(foe, _island, _somewhere_close())
 
 
-func _bring_in(foe: Foe, look: int, ground: Footing, where: Vector3) -> Guardian:
-	var guardian := super(foe, look, ground, where)
-	Burst.clods(self, where, Treasure.SOIL)
-	made_noise.emit("dig", where, 0.7)
-	return guardian
+func _break_ground(guardian: Guardian) -> void:
+	Burst.clods(self, guardian.position, Treasure.SOIL)
+	made_noise.emit("dig", guardian.position, 0.7)
 
 
 ## A clear spot around the X, but not right on top of anybody.

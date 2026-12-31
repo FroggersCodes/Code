@@ -42,6 +42,8 @@ const RING := 3.5 # how far away they wait for their turn
 const STEADY_SECONDS := 1.6 # after it staggers it can't be staggered again for this long
 const CHARGE := 1.5 # how much faster they come when it's their turn, so you can't just walk backwards
 const THROW_SECONDS := 0.75 # drawing its arm back with a bomb
+const TOUGHER := 0.2 # how much more health they have for every friend who's there
+const TOUGHER_BOSS := 0.75
 
 var foe: Foe
 var id := 0 # what every computer calls it
@@ -53,6 +55,7 @@ var hurt_by := Skirmish.YOU
 var last_blow := Vector3.ZERO # which way it was pushed when it fell to pieces
 var health := 1.0
 var most_health := 1.0
+var crowd := 1 # how many of you that's for
 var mood := Mood.RISE
 var has_turn := false
 var is_gone := false # it has sunk into the ground, so the Ambush can delete it
@@ -129,8 +132,11 @@ func _ready() -> void:
 	person.is_watching = true
 
 
-## Makes it harder to beat, for when there are more of you.
-func toughen(times: float) -> void:
+## Makes it harder to beat when there are more of you, and easier again when there aren't.
+func fit_for(how_many: int) -> void:
+	var more := TOUGHER_BOSS if foe.is_boss else TOUGHER
+	var times := (1.0 + more * (how_many - 1)) / (1.0 + more * (crowd - 1))
+	crowd = how_many
 	health *= times
 	most_health *= times
 

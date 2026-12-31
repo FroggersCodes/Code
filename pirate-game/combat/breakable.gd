@@ -3,6 +3,7 @@ extends StaticBody3D
 ## Something you can smash with a weapon: an urn, a powder barrel, a weak wall.
 
 signal struck(where: Vector3)
+signal chipped(amount: float, where: Vector3) # by you, or by something that went off
 signal broken
 
 ## How much you have to hurt it. An axe counts three times.
@@ -18,6 +19,13 @@ func _ready() -> void:
 
 
 func hurt(amount: float, where: Vector3) -> void:
+	if not is_broken:
+		chipped.emit(amount, where)
+		chip(amount, where)
+
+
+## The same, for when it was a friend.
+func chip(amount: float, where: Vector3) -> void:
 	if is_broken:
 		return
 	health -= amount

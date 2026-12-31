@@ -19,6 +19,7 @@ var _glows: Array[OmniLight3D] = []
 var _rung: Array[float] = [9.0, 9.0, 9.0, 9.0] # seconds ago
 var _playing := -1 # which note it's got to, or -1
 var _next_note := 0.0
+var _has_played := false
 
 
 func _design() -> void:
@@ -87,7 +88,8 @@ func _fill() -> void:
 
 func meet() -> void:
 	dungeon.explain("The bells will play you a tune. Ring them in the same order.")
-	tell(&"listen")
+	if not _has_played:
+		tell(&"listen")
 
 
 func _try_to_ring(which: int) -> void:
@@ -95,19 +97,39 @@ func _try_to_ring(which: int) -> void:
 		tell(&"ring", which)
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	return what == &"listen" or what == &"ring" and which < _bells.size() or super(what, which)
+
+
+func allows(what: StringName, which: int) -> bool:
+	return not is_solved and _playing < 0 if what in [&"listen", &"ring"] else super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
 	if is_solved:
+		_playing = -1
 		return
 	match what:
 		&"listen":
-			if _playing < 0:
-				_playing = 0
-				_next_note = 1.0
-				heard = 0
+			_has_played = true
+			_playing = 0
+			_next_note = 1.0
+			heard = 0
 		&"ring":
 			_ring(value)
 			_check_tune(value)
+
+
+func sum_up() -> int:
+	return round_now * 100 + heard * 2 + int(_has_played)
+
+
+@warning_ignore("integer_division")
+func catch_up(sum: int) -> void:
+	round_now = clampi(sum / 100, 0, tunes.size() - 1)
+	heard = clampi(sum % 100 / 2, 0, tunes[round_now].size() - 1)
+	_has_played = sum % 2 == 1
 
 
 func _ring(which: int) -> void:
@@ -118,7 +140,7 @@ func _ring(which: int) -> void:
 func _check_tune(which: int) -> void:
 	if which != tunes[round_now][heard]:
 		heard = 0
-		dungeon.say("That wasn't it, and something heard you.", Hud.BAD, 3.0)
+		say("That wasn't it, and something heard you.", Hud.BAD, 3.0)
 		_mistake()
 		return
 	heard += 1
@@ -130,7 +152,7 @@ func _check_tune(which: int) -> void:
 		round_now -= 1
 		tell(&"solved")
 	else:
-		dungeon.say("Good. Now a longer one.", Hud.GOOD, 2.5)
+		say("Good. Now a longer one.", Hud.GOOD, 2.5)
 		_playing = 0
 		_next_note = 2.0
 

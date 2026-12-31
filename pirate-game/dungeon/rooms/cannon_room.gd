@@ -12,12 +12,12 @@ var step := Step.POWDER
 
 var _gun := Vector2.ZERO
 var _stores: Array[Vector2] = [] # where the powder and the balls are
-var _carried: Node3D
+var _carried: Node3D # by you
+var _carries := Step.POWDER # what it is
 var _wall: Breakable
 var _gun_spot: Spot
 var _left := 0.0
 var _way_on: RoomPlan.Door
-var _objected := -1 # the last thing they got up to stop you taking
 
 
 func _design() -> void:
@@ -107,9 +107,10 @@ func meet() -> void:
 func _pick_up(what: Step) -> void:
 	if is_solved or _carried or step > Step.BALL:
 		return
-	if what != step:
+	if what < step or what > step and dungeon.company().is_empty(): # with a friend, you can bring one each
 		dungeon.say("The powder goes in first." if what == Step.BALL else "It's already got powder in it. Now it wants a ball.")
 		return
+	_carries = what
 	_carried = Node3D.new()
 	_carried.add_child(Kit.part(&"powder_keg", Props.powder_keg) if what == Step.POWDER else Kit.part(&"cannonball", Props.cannonball))
 	_carried.position = Vector3(0.0, -0.86, -0.72) if what == Step.POWDER else Vector3(0.0, -0.58, -0.62)
@@ -128,7 +129,9 @@ func _drop() -> void:
 func _use_gun() -> void:
 	match step:
 		Step.POWDER, Step.BALL:
-			if _carried:
+			if _carried and _carries != step:
+				dungeon.say("The powder goes in first.")
+			elif _carried:
 				_drop()
 				tell(&"loaded", step)
 			else:
@@ -137,24 +140,34 @@ func _use_gun() -> void:
 			tell(&"lit_fuse")
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	return what == &"lit_fuse" or what in [&"taken", &"loaded"] and which <= Step.BALL or super(what, which)
+
+
+func allows(what: StringName, which: int) -> bool:
+	match what:
+		&"loaded": return which == step
+		&"lit_fuse": return step == Step.FIRE
+	return super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
 	match what:
-		&"taken":
-			if value > _objected: # only once for each, so you can put it down to fight
-				_objected = value
-				_wake(2)
-				dungeon.say("They don't like you touching that!", Hud.BAD)
+		&"taken": # they only mind once for each, so you can put it down to fight
+			_wake(2)
+			say("They don't like you touching that!", Hud.BAD)
 		&"loaded":
-			if value == step:
-				step = (step + 1) as Step
-				made_noise.emit("reload", to_global(on_floor(_gun, 0.8)), 1.0)
+			step = (value + 1) as Step
+			made_noise.emit("reload", to_global(on_floor(_gun, 0.8)), 1.0)
+			if _carried and _carries == value:
+				_drop()
+				dungeon.say("Somebody's already loaded that.")
 		&"lit_fuse":
-			if step == Step.FIRE:
-				step = Step.LIT
-				_left = FUSE
-				made_noise.emit("sizzle", to_global(on_floor(_gun, 1.0)), 1.3)
-				dungeon.say("Stand back!", Hud.BAD, 1.6)
+			step = Step.LIT
+			_left = FUSE
+			made_noise.emit("sizzle", to_global(on_floor(_gun, 1.0)), 1.3)
+			say("Stand back!", Hud.BAD, 1.6)
 
 
 func update(delta: float) -> void:
@@ -164,7 +177,7 @@ func update(delta: float) -> void:
 		dungeon.say("You put it down to fight.")
 	_gun_spot.enabled = step < Step.LIT
 	_gun_spot.hold = 0.7 if step == Step.FIRE else 0.0
-	_gun_spot.prompt = "Light the fuse" if step == Step.FIRE else "Look at the cannon" if not _carried else "Load the powder" if step == Step.POWDER else "Load the ball"
+	_gun_spot.prompt = "Light the fuse" if step == Step.FIRE else "Look at the cannon" if not _carried else "Load the powder" if _carries == Step.POWDER else "Load the ball"
 	if step == Step.LIT and not is_solved:
 		_left -= delta
 		if _left <= 0.0:
@@ -184,6 +197,7 @@ func _solve() -> void:
 	var door := _wall.position
 	for i in 7:
 		Burst.shards(self, door + Vector3((i % 3 - 1) * 0.9, 0.7 + (i / 3) * 1.1, 0.0), Color("625a55"), 11, 2.0)
-	dungeon.fight.explode(to_global(door + Vector3.UP * 1.2), 3.4, 24.0, 120.0)
-	dungeon.player.shake(0.7)
+	if not dungeon.is_catching_up:
+		dungeon.fight.explode(to_global(door + Vector3.UP * 1.2), 3.4, 24.0, 120.0)
+	shake(0.7)
 	super()

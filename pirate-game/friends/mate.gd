@@ -28,6 +28,7 @@ const ABOUT_SHIP: Array[Track.Kind] = [J, J, S, G, G, S, S]
 
 const TAG_NEAR := 40.0 # metres. Their name fades from here
 const TAG_FAR := 170.0
+const TAG_HEIGHT := 1.98
 const TAG_FAINT := 0.35 # but never all the way
 const SIDEWAYS := 1.2 # radians their body turns away from where they're looking
 const ON_GUARD := 4.0 # seconds they keep their weapon up after a swing
@@ -159,7 +160,7 @@ func _ready() -> void:
 	_tag.outline_modulate = Color(0.045, 0.105, 0.135, 0.85)
 	_tag.render_priority = 20
 	_tag.outline_render_priority = 19
-	_tag.position.y = 2.2
+	_tag.position.y = TAG_HEIGHT
 	add_child(_tag)
 	_help.hold = HELP_SECONDS
 	_help.is_urgent = true
@@ -261,6 +262,11 @@ func move(aboard: Ship, delta: float) -> void:
 ## The way they're looking.
 func look_direction() -> Vector3:
 	return global_basis.orthonormalized() * Vector3(0.0, sin(pitch), -cos(pitch))
+
+
+## How fast they're walking, and which way.
+func velocity() -> Vector3:
+	return global_basis.orthonormalized() * Vector3(_row[Row.ASIDE], 0.0, -_row[Row.AHEAD]) if not _row.is_empty() else Vector3.ZERO
 
 
 ## Where to look for them. It's the way in while they're under a mountain.
@@ -383,4 +389,4 @@ func _fade_tag() -> void:
 	var color := Color("ff7a5c").lerp(Color("f7edd6"), smoothstep(15.0, 90.0, health))
 	_tag.modulate = Color(color, lerpf(1.0, TAG_FAINT, smoothstep(TAG_NEAR, TAG_FAR, away)))
 	_tag.outline_modulate.a = 0.85 * _tag.modulate.a
-	_tag.position.y = (1.0 if doing == Doing.LYING else 2.2) + 0.012 * away
+	_tag.position.y = (0.8 if doing == Doing.LYING else TAG_HEIGHT) + 0.02 * away

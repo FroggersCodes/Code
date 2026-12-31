@@ -24,8 +24,7 @@ signal reeled(guardian: Guardian, seconds: float)
 const YOU := -1 # goes where a friend's seat could be
 const LOOKS := 3 # how many different ones there are of each kind
 const LOYAL := 0.7 # you have to be this much closer than a friend before one comes after you instead
-const TOUGHER := 0.2 # how much more health they have for every friend who's there
-const TOUGHER_BOSS := 0.75
+const SURROUNDED := 2.0 # metres. That's how much further they'd walk for every skeleton that isn't there yet.
 
 ## Your friends, if there are any.
 var party: Party
@@ -75,6 +74,14 @@ func start_again() -> void:
 		guardian.stop_cheering()
 
 
+## Takes everything away, right now.
+func clear() -> void:
+	for each in get_children():
+		each.queue_free()
+	guardians.clear()
+	_bombs.clear()
+
+
 ## They've beaten you.
 func celebrate() -> void:
 	_is_over = true
@@ -98,7 +105,11 @@ func crowd() -> Array[Node3D]:
 
 ## The ones who are still on their feet.
 func people() -> Array[Node3D]:
-	return crowd().filter(func(who: Node3D) -> bool: return who.is_standing() if who is Mate else not _fighter.is_down)
+	return crowd().filter(is_up)
+
+
+func is_up(who: Node3D) -> bool:
+	return who.is_standing() if who is Mate else not _fighter.is_down
 
 
 ## `who` is you or a friend.
@@ -152,14 +163,15 @@ func act(delta: float) -> void:
 		_take_turns()
 
 
-## They go for whoever's closest, but don't change their minds all the time.
+## They go for whoever's closest, but they spread out a bit, and don't change their minds all the time.
 func _choose_prey(guardian: Guardian, fighting: Array[Node3D]) -> void:
 	if fighting.is_empty() or guardian.is_busy() and guardian.prey in fighting:
 		return
 	var best := fighting[0]
 	var best_score := INF
 	for who in fighting:
-		var score := guardian.position.distance_to(who.global_position) * (LOYAL if who == guardian.prey else 1.0)
+		var others := guardians.filter(func(other: Guardian) -> bool: return other != guardian and other.prey == who and other.is_standing()).size()
+		var score := guardian.position.distance_to(who.global_position) * (LOYAL if who == guardian.prey else 1.0) + others * SURROUNDED
 		if score < best_score:
 			best_score = score
 			best = who
@@ -187,27 +199,40 @@ func _take_turns() -> void:
 
 # --- Bringing them in -----------------------------------------------------------------
 
-## Brings one in, climbing out of the ground.
-func add(foe: Foe, ground: Footing, where: Vector3) -> Guardian:
+## Brings one in, climbing out of the ground. `share` is how much of its health it has left.
+func add(foe: Foe, ground: Footing, where: Vector3, share := 1.0) -> Guardian:
 	var guardian := _bring_in(foe, randi_range(1, LOOKS), ground, where)
 	_last_id += 1
 	guardian.id = _last_id
-	guardian.toughen(1.0 + (TOUGHER_BOSS if foe.is_boss else TOUGHER) * maxi(crowd().size() - 1, 0))
+	guardian.fit_for(maxi(_how_many_at(ground), 1))
+	guardian.health *= share
+	_break_ground(guardian)
 	added.emit(guardian)
 	return guardian
 
 
 ## The same one that's just come up on a friend's computer.
-func copy(id: int, foe: Foe, look: int, ground: Footing, where: Vector3, health: float) -> Guardian:
+func copy(id: int, foe: Foe, look: int, ground: Footing, where: Vector3, health: float, most_health: float) -> Guardian:
 	var guardian := _bring_in(foe, look, ground, where)
 	guardian.id = id
 	guardian.is_copy = true
 	guardian.health = health
-	guardian.most_health = health
+	guardian.most_health = most_health
 	guardian.copy_hurt.connect(hit.emit)
 	guardian.copy_reeled.connect(reeled.emit)
 	guardian.struck.connect(show_hit)
+	_break_ground(guardian)
 	return guardian
+
+
+## How many of you there are to fight somebody who's coming up here.
+func _how_many_at(_ground: Footing) -> int:
+	return crowd().size()
+
+
+## What it looks like when somebody starts to climb out.
+func _break_ground(_guardian: Guardian) -> void:
+	pass
 
 
 func _bring_in(foe: Foe, look: int, ground: Footing, where: Vector3) -> Guardian:

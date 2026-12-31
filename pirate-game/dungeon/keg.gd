@@ -1,6 +1,7 @@
 class_name Keg
 extends Breakable
-## A barrel of gunpowder. Hit it or shoot it and you've got a moment to get away.
+## A barrel of gunpowder. Hit it or shoot it and you've got a moment to get away. Its fuse only gets lit once
+## the whole dungeon knows about it, so that it goes off at the same moment for everyone.
 
 signal blew(keg: Keg)
 
@@ -30,13 +31,17 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Lights the fuse. A blast close by sets it off sooner.
 func smash() -> void:
+	if not is_broken:
+		broken.emit()
+
+
+## Lights the fuse. They don't all burn as fast, but each one's the same for everybody.
+func light() -> void:
 	if is_broken:
 		return
 	is_broken = true
-	broken.emit()
-	_fuse = FUSE * randf_range(0.7, 1.1)
+	_fuse = FUSE * lerpf(0.7, 1.1, fposmod(position.x * 7.3 + position.z * 3.1, 1.0))
 	_sparks = Fire.new()
 	_sparks.size = 0.35
 	_sparks.has_light = false

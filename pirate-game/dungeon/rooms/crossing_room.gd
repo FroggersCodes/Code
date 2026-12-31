@@ -21,7 +21,7 @@ var _prize_stone := Vector2.ZERO
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
 	_guards = dungeon.crew.pick(2 if plan.depth < 0.6 else 3, plan.depth, random)
-	Skirmish.prepare(_guards, 5.0 + plan.depth * 100.0)
+	cast.append_array(_guards)
 
 
 func _design() -> void:
@@ -95,18 +95,36 @@ func meet() -> void:
 
 func update(delta: float) -> void:
 	super(delta)
+	var feet := _feet()
 	for step in steps:
 		if step is FloatStone:
-			step.update(dungeon.player, delta)
+			step.update(feet, delta)
 		else:
 			step.update(dungeon.player, dungeon.clock)
-	if not _are_up and dungeon.here == self and spot_of(dungeon.player.global_position).y < -edge * 0.1:
+	if not _are_up and dungeon.is_led_by_you and dungeon.everyone().any(_is_halfway):
 		tell(&"guards")
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+## Where everybody's standing, if they aren't in the middle of a jump.
+func _feet() -> PackedVector3Array:
+	var feet := PackedVector3Array()
+	for who in dungeon.everyone():
+		if dungeon.player.is_on_floor() if who is Player else (who as Mate).doing != Mate.Doing.LEAPING:
+			feet.append(who.global_position)
+	return feet
+
+
+func _is_halfway(who: Node3D) -> bool:
+	return dungeon.place_of(who) == self and spot_of(who.global_position).y < -edge * 0.1
+
+
+func knows(what: StringName, which: int) -> bool:
+	return what == &"guards" or super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
-	if what == &"guards" and not _are_up:
+	if what == &"guards":
 		_are_up = true
 		for foe in _guards:
-			bring_in(foe, somewhere(dungeon.player.global_position, 7.0, Vector2(0.0, -edge - 4.0), 5.0))
+			bring_in(foe, somewhere(7.0, Vector2(0.0, -edge - 4.0), 5.0))

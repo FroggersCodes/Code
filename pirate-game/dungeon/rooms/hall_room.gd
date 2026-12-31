@@ -5,6 +5,7 @@ extends FightRoom
 enum Goal { WAVES, TOTEMS, CHAMPION }
 
 const AT_ONCE := 4 # skeletons that can be up while the totems stand
+const MORE_AT_ONCE := 2 # for every friend who's in here with you
 const NAMES: Array[String] = ["Old Grist", "Bonesaw Meg", "The Drowned Smith", "Red Tobias", "The Quartermaster", "Mother Marrow", "Iron Pell", "Nine-Finger Knox"]
 
 var goal := Goal.WAVES
@@ -63,26 +64,27 @@ func _fill() -> void:
 		var spot := _totem_spots[i]
 		var totem := Totem.make(on_floor(spot, -0.05), atan2(-spot.x, -spot.y))
 		totem.struck.connect(func(where: Vector3) -> void: made_noise.emit("crack", where, 0.8))
+		totem.broken.connect(func() -> void: made_noise.emit("shatter", totem.heart(), 0.6))
 		totem.broken.connect(tell.bind(&"totem", i))
 		_totems.append(totem)
-		add_child(totem)
+		add_sturdy(totem)
 
 
 # --- The fight ------------------------------------------------------------------------
 
 func _begin() -> void:
-	dungeon.player.shake(0.5)
-	made_noise.emit("toll", dungeon.player.global_position, 1.0)
+	shake(0.5)
+	made_noise.emit("toll", ears(), 1.0)
 	match goal:
 		Goal.WAVES:
-			dungeon.say("They're coming up through the floor!", Hud.BAD)
+			say("They're coming up through the floor!", Hud.BAD)
 			_break = 1.2
 		Goal.TOTEMS:
-			dungeon.say("Smash the three totems, or they'll never stop coming!", Hud.BAD, 4.5)
+			say("Smash the three totems, or they'll never stop coming!", Hud.BAD, 4.5)
 			_next_call = 1.0
 		Goal.CHAMPION:
-			dungeon.say("%s has been waiting for you." % _champion.title, Hud.BAD, 4.0)
-			bring_in(_champion, somewhere(dungeon.player.global_position, 9.0))
+			say("%s has been waiting for you." % _champion.title, Hud.BAD, 4.0)
+			bring_in(_champion, somewhere(9.0))
 
 
 func _fight_on(delta: float) -> void:
@@ -96,19 +98,14 @@ func _run_waves(delta: float) -> void:
 	var left := foes_left()
 	if left == 0:
 		if _break == PAUSE and _wave > 0:
-			dungeon.heal(25.0)
+			tell(&"breath", _wave)
 		_break -= delta
 		if _break <= 0.0:
 			if _wave == _waves.size():
 				tell(&"won")
 				return
-			call_in(_waves[_wave])
-			_wave += 1
-			_break = PAUSE
-			if _wave > 1:
-				made_noise.emit("toll", dungeon.player.global_position, 1.0)
-				dungeon.say("The last of them!" if _wave == _waves.size() else "More of them!", Hud.BAD)
-	dungeon.show_struggle("Wave %d of %d, %d left" % [maxi(_wave, 1), _waves.size(), left] if left > 0 else "Get ready...")
+			tell(&"wave", _wave + 1)
+	struggle = "Wave %d of %d, %d left" % [maxi(_wave, 1), _waves.size(), left] if left > 0 else "Get ready..."
 
 
 func _run_totems(delta: float) -> void:
@@ -117,23 +114,40 @@ func _run_totems(delta: float) -> void:
 		tell(&"won")
 		return
 	_next_call -= delta
-	if _next_call <= 0.0 and foes_left() < AT_ONCE:
-		_next_call = lerpf(4.6, 3.4, plan.depth) + (3 - up.size()) * 0.6
+	var friends := people().size() - 1
+	if _next_call <= 0.0 and foes_left() < AT_ONCE + MORE_AT_ONCE * friends:
+		_next_call = (lerpf(4.6, 3.4, plan.depth) + (3 - up.size()) * 0.6) / (1.0 + friends * MORE)
 		var caller: Totem = up.pick_random()
-		caller.flare()
+		tell(&"flare", _totems.find(caller))
 		var foes := _waves[0]
 		var foe: Foe = foes.pop_front()
 		foes.append(foe) # round and round
-		bring_in(foe, somewhere(dungeon.player.global_position, 3.5, spot_of(caller.global_position), 4.0))
-	dungeon.show_struggle("%d totem%s left" % [up.size(), "" if up.size() == 1 else "s"])
+		bring_in(foe, somewhere(3.5, spot_of(caller.global_position), 4.0))
+	struggle = "%d totem%s left" % [up.size(), "" if up.size() == 1 else "s"]
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	match what:
+		&"totem", &"flare": return which < _totems.size()
+		&"wave", &"breath": return which > 0 and which <= _waves.size()
+	return super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
-	if what == &"totem":
-		_totems[value].is_broken = true
-		made_noise.emit("shatter", _totems[value].heart(), 0.6)
-		dungeon.player.shake(0.3)
+	match what:
+		&"totem":
+			_totems[value].smash()
+			shake(0.3)
+		&"flare": _totems[value].flare()
+		&"breath": heal(25.0)
+		&"wave":
+			_wave = value
+			_break = PAUSE
+			call_in(enough(_waves[_wave - 1]))
+			if _wave > 1:
+				made_noise.emit("toll", ears(), 1.0)
+				say("The last of them!" if _wave == _waves.size() else "More of them!", Hud.BAD)
 
 
 func _share_out(box: Strongbox) -> void:

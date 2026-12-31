@@ -4,6 +4,8 @@ extends BossRoom
 
 const SHIP := preload("res://ship/galleon.tres")
 const SIZE := 0.92
+const WARNING := 1.9 # seconds to get out of the way
+const MOST_GUNS := 20
 
 var _crew: Array[Foe] = []
 var _calls := 0
@@ -66,11 +68,11 @@ func _fill() -> void:
 
 
 func _begin() -> void:
-	dungeon.player.shake(0.6)
-	made_noise.emit("horn", dungeon.player.global_position, 0.6)
-	dungeon.say("Captain Ashbeard never left his ship.", Hud.BAD, 4.5)
-	dungeon.explain("Watch the floor when her guns run out.", 9.0)
-	bring_in(boss, somewhere(dungeon.player.global_position, 9.0, Vector2(_side * 4.0, 0.0), 4.0))
+	shake(0.6)
+	made_noise.emit("horn", ears(), 0.6)
+	say("Captain Ashbeard never left his ship.", Hud.BAD, 4.5)
+	explain("Watch the floor when her guns run out.", 9.0)
+	bring_in(boss, somewhere(9.0, Vector2(_side * 4.0, 0.0), 4.0))
 	_next_storm = 8.0
 
 
@@ -79,17 +81,40 @@ func _fight_on(delta: float) -> void:
 	if not him:
 		tell(&"won")
 		return
-	var left := him.health / dungeon.crew.change(preload("res://combat/foes/burnt_captain.tres")).health
+	var left := him.health / him.most_health
 	if left < 0.67 - _calls * 0.33 and _calls < 2:
-		call_in(_crew.slice(_calls * 3, _calls * 3 + 3))
-		_calls += 1
-		boss.speed *= 1.08
-		made_noise.emit("toll", him.position, 0.9)
-		_turn_worse(him, "All hands on deck!" if _calls == 1 else "He's calling the rest of them!")
+		tell(&"worse", _calls + 1)
 	_next_storm -= delta
 	if _next_storm <= 0.0:
 		_next_storm = lerpf(5.5, 8.5, left)
-		_broadside()
+		tell(&"guns", _rain(5, 2.3, WARNING, 20.0, false))
+	struggle = boss.title
+	boss_left = left
+
+
+func _get_worse(part: int) -> void:
+	_calls = part
+	call_in(enough(_crew.slice(part * 3 - 3, part * 3)))
+	boss.speed *= 1.08
+	made_noise.emit("toll", ears(), 0.9)
+	_pause_for("All hands on deck!" if part == 1 else "He's calling the rest of them!")
+
+
+func knows(what: StringName, which: int) -> bool:
+	return what == &"guns" and which <= MOST_GUNS or super(what, which)
+
+
+## Her guns run out, and go off just before it all lands.
+func on_told(what: StringName, value: int) -> void:
+	super(what, value)
+	if what == &"guns":
+		made_noise.emit("creak", to_global(_pose.origin), 0.7)
+		for i in value:
+			_firing.append({"at": _muzzles[i % _muzzles.size()], "left": WARNING + i * 0.12 - 0.28})
+
+
+func update(delta: float) -> void:
+	super(delta)
 	for i in range(_firing.size() - 1, -1, -1):
 		_firing[i].left -= delta
 		if _firing[i].left <= 0.0:
@@ -97,12 +122,3 @@ func _fight_on(delta: float) -> void:
 			made_noise.emit("cannon", to_global(gun), 0.8)
 			Burst.smoke(self, gun, Vector3(-_side, 0.05, 0.0), 0.8)
 			_firing.remove_at(i)
-	dungeon.show_struggle(boss.title, left)
-
-
-func _broadside() -> void:
-	const WARNING := 1.9
-	made_noise.emit("creak", to_global(_pose.origin), 0.7)
-	var spots := _rain(5, 2.3, WARNING, 20.0, false)
-	for i in spots.size():
-		_firing.append({"at": _muzzles[i % _muzzles.size()], "left": WARNING + i * 0.12 - 0.28})

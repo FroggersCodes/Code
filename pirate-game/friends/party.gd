@@ -20,6 +20,7 @@ const PORT := 28455
 const PORTS := 4 # how many to try, in case something else is using the first one
 const MOST := 4 # captains, counting you
 const PATIENCE := 8.0 # seconds
+const HICCUP := 20 # seconds somebody can be out of touch before they're gone. Their computer could just be busy.
 const BEAT := 0.05 # seconds between one piece of news and the next
 const LONGEST_NAME := 16
 const HOST := 1
@@ -52,6 +53,7 @@ var _net: SceneMultiplayer
 @onready var orders: Orders = $Orders
 @onready var fights: SharedFights = $Fights
 @onready var digs: SharedDigs = $Digs
+@onready var trip: SharedTrip = $Trip
 @onready var neighbours: Neighbours = $Neighbours
 @onready var front_door: FrontDoor = $FrontDoor
 
@@ -206,8 +208,11 @@ func _on_arrived(id: int) -> void:
 		sea.hand_over()
 		got_in.emit()
 		changed.emit()
+	if state == State.HOSTING or id == HOST: # the only ones you're really connected to
+		(_net.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, HICCUP * 1000, HICCUP * 1500)
 	introduce(id)
 	digs.tell(id)
+	trip.tell(id)
 	fights.catch_up(id)
 	if state == State.HOSTING:
 		sea.catch_up(id)
@@ -234,6 +239,7 @@ func _say_goodbye(mate: Mate) -> void:
 	sea.forget(mate.ship)
 	fights.forget(mate)
 	digs.forget(mate)
+	trip.forget(mate)
 	left.emit(mate)
 	mate.ship.queue_free()
 	mate.queue_free()
@@ -393,6 +399,7 @@ func move_people(delta: float) -> void:
 	_next_beat = maxf(_next_beat + BEAT, 0.0)
 	_news.rpc(Track.clock(), _describe_you(), Mate.describe_ship(_ship))
 	fights.tell()
+	trip.tell_followers()
 	if state == State.HOSTING:
 		sea.tell()
 

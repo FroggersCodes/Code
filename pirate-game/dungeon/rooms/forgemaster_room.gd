@@ -36,10 +36,10 @@ func _design() -> void:
 
 
 func _begin() -> void:
-	dungeon.player.shake(0.8)
-	made_noise.emit("rumble", dungeon.player.global_position, 0.8)
-	dungeon.say("The Forgemaster looks up from his work.", Hud.BAD, 4.5)
-	dungeon.explain("When his hammer hits the floor, jump over the fire.", 9.0)
+	shake(0.8)
+	made_noise.emit("rumble", ears(), 0.8)
+	say("The Forgemaster looks up from his work.", Hud.BAD, 4.5)
+	explain("When his hammer hits the floor, jump over the fire.", 9.0)
 	bring_in(boss, to_global(on_floor(Vector2(0.0, -2.0))))
 	_next_storm = 9.0
 
@@ -49,23 +49,29 @@ func _fight_on(delta: float) -> void:
 	if not him:
 		tell(&"won")
 		return
-	var left := him.health / dungeon.crew.change(preload("res://combat/foes/forgemaster.tres")).health
+	var left := him.health / him.most_health
 	if _mood == Mood.WORKING and left < 0.66:
-		_mood = Mood.ANGRY
-		boss.speed *= 1.1
-		call_in(_hands)
-		_next_storm = 5.0
-		_turn_worse(him, "He's calling for his hands!")
+		tell(&"worse", Mood.ANGRY)
 	elif _mood == Mood.ANGRY and left < 0.33:
-		_mood = Mood.WHITE_HOT
-		boss.speed *= 1.1
-		boss.wind_up *= 0.9
-		boss.slams = 0.65
-		boss.quakes_twice = true
-		_next_storm = 1.0
-		_turn_worse(him, "The roof's coming down!")
+		tell(&"worse", Mood.WHITE_HOT)
 	_next_storm -= delta
 	if _next_storm <= 0.0:
 		_next_storm = [10.0, 8.5, 7.0][_mood]
 		_rain(6 if _mood == Mood.WHITE_HOT else 4, 2.3, 1.7, 20.0, true)
-	dungeon.show_struggle(boss.title, left)
+	struggle = boss.title
+	boss_left = left
+
+
+func _get_worse(part: int) -> void:
+	_mood = part as Mood
+	boss.speed *= 1.1
+	if _mood == Mood.ANGRY:
+		call_in(enough(_hands))
+		_next_storm = 5.0
+		_pause_for("He's calling for his hands!")
+	else:
+		boss.wind_up *= 0.9
+		boss.slams = 0.65
+		boss.quakes_twice = true
+		_next_storm = 1.0
+		_pause_for("The roof's coming down!")

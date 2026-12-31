@@ -4,7 +4,8 @@ extends "res://tests/playtest.gd"
 ##   godot --headless --path . --script tests/friends.gd
 ## Add the name of one test, like "-- meeting", to run only that one.
 
-const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding"]
+const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
+		"delving", "brawling", "puzzling", "bossing", "chasing"]
 const FRAMES := 30 # a second
 
 var _wires := TCPServer.new() # the other copies listen for orders on these
@@ -156,6 +157,97 @@ func _go_ashore_with(called: String, number := 0) -> Friend:
 func _is_close(a: Variant, b: Variant, by: float, what: String) -> void:
 	var away: float = a.distance_to(b) if a is Vector3 and b is Vector3 else INF
 	_check(away <= by, "%s (%s and %s are %.2f m apart)" % [what, a, b, away])
+
+
+# --- In the dungeon -------------------------------------------------------------------
+
+func _gate() -> ForgeGate:
+	return get_first_node_in_group("gates")
+
+
+func _stand_at_gate(aside := 0.0) -> void:
+	main.player.go_ashore(_gate().to_global(Vector3(aside, 0.3, -2.5)), rad_to_deg(_gate().global_rotation.y))
+
+
+## Gives you a scroll, and knocks with it.
+func _knock_with(number: int) -> void:
+	main.captain.dungeon_scrolls.clear()
+	main.captain.take_scroll_to(_gate().delve)
+	main.captain.scroll_to(_gate().delve).number = number
+	_stand_at_gate()
+	await _pause(0.4)
+	_gate().knocked.emit()
+
+
+## Goes into the mountain with a friend, without waiting for the door.
+func _go_under(friend: Friend, number: int) -> void:
+	await friend.run("test._stand_at_gate(1.8)")
+	await _knock_with(number)
+	_check(await friend.ask("await test._until(func(): return main.dungeon.number == %d, 6.0)" % number), "the door opens for both of you")
+	await _walk_in()
+	await friend.run("await test._until(func(): return main.party.trip.is_inside, 5.0)\nawait test._walk_in()", 40.0)
+	_check(await friend.ask("await test._until(func(): return main.dungeon.is_on and not main.player.frozen, 8.0)"), "you're both in there")
+	await _pause(0.5)
+
+
+## Through the door, as soon as there's something behind it.
+func _walk_in() -> void:
+	await _until(func() -> bool: return main.dungeon.is_dug(), 25.0)
+	main.enter_dungeon()
+	await _until(func() -> bool: return main.dungeon.is_on, 2.0)
+
+
+## Puts you down in a room without walking there, well away from its doors.
+func _drop_in(index: int, at := Vector2.ZERO) -> void:
+	var room: Room = main.dungeon.rooms[index]
+	main.player.go_ashore(room.to_global(room.on_floor(room.clearest_spot(at, 0.8), 0.15)), 0.0)
+	main.dungeon.go_to(room)
+
+
+## Puts you down in the tunnel, right in front of the way into a room.
+func _drop_by(index: int) -> void:
+	var door: RoomPlan.Door = main.dungeon.rooms[index].plan.doors[0]
+	main.player.go_ashore(main.dungeon.to_global(door.spot + door.out * 1.6 + Vector3.UP * 0.1), rad_to_deg(atan2(door.out.x, door.out.z)))
+	main.dungeon.go_to(main.dungeon.passages[main.dungeon.plan.tunnels.find(door.tunnel)])
+
+
+## Which room it is, counting from 0.
+func _find_room(is_right: Callable) -> int:
+	for room: Room in main.dungeon.rooms:
+		if is_right.call(room):
+			return room.plan.index
+	_check(false, "there's a room like that")
+	return 0
+
+
+## Everything that's in there, boiled down to one number. It should be the same for everybody.
+func _whats_in_there() -> int:
+	var list := []
+	for room: Room in main.dungeon.rooms:
+		list.append_array([room.plan.title, room.plan.middle, room._weak_walls.keys()])
+		for thing: Node3D in room._urns + room._kegs + room.chests + room.piles:
+			list.append(thing.transform)
+		for foe in room.cast:
+			list.append_array([foe.title, foe.health, foe.weapons])
+	return hash(list)
+
+
+## Nobody dies while this goes on.
+const TOUGH := "main.fighter.health = 100.0"
+
+
+func _panel() -> String:
+	return main.hud.get_node("%FightText").text if main.hud.get_node("%Fight").visible else ""
+
+
+## Checks that a friend sees every skeleton where you do.
+func _compare_skeletons(friend: Friend) -> void:
+	var there: Dictionary = await friend.ask("main.dungeon.fight.standing().reduce(func(all, one):\n\t\tall[one.id] = one.position\n\t\treturn all, {})")
+	var here: Array[Guardian] = main.dungeon.fight.standing()
+	_check(there.size() == here.size() and not here.is_empty(), "you see the same skeletons (%d and %d)" % [here.size(), there.size()])
+	for guardian in here:
+		if guardian.id in there:
+			_is_close(guardian.position, there[guardian.id], 1.8, "%s is in the same place for both of you" % guardian.foe.title)
 
 
 # --- Tests ----------------------------------------------------------------------------
@@ -499,6 +591,440 @@ func crowding() -> void:
 	_check(await ann.ask("main.captain.gold") >= anns + 180, "so does Ann")
 	_check(await sam.ask("main.captain.gold") >= sams + 180 and await sam.ask("main.captain.scrolls.size()") == 0, "and so does Sam, because it was their scroll")
 	_check(await sam.ask("main.party.fights.yours() == null"), "they weren't in the fight")
+
+
+## A friend follows you into the mountain. What you find there is for both of you.
+func delving() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	var down: Dungeon = main.dungeon
+	await sam.run("main.captain.take_scroll_to(test._gate().delve)\ntest._stand_at_gate(1.8)")
+	await _knock_with(3)
+	await _pause(0.5)
+	_check(_gate().is_open and await sam.ask("test._gate().is_open and main.dungeon.number == 3"), "they see the door open")
+	_check(await sam.ask("main.hud.get_node(\"%MessageText\").text") == "Robin has opened the iron door. You can follow them in.", "they know that it was you")
+	await _pause(4.6)
+	await sam.run("await test._walk_to(test._gate().to_global(Vector3(0.6, 0.0, ForgeGate.FACE - 5.9)), 6.0, 0.4)")
+	_check(await sam.ask("not main.dungeon.is_on and main.hud.get_node(\"%MessageText\").text == \"Robin has to go in first.\""), "they can't go in before you do")
+	await _walk_to(_gate().to_global(Vector3(-0.6, 0.0, ForgeGate.FACE - 5.2)), 10.0, 0.4)
+	_hold("move_forward", true)
+	_check(await _until(func() -> bool: return down.is_on, 5.0), "you walk in")
+	_release_keys()
+	_check(await sam.ask("await test._until(func(): return main.dungeon.is_on, 5.0)"), "and they're right behind you")
+	await _pause(1.0)
+	var mate: Mate = main.party.mates[0]
+	_check(await sam.ask("test._whats_in_there()") == _whats_in_there(), "it's the same dungeon for both of you")
+	_check(down.is_led_by_you and not await sam.ask("main.dungeon.is_led_by_you"), "you're the one who leads")
+	_check(down.company() == [mate] and await sam.ask("main.dungeon.company().size()") == 1 and mate.visible, "you can see each other")
+	_is_close(mate.global_position, await sam.ask("main.player.global_position"), 0.1, "they're where they think they are")
+	_check(absf(await sam.ask("main.dungeon.clock") - down.clock) < 0.2, "the traps keep the same time")
+
+	var urns := _find_room(func(room: Room) -> bool: return room is not FightRoom and room._urns.size() >= 2)
+	var room := down.rooms[urns]
+	_drop_in(urns)
+	await sam.run("test._drop_in(%d)" % urns)
+	await _pause(0.3)
+	for i in room._urns.size():
+		if i % 2 == 0:
+			room._urns[i].hurt(20.0, room._urns[i].heart())
+		else:
+			await sam.run("main.dungeon.rooms[%d]._urns[%d].hurt(20.0, Vector3.ZERO)" % [urns, i])
+	await _pause(0.4)
+	_check(room._urns.all(func(urn: Urn) -> bool: return urn.is_broken) and await sam.ask("main.dungeon.rooms[%d]._urns.all(func(urn): return urn.is_broken)" % urns), "you can both smash urns, for both of you")
+	var nook := _find_room(func(each: Room) -> bool: return each is NookRoom and not each.chests.is_empty())
+	await sam.run("main.dungeon.rooms[%d].chests[0].opened.emit()" % nook)
+	await _pause(0.4)
+	_check(down.rooms[nook].chests[0].is_open and await sam.ask("main.dungeon.rooms[%d].chests[0].is_open" % nook), "they can open a chest for both of you")
+	_check(down.haul.gold > 0 and await sam.ask("main.dungeon.haul.gold") == down.haul.gold, "you both get what's in it (%d gold)" % down.haul.gold)
+	var powder := _find_room(func(each: Room) -> bool: return not each._kegs.is_empty())
+	await sam.run("main.dungeon.rooms[%d]._kegs[0].hurt(5.0, Vector3.ZERO)" % powder)
+	await _pause(0.25)
+	_check(is_instance_valid(down.rooms[powder]._kegs[0]) and down.rooms[powder]._kegs[0].is_broken, "they can set off a keg")
+	await _pause(1.8)
+	_check(not is_instance_valid(down.rooms[powder]._kegs[0]) and await sam.ask("not is_instance_valid(main.dungeon.rooms[%d]._kegs[0])" % powder), "and it goes off for both of you")
+	var secret := _find_room(func(each: Room) -> bool: return not each._weak_walls.is_empty())
+	var which: int = down.rooms[secret]._weak_walls.keys()[0]
+	var wall: Breakable = down.rooms[secret]._weak_walls[which]
+	var before := wall.health
+	wall.hurt(4.0, wall.heart())
+	await sam.run("main.dungeon.rooms[%d]._weak_walls[%d].hurt(3.0, Vector3.ZERO)" % [secret, which])
+	await _pause(0.3)
+	_check(is_equal_approx(wall.health, before - 7.0) and is_equal_approx(await sam.ask("main.dungeon.rooms[%d]._weak_walls[%d].health" % [secret, which]), wall.health), "you can knock a wall down together")
+	wall.hurt(wall.health + 1.0, wall.heart())
+	await _pause(0.3)
+	_check(await sam.ask("main.dungeon.rooms[%d]._weak_walls[%d].is_broken" % [secret, which]), "until it's gone")
+
+	var gold: int = await sam.ask("main.captain.gold")
+	var theirs: int = await sam.ask("main.dungeon.haul.gold")
+	await sam.run("test._drop_in(0)\nawait test._walk_out()")
+	_check(await sam.ask("await test._until(func(): return main.trip_report.visible, 5.0)"), "they can leave without you")
+	await sam.run("test._press_key(\"use\")\nawait test._wait(3)")
+	_check(await sam.ask("main.captain.gold") >= gold + theirs and theirs > 0, "with what they've found")
+	_check(await sam.ask("main.captain.scroll_to(test._gate().delve) == null"), "their scroll has burned up as well")
+	_check(down.is_on and down.company().is_empty() and mate.place == Mate.Place.WORLD, "you carry on alone")
+	down.find_key()
+	var vault := _find_room(func(each: Room) -> bool: return each is VaultRoom)
+	down.rooms[vault].tell(&"unlocked")
+	_drop_in(urns)
+	await _pause(0.4)
+	_check(await sam.ask("await test._until(func(): return test._gate().is_open, 3.0)"), "the door's still open for them")
+	await sam.run("test._stand_at_gate(1.8)\nawait test._pause(4.8)\nawait test._walk_to(test._gate().to_global(Vector3(0.0, 0.0, ForgeGate.FACE - 5.2)), 8.0, 0.5)\ntest._hold(\"move_forward\", true)\nawait test._until(func(): return main.dungeon.is_on, 5.0)\ntest._release_keys()", 40.0)
+	await _pause(1.0)
+	_check(await sam.ask("main.dungeon.is_on") and down.company().size() == 1, "so they can come back in")
+	_check(await sam.ask("main.dungeon.rooms[%d]._urns.all(func(urn): return urn.is_broken) and main.dungeon.rooms[%d].chests[0].is_open and main.dungeon.rooms[%d]._weak_walls[%d].is_broken and main.dungeon.rooms[%d].is_unlocked" % [urns, nook, secret, which, vault]), "nothing's been put back")
+	_check(await sam.ask("main.dungeon.haul.is_empty()"), "and there's nothing in their sack")
+	_check(await sam.ask("main.dungeon.whats_charted()") == down.whats_charted(), "you have the same map")
+	_check(absf(await sam.ask("main.dungeon.clock") - down.clock) < 0.2, "and the same time")
+	await sam.run("test._press_key(\"map\")\nawait test._pause(0.4)")
+	_check(await sam.ask("main.dungeon_map.visible and not test.paused"), "they can look at the map while you go on")
+
+	gold = main.captain.gold
+	var found: int = down.haul.gold
+	_drop_in(0)
+	await _walk_to(down.rooms[0].to_global(down.rooms[0].on_floor(down.rooms[0].plan.doors[0].at - down.rooms[0].plan.doors[0].way * 1.4)), 10.0, 1.0)
+	_check(main.hud.get_node("%OfferText").text == "Leave, and take everyone with you", "you know that it's the end of the trip for both of you")
+	await _walk_out()
+	_check(not down.is_on and main.captain.gold >= gold + found and main.captain.scroll_to(_gate().delve) == null, "you leave with everything you've found")
+	_check(await sam.ask("await test._until(func(): return not main.dungeon.is_on, 3.0)"), "that brings them out as well")
+	await _pause(0.6)
+	_check(await sam.ask("not main.dungeon_map.visible and main.state == main.State.PLAYING and main.hud.get_node(\"%MessageText\").text.begins_with(\"Robin has left\")"), "and they know why")
+	_check(not _gate().is_open and await sam.ask("not test._gate().is_open and main.party.trip.leader == null"), "the door's shut again")
+
+
+## Two halls full of skeletons, one of you gets locked out, and both of you go down.
+func brawling() -> void:
+	var sam := await _go_ashore_with("Sam", 1)
+	await _go_under(sam, 4)
+	var down: Dungeon = main.dungeon
+	var mate: Mate = main.party.mates[0]
+	var index := _find_room(func(room: Room) -> bool: return room is HallRoom and room.goal == HallRoom.Goal.WAVES)
+	var hall: HallRoom = down.rooms[index]
+	var there := "main.dungeon.rooms[%d]" % index
+	await sam.run("test._drop_by(%d)" % index)
+	_drop_in(index)
+	_check(await _until(func() -> bool: return hall.stage == FightRoom.Stage.FIGHTING, 2.0), "it starts as soon as you're in there")
+	await _pause(0.5)
+	_check(await sam.ask(there + ".stage == 1 and %s.gates.values().all(func(gate): return gate.is_shut)" % there), "the gates shut in front of them")
+	_check(await sam.ask("main.hud.get_node(\"%Fight\").visible") == false and _panel() != "", "only you get to see how it's going")
+	_check(down.people_by(hall).size() == 2, "they're close enough to count")
+	await sam.run("test._hold(\"use\", true)\nawait test._pause(1.1)\ntest._release_keys()\nawait test._pause(0.9)")
+	_check(await sam.ask("main.dungeon.here == %s and %s.holds(main.player.global_position)" % [there, there]), "but they can squeeze through")
+	sam.run("await test._until(func():\n\t\t%s\n\t\treturn %s.stage == 2, 80.0)" % [TOUGH, there], 90.0)
+	_check(await _until(func() -> bool: return hall.standing().size() == hall.enough(hall._waves[0]).size(), 9.0), "there are enough skeletons for two (%d instead of %d)" % [hall.standing().size(), hall._waves[0].size()])
+	main.fighter.health = 100.0
+	await _pause(1.0)
+	await _compare_skeletons(sam)
+	_check(await sam.ask("test._panel()") == _panel() and _panel().begins_with("Wave 1"), "you both see how it's going (%s)" % _panel())
+	var one := down.fight.standing()[0]
+	var before := one.health
+	await sam.run("main.dungeon.fight.find(%d).hurt(6.0, Vector3.FORWARD)" % one.id)
+	await _pause(0.3)
+	_check(absf(one.health - before + 6.0) < 0.1, "they can hurt them")
+	await sam.run("test._drop_in(%d, Vector2(3.0, 0.0))" % index)
+	_check(await _until(func() -> bool:
+		main.fighter.health = maxf(main.fighter.health, 60.0)
+		return down.fight.guardians.any(func(guardian: Guardian) -> bool: return guardian.prey == mate) and down.fight.guardians.any(func(guardian: Guardian) -> bool: return guardian.prey == main.player), 15.0), "they go for both of you")
+	var most := 0
+	var won := await _until(func() -> bool:
+		main.fighter.health = 100.0
+		most = maxi(most, hall.standing().size())
+		if Engine.get_process_frames() % 12 == 0 and not hall.standing().is_empty():
+			hall.standing()[0].hurt(500.0, Vector3.FORWARD)
+		return hall.stage == FightRoom.Stage.WON, 70.0)
+	_check(won, "you can win")
+	await _pause(2.2)
+	_check(await sam.ask(there + ".stage == 2 and not %s.gates.values().any(func(gate): return gate.is_shut)" % there), "then the gates open for both of you")
+	_check(hall.chests.size() == 1 and await sam.ask(there + ".chests.size()") == 1, "there's a chest")
+	_is_close(hall.chests[0].global_position, await sam.ask(there + ".chests[0].global_position"), 0.02, "in the same place")
+	var gold := down.haul.gold
+	await sam.run(there + ".chests[0].opened.emit()")
+	await _pause(0.3)
+	_check(down.haul.gold > gold and await sam.ask("main.dungeon.haul.gold") == down.haul.gold, "for both of you")
+	_check(down.has_key == await sam.ask("main.dungeon.has_key"), "you both know about the key")
+	_check(await sam.ask("main.dungeon.fight.standing().is_empty()"), "and nobody's left standing on their side")
+
+	index = _find_room(func(room: Room) -> bool: return room is HallRoom and room.goal == HallRoom.Goal.TOTEMS)
+	hall = down.rooms[index]
+	there = "main.dungeon.rooms[%d]" % index
+	_drop_in(index)
+	await sam.run("test._drop_in(%d)" % index)
+	await _until(func() -> bool: return hall.stage == FightRoom.Stage.FIGHTING, 3.0)
+	sam.run("await test._until(func():\n\t\t%s\n\t\treturn %s.stage == 2, 40.0)" % [TOUGH, there], 50.0)
+	await _pause(2.5)
+	main.fighter.health = 100.0
+	_check(hall.standing().size() > 0, "the totems call skeletons")
+	before = hall._totems[0].health
+	hall._totems[0].hurt(10.0, hall._totems[0].heart())
+	await sam.run(there + "._totems[0].hurt(10.0, Vector3.ZERO)")
+	await _pause(0.3)
+	_check(is_equal_approx(hall._totems[0].health, before - 20.0) and is_equal_approx(await sam.ask(there + "._totems[0].health"), before - 20.0), "you can smash one together")
+	hall._totems[0].hurt(500.0, hall._totems[0].heart())
+	hall._totems[1].hurt(500.0, hall._totems[1].heart())
+	await _pause(0.4)
+	_check(await sam.ask(there + "._totems.filter(func(totem): return totem.is_broken).size()") == 2, "they can see that two are gone")
+	main.fighter.health = 100.0
+	await sam.run(there + "._totems[2].hurt(500.0, Vector3.ZERO)")
+	await _pause(0.6)
+	_check(hall.stage == FightRoom.Stage.WON and await sam.ask(there + ".stage") == 2, "that's the end of it")
+
+	var knock_out := "main.fighter.burn(500.0, main.player.position + Vector3.FORWARD)"
+	await sam.run("main.fighter.powers = Powers.new()\n" + knock_out)
+	await _pause(0.8)
+	_check(await sam.ask("main.player.has_fallen and main._waiting > 0.0") and mate.doing == Mate.Doing.LYING, "they're knocked out, and they wait for you")
+	_check(await _walk_to_moving(func() -> Vector3: return mate.global_position, 14.0, 1.3), "you can get to them")
+	await _pause(0.2)
+	_check(main.hud.get_node("%OfferText").text == "Help Sam up", "you can help them up")
+	_hold("use", true)
+	await _pause(Mate.HELP_SECONDS + 0.4)
+	_release_keys()
+	await _pause(0.3)
+	_check(await sam.ask("not main.player.has_fallen and main.dungeon.is_on"), "they're back on their feet")
+	await sam.run(knock_out)
+	await _pause(0.5)
+	var number: int = main.captain.scroll_to(_gate().delve).number
+	main.fighter.burn(500.0, main.player.position)
+	_check(await _until(func() -> bool: return not down.is_on, 5.0), "if you're both down, you wake up outside")
+	await _pause(0.8)
+	_check(await sam.ask("not main.dungeon.is_on and main.fighter.health == 100.0 and not main.player.frozen and not main.trip_report.visible"), "so do they")
+	_check(not main.trip_report.visible and main.captain.scroll_to(_gate().delve).number != number, "without your loot, but with the scroll")
+
+
+## All three kinds of puzzle, and a jump across the lava.
+func puzzling() -> void:
+	var sam := await _go_ashore_with("Sam", 2)
+	await _go_under(sam, 1)
+	var down: Dungeon = main.dungeon
+	var index := _find_room(func(room: Room) -> bool: return room is BellRoom)
+	var bells: BellRoom = down.rooms[index]
+	var there := "main.dungeon.rooms[%d]" % index
+	_drop_in(index)
+	await _pause(0.5)
+	await sam.run("test._drop_in(%d)" % index)
+	var is_quiet := func() -> bool: return bells._playing < 0
+	_check(bells._playing >= 0 and await sam.ask(there + "._playing >= 0"), "the bells play for both of you")
+	await _until(is_quiet, 8.0)
+	await _pause(0.4)
+	bells._try_to_ring((bells.tunes[0][0] + 1) % 4)
+	await _pause(0.4)
+	_check(bells.heard == 0 and bells.standing().size() == 2 and await sam.ask("main.dungeon.fight.guardians.size()") == 2, "a wrong note wakes somebody up")
+	for guardian in bells.standing():
+		guardian.hurt(500.0, Vector3.FORWARD)
+	for round_now in 2:
+		await _until(is_quiet, 8.0)
+		await _pause(0.5)
+		for i in bells.tunes[round_now].size():
+			if i % 2 == 0:
+				bells._try_to_ring(bells.tunes[round_now][i])
+			else:
+				await sam.run(there + "._try_to_ring(%s.tunes[%d][%d])" % [there, round_now, i])
+			await _pause(0.3)
+			main.fighter.health = 100.0
+			if i == 1:
+				_check(await sam.ask(there + ".heard") == bells.heard and bells.heard == 2, "you can ring them together")
+	await _pause(1.8)
+	_check(bells.is_solved and await sam.ask(there + ".is_solved"), "that's the tune")
+	_is_close(bells.chests[0].global_position, await sam.ask(there + ".chests[0].global_position"), 0.02, "there's a chest for both of you")
+
+	await _swap_dungeons(sam, 4)
+	index = _find_room(func(room: Room) -> bool: return room is BrazierRoom)
+	var fires: BrazierRoom = down.rooms[index]
+	there = "main.dungeon.rooms[%d]" % index
+	_drop_in(index)
+	await sam.run("test._drop_in(%d)" % index)
+	await _pause(0.4)
+	var wrong := range(6).filter(func(i: int) -> bool: return i not in fires.wanted)
+	await sam.run("%s.tell(&\"light\", %d)" % [there, fires.wanted[0]])
+	await _pause(0.3)
+	_check(fires._is_lit[fires.wanted[0]] and await sam.ask(there + "._is_lit") == fires._is_lit, "they can light a fire")
+	fires.tell(&"light", wrong[0])
+	await _pause(1.2)
+	_check(not true in fires._is_lit and await sam.ask(there + "._is_lit") == fires._is_lit, "after a wrong one they all go out")
+	_check(fires.standing().size() == 2 and await sam.ask("main.dungeon.fight.standing().size()") == 2, "and somebody wakes up")
+	for guardian in fires.standing():
+		guardian.hurt(500.0, Vector3.FORWARD)
+	fires.tell(&"light", fires.wanted[0])
+	fires.tell(&"light", fires.wanted[1])
+	await sam.run("%s.tell(&\"light\", %d)" % [there, fires.wanted[2]])
+	await _pause(0.4)
+	_check(fires.is_solved and await sam.ask(there + ".is_solved"), "three right ones open the way")
+
+	await _swap_dungeons(sam, 6)
+	index = _find_room(func(room: Room) -> bool: return room is CannonRoom)
+	var gun: CannonRoom = down.rooms[index]
+	there = "main.dungeon.rooms[%d]" % index
+	_drop_in(index)
+	await sam.run("test._drop_in(%d)" % index)
+	await _pause(0.4)
+	await sam.run(there + "._pick_up(CannonRoom.Step.BALL)")
+	gun._pick_up(CannonRoom.Step.POWDER)
+	await _pause(0.4)
+	_check(gun._carried != null and await sam.ask(there + "._carried != null"), "you can each carry something")
+	_check(gun.standing().size() == 4, "they mind that")
+	for guardian in gun.standing():
+		guardian.hurt(500.0, Vector3.FORWARD)
+	await sam.run(there + "._use_gun()")
+	_check(await sam.ask("main.hud.get_node(\"%MessageText\").text") == "The powder goes in first." and gun.step == CannonRoom.Step.POWDER, "the powder goes in first")
+	gun._use_gun()
+	await _pause(0.3)
+	await sam.run(there + "._use_gun()")
+	await _pause(0.3)
+	_check(gun.step == CannonRoom.Step.FIRE and await sam.ask(there + ".step") == CannonRoom.Step.FIRE and await sam.ask(there + "._carried == null"), "between you, you load her")
+	await sam.run(there + "._use_gun()")
+	_check(await _until(func() -> bool: return gun.is_solved, CannonRoom.FUSE + 1.0), "they light the fuse")
+	await _pause(0.4)
+	_check(await sam.ask(there + ".is_solved and %s._wall.is_broken" % there), "and the way's clear for both of you")
+
+	index = _find_room(func(room: Room) -> bool: return room is CrossingRoom and room.plan.variant == RoomShapes.Crossing.STONES)
+	var lake: CrossingRoom = down.rooms[index]
+	there = "main.dungeon.rooms[%d]" % index
+	var weak := lake.steps.find_custom(func(step: Node3D) -> bool: return step is FloatStone and step.sinks)
+	var stone: FloatStone = lake.steps[weak]
+	var top := stone.position.y
+	main.player.go_ashore(lake.to_global(lake.on_floor(Vector2(0.0, lake.edge + 2.0), 0.2)), 0.0)
+	down.go_to(lake)
+	await sam.run("main.player.go_ashore(%s.steps[%d].global_position + Vector3.UP * 0.1, 0.0)\nmain.dungeon.go_to(%s)" % [there, weak, there])
+	await _pause(FloatStone.HOLDS + 0.9)
+	_check(stone.position.y < top - 0.3, "a stone sinks under your friend's feet")
+	_is_close(Vector3(0.0, stone.position.y, 0.0), Vector3(0.0, await sam.ask(there + ".steps[%d].position.y" % weak), 0.0), 0.5, "at the same time for both of you")
+	await sam.run("main.fighter.health = 100.0\nmain.player.go_ashore(%s.to_global(%s.on_floor(Vector2(0.0, -%s.edge - 2.0), 0.2)), 0.0)" % [there, there, there])
+	await _pause(0.8)
+	_check(lake._are_up and await sam.ask("main.dungeon.fight.standing().size()") == lake.standing().size() and not lake.standing().is_empty(), "somebody's waiting for them on the far side")
+
+
+## Leaves, and goes into another one together.
+func _swap_dungeons(friend: Friend, number: int) -> void:
+	main.dungeon.haul.gold = 0
+	main.dungeon.haul.goods.clear()
+	await friend.run("main.dungeon.haul.gold = 0\nmain.dungeon.haul.goods.clear()")
+	main._leave_dungeon()
+	await _until(func() -> bool: return not main.dungeon.is_on, 3.0)
+	await _pause(1.6)
+	_check(await friend.ask("not main.dungeon.is_on"), "you both come out")
+	await _go_under(friend, number)
+
+
+## All three bosses, and what you get for beating them.
+func bossing() -> void:
+	var sam := await _go_ashore_with("Sam", 3)
+	var down: Dungeon = main.dungeon
+	var is_first := true
+	for number: int in [4, 6, 1]:
+		if is_first:
+			await _go_under(sam, number)
+		else:
+			await _swap_dungeons(sam, number)
+		is_first = false
+		var index := _find_room(func(room: Room) -> bool: return room is BossRoom)
+		var arena: BossRoom = down.rooms[index]
+		var there := "main.dungeon.rooms[%d]" % index
+		_drop_in(index)
+		await sam.run("test._drop_in(%d)" % index)
+		sam.run("await test._until(func():\n\t\t%s\n\t\treturn %s.stage == 2, 60.0)" % [TOUGH, there], 70.0)
+		_check(await _until(func() -> bool: return arena._find(arena.boss) != null, 5.0), "%s is waiting for you" % arena.boss.title)
+		main.fighter.health = 100.0
+		var him := arena._find(arena.boss)
+		await _pause(1.5)
+		main.fighter.health = 100.0
+		_check(him.most_health > arena.boss.health * 1.7, "with more health for two (%d instead of %d)" % [him.most_health, arena.boss.health])
+		await _compare_skeletons(sam)
+		_check(_panel() != "" and await sam.ask("test._panel()") == _panel(), "you both see their health (%s)" % _panel())
+		var blasts := [0]
+		down.fight.laid.connect(func(_blast: Blast) -> void: blasts[0] += 1)
+		await sam.run("main.set_meta(\"blasts\", 0)\nmain.dungeon.fight.child_entered_tree.connect(func(node):\n\t\tif node is Blast:\n\t\t\tmain.set_meta(\"blasts\", main.get_meta(\"blasts\") + 1))")
+		for part in 2:
+			for guardian in down.fight.standing():
+				if guardian == him:
+					guardian.hurt(him.most_health * 0.36, Vector3.FORWARD)
+			await _pause(1.2)
+			main.fighter.health = 100.0
+		if arena is CaptainRoom:
+			_check((arena as CaptainRoom)._calls == 2 and await sam.ask(there + "._calls") == 2, "he calls his crew twice")
+		elif arena is ForgemasterRoom:
+			_check((arena as ForgemasterRoom)._mood == 2 and await sam.ask(there + "._mood") == 2, "he gets angry")
+		elif arena is TwinsRoom:
+			_check(await sam.ask(there + "._blade.speed") == (arena as TwinsRoom)._blade.speed, "they get faster")
+		_check(await _until(func() -> bool:
+			main.fighter.health = 100.0
+			return blasts[0] >= 3 or arena is TwinsRoom, 12.0), "watch the floor")
+		await _pause(0.3)
+		_check(arena is TwinsRoom or await sam.ask("main.get_meta(\"blasts\")") >= blasts[0], "it's just as dangerous for them (%d)" % blasts[0])
+		await _compare_skeletons(sam)
+		_check(await _until(func() -> bool:
+			main.fighter.health = 100.0
+			for guardian in down.fight.standing():
+				guardian.hurt(400.0, Vector3.FORWARD)
+			return arena.stage == FightRoom.Stage.WON, 20.0), "you can win")
+		await _pause(1.0)
+		_check(down.is_beaten and await sam.ask("main.dungeon.is_beaten and %s.stage == 2 and main.dungeon.haul.beaten == \"%s\"" % [there, arena.boss.title]), "you've both beaten them")
+		var hoard := _find_room(func(room: Room) -> bool: return room is HoardRoom)
+		var weapon: Gear = (down.rooms[hoard] as HoardRoom).weapon
+		_drop_in(hoard)
+		(down.rooms[hoard] as HoardRoom)._take()
+		await _pause(0.3)
+		_check(weapon in down.haul.gear and await sam.ask("main.dungeon.haul.gear.is_empty()"), "the %s is yours" % weapon.title)
+		await sam.run("test._drop_in(%d)\nmain.dungeon.rooms[%d]._take()" % [hoard, hoard])
+		_check(await sam.ask("main.dungeon.haul.gear.size()") == 1, "and there's one for them")
+		down.haul.gear.clear()
+		await sam.run("main.dungeon.haul.gear.clear()")
+
+
+## A friend turns up in the middle of it, and then whoever was leading goes home.
+func chasing() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _pause(0.3)
+	var down: Dungeon = main.dungeon
+	await _knock_with(4)
+	await _walk_in()
+	await _pause(0.6)
+	var index := _find_room(func(room: Room) -> bool: return room is HallRoom and room.goal == HallRoom.Goal.WAVES)
+	var hall: HallRoom = down.rooms[index]
+	var there := "main.dungeon.rooms[%d]" % index
+	_drop_in(1)
+	_drop_in(index)
+	await _until(func() -> bool: return hall.standing().size() == hall._waves[0].size(), 9.0)
+	main.fighter.health = 100000.0
+	var sam := await _invite("Sam")
+	await _pause(0.5)
+	_check(await sam.ask("main.party.trip.is_inside and main.party.trip.leader == main.party.mates[0]"), "somebody who's just joined knows you're in there")
+	await sam.run("main.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.3)\ntest._stand_at_gate()")
+	_check(await sam.ask("await test._until(func(): return test._gate().is_open, 3.0)"), "the door opens for them")
+	await sam.run("await test._walk_in()\nawait test._pause(0.8)", 40.0)
+	_check(await sam.ask(there + ".stage == 1 and %s._wave == 1 and %s.gates.values().all(func(gate): return gate.is_shut)" % [there, there]), "they find you in the middle of a fight")
+	await _compare_skeletons(sam)
+	_check(await sam.ask("main.dungeon.rooms[1].is_charted and not main.dungeon.rooms[1].is_known"), "they can see where you've been")
+	await sam.run("test._drop_by(%d)\nawait test._pause(0.3)\ntest._hold(\"use\", true)\nawait test._pause(1.1)\ntest._release_keys()\nawait test._pause(0.8)" % index)
+	_check(await sam.ask("main.dungeon.here == " + there), "they can join in")
+	await sam.run("main.party.leave()")
+	await _pause(1.5)
+	_check(await sam.ask("not main.dungeon.is_on and main.party.trip.leader == null and main.dungeon.rooms.is_empty()"), "if they go home, they're out of there")
+	_check(down.is_on and down.company().is_empty() and not down.fight.standing().any(func(guardian: Guardian) -> bool: return guardian.prey != main.player), "and it all carries on without them")
+	main.open_spawn_menu()
+	await _pause(0.3)
+
+	await sam.run("main.party.join(\"127.0.0.1\", %d)" % main.party.port)
+	await _until(func() -> bool: return main.party.mates.size() == 1, 8.0)
+	await _pause(0.4)
+	main.fighter.recover()
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await sam.run("main.trip_report.close()\nmain.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.3)\nawait test._knock_with(6)")
+	_stand_at_gate(1.8)
+	_check(await _until(func() -> bool: return _gate().is_open and down.number == 6, 5.0), "now it's their turn")
+	await _walk_in()
+	_check(not down.is_on, "you have to wait for them")
+	await sam.run("await test._walk_in()\nawait test._pause(0.8)", 40.0)
+	await _walk_in()
+	_check(down.is_on and not down.is_led_by_you, "you can follow them in")
+	await _pause(1.0)
+	_check(await sam.ask("test._whats_in_there()") == _whats_in_there(), "it's their dungeon")
+	var nook := _find_room(func(room: Room) -> bool: return room is NookRoom and not room.chests.is_empty())
+	down.rooms[nook].chests[0].opened.emit()
+	await _pause(0.4)
+	var found := down.haul.gold
+	_check(found > 0 and await sam.ask("main.dungeon.haul.gold") == found, "you can open a chest in it")
+	var gold: int = main.captain.gold
+	await sam.run("main.party.leave()")
+	_check(await _until(func() -> bool: return main.trip_report.visible, 5.0), "when they go home, you're out of there")
+	_check(main.captain.gold >= gold + found and not down.is_on, "with what you've found")
+	_check(await sam.ask("main.dungeon.is_on and main.dungeon.is_led_by_you and main.dungeon.company().is_empty()"), "and they carry on alone")
 
 
 ## Going home, with and without saying goodbye.

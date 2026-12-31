@@ -2,6 +2,9 @@ class_name Burst
 extends CPUParticles3D
 ## A puff of smoke, a splash or a spray of splinters. It plays once and removes itself.
 
+## While this is true nothing shows up. It's for things that happened before you got there.
+static var is_quiet := false
+
 static var _shapes: Dictionary[String, Mesh] = {}
 
 
@@ -302,5 +305,8 @@ func _burn(heat: Array[float], thick: Array[float], times: Array[float]) -> void
 func _play(parent: Node3D, where: Vector3) -> void:
 	position = where
 	finished.connect(queue_free)
-	emitting = true
+	emitting = not is_quiet
 	parent.add_child(self)
+	if is_quiet:
+		hide()
+		queue_free()

@@ -158,7 +158,7 @@ func _explore(with_sides: bool, least: int) -> void:
 func _put_in(room: Room) -> void:
 	var door := room.plan.doors[0]
 	player.go_ashore(dungeon.to_global(door.spot - door.out * 1.0 + Vector3.UP * 0.1), rad_to_deg(atan2(door.out.x, door.out.z)))
-	dungeon._go_to(room)
+	dungeon.go_to(room)
 
 
 func _tunnel_between(room: Room, other: Room) -> TunnelPlan:
@@ -606,10 +606,9 @@ func _ring_the_bells(room: BellRoom) -> void:
 		if randf() > lerpf(0.93, 1.0, skill):
 			note = (note + 1 + randi() % 3) % 4
 		var spot := room._spots[note]
-		var before := [room.round_now, room.heard, room._mistakes]
 		await _walk_to(room, spot - spot.normalized() * 1.1, 0.4)
 		var left := 2.0
-		while _is_up() and before == [room.round_now, room.heard, room._mistakes] and not room.is_solved and room._playing < 0 and left > 0.0:
+		while _is_up() and room._rung[note] > 0.5 and not room.is_solved and room._playing < 0 and left > 0.0:
 			if _is_fighting():
 				await _fight()
 			_look_at(room.to_global(room.on_floor(spot, 1.3)), 500.0)

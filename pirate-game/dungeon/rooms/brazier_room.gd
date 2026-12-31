@@ -118,10 +118,35 @@ func _try_to_light(which: int) -> void:
 	tell(&"light", which)
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+func knows(what: StringName, which: int) -> bool:
+	return what == &"out" or what == &"light" and which < COUNT or super(what, which)
+
+
+func allows(what: StringName, which: int) -> bool:
+	return not is_solved and not _is_lit[which] and _going_out <= 0.0 if what == &"light" else super(what, which)
+
+
+func on_told(what: StringName, value: int) -> void:
 	super(what, value)
-	if what != &"light" or _is_lit[value] or is_solved:
-		return
+	match what:
+		&"light": _light(value)
+		&"out": _go_out()
+
+
+func sum_up() -> int:
+	var sum := 0
+	for i in COUNT:
+		sum |= int(_is_lit[i]) << i
+	return sum
+
+
+func catch_up(sum: int) -> void:
+	for i in COUNT:
+		_is_lit[i] = sum & 1 << i != 0
+		_bowls[i].visible = _is_lit[i]
+
+
+func _light(value: int) -> void:
 	_is_lit[value] = true
 	_bowls[value].show()
 	made_noise.emit("flames", _bowls[value].global_position, 1.2)
@@ -139,11 +164,16 @@ func update(delta: float) -> void:
 	if _going_out > 0.0:
 		_going_out -= delta
 		if _going_out <= 0.0:
-			for i in COUNT:
-				if _is_lit[i]:
-					_is_lit[i] = false
-					_bowls[i].hide()
-					Burst.dust(self, _bowls[i].position, Color("4a4543"), 0.6)
-			made_noise.emit("sizzle", global_position + Vector3.UP, 0.7)
-			dungeon.say("Wrong one. They've all gone out, and something heard you.", Hud.BAD, 3.5)
-			_mistake()
+			tell(&"out")
+
+
+func _go_out() -> void:
+	_going_out = 0.0
+	for i in COUNT:
+		if _is_lit[i]:
+			_is_lit[i] = false
+			_bowls[i].hide()
+			Burst.dust(self, _bowls[i].position, Color("4a4543"), 0.6)
+	made_noise.emit("sizzle", global_position + Vector3.UP, 0.7)
+	say("Wrong one. They've all gone out, and something heard you.", Hud.BAD, 3.5)
+	_mistake()

@@ -8,7 +8,8 @@ const SET_GAP := 4.2 # metres between timbers or arches
 var plan: TunnelPlan
 var dungeon: Dungeon
 var is_built := false
-var is_known := false
+var is_known := false # to you
+var is_charted := false # by you or a friend
 
 var _walls: Cave.Walls
 var _still: SurfaceTool

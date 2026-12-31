@@ -20,18 +20,14 @@ func _has_gate(_door: RoomPlan.Door) -> bool:
 
 
 func _begin() -> void:
-	dungeon.busy = null
-	dungeon.player.shake(0.5)
-	made_noise.emit("rumble", dungeon.player.global_position, 0.8)
-	dungeon.say("%s wakes up." % _champion.title, Hud.BAD, 4.0)
-	bring_in(_champion, somewhere(dungeon.player.global_position, 8.0))
+	shake(0.5)
+	made_noise.emit("rumble", ears(), 0.8)
+	say("%s wakes up." % _champion.title, Hud.BAD, 4.0)
+	bring_in(_champion, somewhere(8.0))
 
 
 func _fight_on(_delta: float) -> void:
-	if dungeon.here == self:
-		_fight_champion()
-	elif standing().is_empty():
-		tell(&"won")
+	_fight_champion()
 
 
 func _share_out(box: Strongbox) -> void:

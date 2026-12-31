@@ -32,9 +32,15 @@ var gates: Dictionary[RoomPlan.Door, Gate] = {}
 ## Chests and heaps of gold, in the order they were added.
 var chests: Array[Strongbox] = []
 var piles: Array[Node3D] = []
+## Things that it takes a few blows to smash.
+var sturdy: Array[Breakable] = []
+## Every skeleton that could come up in here, so they can be drawn in good time.
+var cast: Array[Foe] = []
 var is_built := false
 ## True once you've been in.
 var is_known := false
+## True once you or one of your friends has. That puts it on the map.
+var is_charted := false
 
 var _walls: Cave.Walls
 var _still: SurfaceTool
@@ -358,6 +364,7 @@ func build() -> void:
 func _add_things() -> void:
 	for i in _urn_spots.size():
 		var urn := Urn.make(_urn_spots[i], i % 3 == 2)
+		urn.broken.connect(func() -> void: made_noise.emit("shatter", urn.global_position, randf_range(0.9, 1.15)))
 		urn.broken.connect(tell.bind(&"urn", i))
 		_urns.append(urn)
 		add_child(urn)
@@ -378,7 +385,7 @@ func _add_things() -> void:
 				Burst.shards(self, to_local(where), Color("6a625a"), 7, 0.8))
 			wall.broken.connect(tell.bind(&"secret", i))
 			_weak_walls[i] = wall
-			add_child(wall)
+			add_sturdy(wall)
 	if dungeon.omen.is_dark and plan.kind not in ALWAYS_LIT:
 		for fire in fires:
 			_put_out(fire)
@@ -389,10 +396,18 @@ func _add_things() -> void:
 
 func add_keg(where: Vector3) -> Keg:
 	var keg := Keg.make(where)
+	keg.broken.connect(tell.bind(&"keg", _kegs.size()))
 	keg.blew.connect(func(done: Keg) -> void: dungeon.fight.explode(done.global_position, Keg.RADIUS, 26.0, 75.0))
 	_kegs.append(keg)
 	add_child(keg)
 	return keg
+
+
+## Adds something that everybody can help you to smash.
+func add_sturdy(thing: Breakable) -> void:
+	thing.chipped.connect(func(amount: float, where: Vector3) -> void: dungeon.chipped.emit(plan.index, sturdy.find(thing), amount, where))
+	sturdy.append(thing)
+	add_child(thing)
 
 
 func _put_out(light: Node3D) -> void:
@@ -428,7 +443,7 @@ func shut_gates(is_quiet := false) -> void:
 
 func lift_gates() -> void:
 	for gate: Gate in gates.values():
-		gate.lift()
+		gate.lift(dungeon.is_catching_up)
 
 
 # --- Things to find, and who's guarding them ------------------------------------------
@@ -443,9 +458,10 @@ func clearest_spot(near: Vector2, around: float) -> Vector2:
 	return near
 
 
-## Standing at a spot in here and turned towards you.
+## Standing at a spot in here and turned towards you. With friends about, it's towards the way in.
 func facing_you(spot: Vector2) -> Transform3D:
-	var to := spot_of(dungeon.player.global_position) - spot
+	var is_alone := dungeon.company().is_empty() and not dungeon.is_catching_up
+	var to := (spot_of(dungeon.player.global_position) if is_alone else plan.doors[0].at) - spot
 	return Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), on_floor(spot))
 
 
@@ -455,6 +471,13 @@ func add_chest(rank: int, where: Transform3D) -> Strongbox:
 	chests.append(box)
 	add_child(box)
 	return box
+
+
+## A chest that comes up out of the floor.
+func raise_chest(rank: int, spot: Vector2) -> void:
+	var box := add_chest(rank, facing_you(spot))
+	if not dungeon.is_catching_up:
+		box.rise()
 
 
 ## A heap of gold that you can scoop up.
@@ -475,7 +498,14 @@ static func draw_pile(part: MeshMaker, rank: int) -> void:
 ## What's in a chest. Better ones have more in them, and so do deeper ones.
 func _share_out(box: Strongbox) -> void:
 	var most: Array[int] = [20, 40, 65, 105, 160]
-	dungeon.find_gold(roundi(most[box.rank - 1] * random.randf_range(0.8, 1.2) * (1.0 + plan.depth * 0.5)))
+	dungeon.find_gold(roundi(most[box.rank - 1] * _luck_of(&"chest", chests.find(box)).randf_range(0.8, 1.2) * (1.0 + plan.depth * 0.5)))
+
+
+## Decides what's in something. It comes out the same on every computer.
+func _luck_of(what: StringName, which: int) -> RandomNumberGenerator:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([plan.luck, what, which])
+	return luck
 
 
 ## How many skulls it's worth, from 1 to 5.
@@ -488,11 +518,57 @@ func standing() -> Array[Guardian]:
 	return dungeon.fight.standing().filter(func(guardian: Guardian) -> bool: return guardian.ground() == self)
 
 
+## Somebody climbs out of the floor. It's null if you aren't leading, because then the leader brings them in.
 func bring_in(foe: Foe, where: Vector3) -> Guardian:
-	var guardian := dungeon.fight.add(foe, self, where)
-	Burst.clods(dungeon.fight, guardian.position, Color("5d5148"))
-	made_noise.emit("dig", guardian.position, 0.65)
-	return guardian
+	return dungeon.fight.add(foe, self, where) if dungeon.is_led_by_you else null
+
+
+# --- Who's here -----------------------------------------------------------------------
+
+## True if you're in here to see it. When you're on your own, everything's about you.
+func is_yours() -> bool:
+	return not dungeon.is_catching_up and (dungeon.here == self or dungeon.company().is_empty())
+
+
+## Everyone who's in here or on their way in.
+func people() -> Array[Node3D]:
+	var list := dungeon.people_by(self)
+	if list.is_empty():
+		list.append(dungeon.player)
+	return list
+
+
+## One of them who's still standing, if there's anybody.
+func somebody() -> Node3D:
+	var list := dungeon.people_by(self, true)
+	return dungeon.player if list.is_empty() else list[0] if list.size() == 1 else list.pick_random()
+
+
+## Where to make a noise that everyone in here should hear just as well.
+func ears() -> Vector3:
+	return dungeon.player.global_position if is_yours() else global_position + Vector3.UP * 2.0
+
+
+# What happens in here only matters to you if you're in here.
+
+func say(text: String, color := Hud.PLAIN, seconds := 3.0) -> void:
+	if is_yours():
+		dungeon.say(text, color, seconds)
+
+
+func explain(text: String, seconds := 8.0) -> void:
+	if is_yours():
+		dungeon.explain(text, seconds)
+
+
+func heal(amount: float) -> void:
+	if is_yours():
+		dungeon.heal(amount)
+
+
+func shake(amount: float) -> void:
+	if is_yours():
+		dungeon.player.shake(amount)
 
 
 # --- While you're here ----------------------------------------------------------------
@@ -519,14 +595,33 @@ func update(_delta: float) -> void:
 
 
 ## Something that happened in here, which everybody in the dungeon should know about. It's the only
-## way anything lasting ever changes.
-func tell(what: StringName, value: Variant = true) -> void:
-	_on_told(what, value)
+## way anything lasting ever changes. `which` is the number of an urn or a chest, or whatever it's about.
+func tell(what: StringName, which := 0) -> void:
+	dungeon.tell(self, what, which)
 
 
-func _on_told(what: StringName, value: Variant) -> void:
+## True if there's such a thing in here at all.
+func knows(what: StringName, which: int) -> bool:
+	match what:
+		&"urn": return which < _urns.size()
+		&"keg": return which < _kegs.size()
+		&"secret": return which in _weak_walls
+		&"opened": return which < chests.size()
+		&"scooped": return which < piles.size()
+		&"lit": return which < fires.size() + _lights.size()
+	return false
+
+
+## True if it could happen right now. The leader's computer checks this first.
+func allows(_what: StringName, _which: int) -> bool:
+	return true
+
+
+## It has happened, so this makes it look like it. It's the same on every computer.
+func on_told(what: StringName, value: int) -> void:
 	match what:
 		&"urn": _empty_urn(value)
+		&"keg": _light_keg(value)
 		&"secret": _open_secret(value)
 		&"opened":
 			chests[value].open()
@@ -537,7 +632,7 @@ func _on_told(what: StringName, value: Variant) -> void:
 				piles[value].hide()
 				Burst.coins(self, piles[value].position + Vector3.UP * 0.3, 16)
 				made_noise.emit("coins", piles[value].global_position, 0.9)
-				dungeon.find_gold(roundi(random.randi_range(18, 30) * (1.0 + plan.depth)))
+				dungeon.find_gold(roundi(_luck_of(&"pile", value).randi_range(18, 30) * (1.0 + plan.depth)))
 		&"lit":
 			var light: Node3D = fires[value] if value < fires.size() else _lights[value - fires.size()]
 			if light in _cold:
@@ -548,12 +643,29 @@ func _on_told(what: StringName, value: Variant) -> void:
 				Burst.glitter(self, light.position + Vector3.UP * 0.3, dungeon.flame, 0.6)
 
 
+## For things that can happen more than once: how it is now, as a single number.
+func sum_up() -> int:
+	return 0
+
+
+## And the other way round, for somebody who's only just come in.
+func catch_up(_sum: int) -> void:
+	pass
+
+
+func _light_keg(which: int) -> void:
+	if not is_instance_valid(_kegs[which]):
+		return
+	if dungeon.is_catching_up: # that was a while ago
+		_kegs[which].queue_free()
+	else:
+		_kegs[which].light()
+
+
 ## Some have a few coins in them, and some have a heart that's still warm.
 func _empty_urn(which: int) -> void:
 	var urn := _urns[which]
-	urn.is_broken = true
-	urn.collision_layer = 0
-	made_noise.emit("shatter", urn.global_position, randf_range(0.9, 1.15))
+	urn.smash()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = plan.luck + which * 31
 	var roll := luck.randf()
@@ -563,7 +675,7 @@ func _empty_urn(which: int) -> void:
 		dungeon.find_gold(luck.randi_range(2, 5) + int(plan.depth * 4.0))
 	elif roll < 0.68:
 		Burst.glitter(self, where, Color("ff5a4a"), 0.7)
-		dungeon.heal(20.0)
+		heal(20.0)
 	elif roll < 0.72:
 		Burst.glitter(self, where, Color("e8f4ff"), 0.7)
 		dungeon.find_good(PEARL)
@@ -571,13 +683,12 @@ func _empty_urn(which: int) -> void:
 
 func _open_secret(which: int) -> void:
 	var wall := _weak_walls[which]
-	wall.is_broken = true
-	wall.collision_layer = 0
+	wall.smash()
 	wall.hide()
 	made_noise.emit("crumble", wall.global_position + Vector3.UP, 0.7)
 	for i in 5:
 		Burst.shards(self, wall.transform * Vector3(i * 0.8 - 1.6, 1.0 + (i % 2) * 1.2, 0.0), Color("6a625a"), 9, 1.7)
-	dungeon.say("There's something behind it!", Hud.GOLD)
+	say("There's something behind it!", Hud.GOLD)
 
 
 ## Where you are, in the room's own directions.
@@ -670,9 +781,11 @@ func _is_clear(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
-## A random clear spot at least this far from the player, or as far as it can find.
-func somewhere(away_from: Vector3, least := 5.0, near := Vector2.INF, within := 99.0) -> Vector3:
-	var you := spot_of(away_from)
+## A random clear spot at least this far from everyone in here, or as far as it can find.
+func somewhere(least := 5.0, near := Vector2.INF, within := 99.0) -> Vector3:
+	var feet := PackedVector2Array()
+	for who in people():
+		feet.append(spot_of(who.global_position))
 	var best := Vector2.ZERO
 	var best_score := -INF
 	for attempt in 60:
@@ -684,7 +797,11 @@ func somewhere(away_from: Vector3, least := 5.0, near := Vector2.INF, within := 
 		var spot := _corner + Vector2(cell) * CELL
 		if plan.room_at(spot) < 1.2 or is_near_door(spot, 2.5):
 			continue
-		var score := minf(spot.distance_to(you), least) - maxf(spot.distance_to(near) - within, 0.0) if near != Vector2.INF else minf(spot.distance_to(you), least)
+		var score := least
+		for you in feet:
+			score = minf(score, spot.distance_to(you))
+		if near != Vector2.INF:
+			score -= maxf(spot.distance_to(near) - within, 0.0)
 		if score > best_score:
 			best_score = score
 			best = spot

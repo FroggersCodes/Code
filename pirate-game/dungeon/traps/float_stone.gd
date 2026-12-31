@@ -50,10 +50,14 @@ func is_under(feet: Vector3) -> bool:
 	return Vector2(to.x, to.z).length() < radius + 0.2 and absf(to.y) < 0.25
 
 
-func update(player: Player, delta: float) -> void:
+## `feet` is where everybody's standing.
+func update(feet: PackedVector3Array, delta: float) -> void:
 	if not sinks:
 		return
-	if not _is_sinking and player.is_on_floor() and is_under(player.global_position):
+	var is_loaded := false
+	for foot in feet:
+		is_loaded = is_loaded or is_under(foot)
+	if not _is_sinking and is_loaded:
 		if _stood == 0.0:
 			made_noise.emit("crumble", global_position, 1.5)
 		_stood += delta

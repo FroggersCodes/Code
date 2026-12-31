@@ -17,6 +17,7 @@ var _boxes: Array[Transform3D] = []
 var _heaps: Array[Vector2] = []
 var _shown: Node3D
 var _take_spot: Spot
+var _way_up: Spot
 
 
 func _design() -> void:
@@ -90,9 +91,9 @@ func _fill() -> void:
 	sky.position.y = 3.6
 	lift.add_child(sky)
 	add_child(lift)
-	var up := Spot.make("Ride the lift back up", on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
-	up.hold = 1.0
-	add_child(up)
+	_way_up = Spot.make("Ride the lift back up", on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
+	_way_up.hold = 1.0
+	add_child(_way_up)
 
 
 func _weapon_title() -> StringName:
@@ -125,4 +126,5 @@ func _share_out(box: Strongbox) -> void:
 
 func update(delta: float) -> void:
 	super(delta)
+	_way_up.prompt = "Ride the lift back up, and take everyone with you" if dungeon.is_led_by_you and not dungeon.company().is_empty() else "Ride the lift back up"
 	_shown.rotation.y += delta * 0.7

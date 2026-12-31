@@ -217,7 +217,7 @@ func _add_tunnel() -> void:
 	for side: float in [-1.0, 1.0]:
 		_solid_box(Vector3(3.5 * side, 1.0, FACE - LONG * 0.5), Vector3(1.0, 11.0, LONG))
 	_solid_box(Vector3(0.0, -0.48, FACE - 3.0), Vector3(8.0, 1.0, 7.4))
-	_solid_box(Vector3(0.0, 1.0, FACE - 13.0), Vector3(8.0, 11.0, 1.0))
+	_solid_box(Vector3(0.0, 1.0, FACE - LEVEL - 0.6), Vector3(8.0, 11.0, 1.0)) # you're inside before you get to the steps, or waiting for a friend
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color("ff7a34")
 	_glow.light_energy = 0.0
@@ -395,9 +395,14 @@ func close() -> void:
 
 ## Tells you when someone has walked in.
 func check(who: Vector3) -> void:
-	var spot := to_local(who)
-	if is_open and absf(spot.x) < 3.4 and spot.z < FACE - 5.5 and spot.z > FACE - 16.0 and absf(spot.y) < 4.0:
+	if is_open and to_local(who).z < FACE - 5.5 and is_in_tunnel(who):
 		entered.emit()
+
+
+## True for anywhere behind the door.
+func is_in_tunnel(point: Vector3) -> bool:
+	var spot := to_local(point)
+	return absf(spot.x) < 3.4 and spot.z < FACE + 0.6 and spot.z > FACE - 16.0 and absf(spot.y) < 4.0
 
 
 func _ready() -> void:
