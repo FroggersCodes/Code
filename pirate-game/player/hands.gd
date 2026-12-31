@@ -28,6 +28,7 @@ const ROD_FIST := preload("res://people/hands/left_rod.res")
 const SLEEVE := Color("d8ccb2")
 ## Your arms come from down here, off the bottom of the screen. The right one moves about in a swing.
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
+const RAMMING_ELBOW := Vector3(-0.62, -0.72, -0.3) # further out, so your sleeve doesn't hide what's coming
 const MOST_BENT := deg_to_rad(52.0) # how far a wrist can go
 const STRIKE := 0.4 # how far through a swing it hits
 const RECOVERED := 0.62 # how far through a swing you can start the next one
@@ -341,13 +342,15 @@ func _dig_pose(delta: float) -> Transform3D:
 	], turn)
 
 
-## Tips the gun up so you can load it from the front, then levels it again.
+## Lowers the gun and tips it up and to the left, so you can load it from the front and still see
+## where you're going. Then levels it again.
 func _reload_pose() -> Transform3D:
 	var done := 1.0 - reloading / reload_seconds
 	if done < 0.08 or done > 0.88:
 		return _rest()
-	var low := 0.2 if _shown == Item.BLUNDERBUSS else 0.0
-	return _grip(Vector3(0.13, -0.29 - low, -0.52), Vector3(0.3, 0.3, 0.9), Vector3(-0.3, 0.92, -0.2))
+	var barrel := Vector3(-0.6, 0.5, -0.62)
+	var place := Vector3(0.22, -0.42, -0.39) if _shown == Item.BLUNDERBUSS else Vector3(0.15, -0.28, -0.45)
+	return _grip(place, Vector3(0.0, 0.3, 1.0).slide(barrel.normalized()), barrel)
 
 
 ## Your left hand holds the front of things that take two hands, and rams the powder down
@@ -457,7 +460,8 @@ func _place_arm(side: int) -> void:
 	var hinge: Transform3D = fist.get_meta("hinge")
 	var hand := (_pose if side == 1 else _left_pose) * hold
 	var up := hand.basis.y
-	var to_elbow := ((_elbow if side == 1 else ELBOWS[0]) - hand.origin).normalized()
+	var elbow := _elbow if side == 1 else ELBOWS[0].lerp(RAMMING_ELBOW, smoothstep(0.0, 1.0, _ram))
+	var to_elbow := (elbow - hand.origin).normalized()
 	var bent := up.angle_to(to_elbow)
 	if bent > MOST_BENT:
 		to_elbow = up.slerp(to_elbow, MOST_BENT / bent)
