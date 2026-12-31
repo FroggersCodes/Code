@@ -26,7 +26,7 @@ const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
 }
 const ROD_FIST := preload("res://people/hands/left_rod.res")
 const SLEEVE := Color("d8ccb2")
-## Your arms come from down here, off the bottom of the screen.
+## Your arms come from down here, off the bottom of the screen. The right one moves about in a swing.
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
 const MOST_BENT := deg_to_rad(52.0) # how far a wrist can go
 const STRIKE := 0.4 # how far through a swing it hits
@@ -44,7 +44,8 @@ var _shown := Item.NONE # changes once your hands are off the screen
 var _raised := 0.0
 var _pose := Transform3D.IDENTITY
 var _steady := Transform3D.IDENTITY # the pose without any swaying
-var _swing: Array = [] # steps of [how far through, pose, how it speeds up]
+var _elbow := ELBOWS[1]
+var _swing: Array = [] # steps of [how far through, pose, how it speeds up, elbow]
 var _swing_time := 0.0
 var _swing_seconds := 1.0
 var _next_swing := 0
@@ -52,6 +53,7 @@ var _since_swing := 9.0
 var _kick := 0.0 # from firing
 var _dig := 0.9
 var _ram := 0.0 # 1 when your left hand's busy reloading
+var _let_go := 0.0 # 1 when your left hand's out of the way of a swing
 var _put_away: Dictionary[Item, Vector2] = {} # how far you got with reloading each gun
 var _jolt := Vector3.ZERO # knocked about when you're hit
 var _sway := Vector2.ZERO
@@ -144,6 +146,7 @@ func swing(seconds: float) -> void:
 		_next_swing = 0
 	_swing = _swings()[_next_swing % 3]
 	_swing[0][1] = _steady
+	_swing[0][3] = _elbow
 	_next_swing += 1
 	_swing_seconds = seconds
 	_swing_time = 0.0
@@ -218,12 +221,14 @@ func _move(delta: float) -> void:
 		var before := _swing_time
 		_swing_time += delta / _swing_seconds
 		_steady = _sample(_swing, _swing_time)
+		_elbow = _sample_elbow(_swing, _swing_time)
 		if before < STRIKE and _swing_time >= STRIKE:
 			struck.emit()
 		if _swing_time >= 1.0:
 			_swing = []
 			_since_swing = 0.0
 		return
+	_elbow = _elbow.lerp(ELBOWS[1], 1.0 - exp(-13.0 * delta))
 	if is_digging and _shown == Item.SHOVEL:
 		_steady = _steady.interpolate_with(_dig_pose(delta), 1.0 - exp(-16.0 * delta))
 		return
@@ -268,6 +273,12 @@ static func _grip(place: Vector3, point: Vector3, edge: Vector3) -> Transform3D:
 	return Transform3D(Basis(y.cross(z), y, z), place)
 
 
+## The same, with the edge facing the way it would for an arm that comes from `elbow`. A wrist only
+## bends so far, so swings need this to look right. `turn` twists the edge a bit, in degrees.
+static func _reach(place: Vector3, point: Vector3, elbow: Vector3, turn := 0.0) -> Transform3D:
+	return _grip(place, point, (place - elbow).rotated(point.normalized(), deg_to_rad(turn)))
+
+
 func _rest() -> Transform3D:
 	match _shown:
 		Item.SHOVEL: return _grip(Vector3(0.23, -0.3, -0.36), Vector3(-0.42, 0.02, -0.9), Vector3(0.1, 1.0, 0.0))
@@ -280,25 +291,30 @@ func _rest() -> Transform3D:
 
 ## Three swings: from the right, from the left, and down from above.
 func _swings() -> Array:
-	var here := _steady
-	var rest := _rest()
 	return [
-		[[0.0, here, 1.0],
-			[0.24, _grip(Vector3(0.38, -0.1, -0.5), Vector3(0.6, 0.78, 0.18), Vector3(0.1, 0.0, -1.0)), 0.6],
-			[0.4, _grip(Vector3(0.1, -0.12, -0.64), Vector3(-0.12, 0.6, -0.79), Vector3(-0.9, -0.4, -0.1)), 1.6],
-			[0.54, _grip(Vector3(-0.24, -0.26, -0.56), Vector3(-0.9, -0.12, -0.42), Vector3(-0.35, -0.5, 0.7)), 0.7],
-			[1.0, rest, -1.8]],
-		[[0.0, here, 1.0],
-			[0.24, _grip(Vector3(-0.16, -0.1, -0.54), Vector3(-0.8, 0.6, 0.08), Vector3(-0.1, -0.1, -1.0)), 0.6],
-			[0.4, _grip(Vector3(0.1, -0.13, -0.64), Vector3(0.0, 0.62, -0.78), Vector3(0.85, -0.5, -0.25)), 1.6],
-			[0.54, _grip(Vector3(0.36, -0.28, -0.56), Vector3(0.7, -0.1, -0.7), Vector3(0.5, -0.8, 0.2)), 0.7],
-			[1.0, rest, -1.8]],
-		[[0.0, here, 1.0],
-			[0.27, _grip(Vector3(0.24, 0.08, -0.5), Vector3(0.15, 0.8, 0.58), Vector3(-0.05, 0.5, -0.86)), 0.6],
-			[0.42, _grip(Vector3(0.1, -0.1, -0.66), Vector3(-0.12, 0.5, -0.86), Vector3(0.0, -0.86, -0.5)), 1.8],
-			[0.56, _grip(Vector3(0.03, -0.38, -0.56), Vector3(-0.14, -0.6, -0.78), Vector3(0.0, -0.8, 0.6)), 0.7],
-			[1.0, rest, -1.8]],
+		_make_swing([
+			[0.24, Vector3(0.4, -0.08, -0.48), Vector3(0.66, 0.72, 0.24), Vector3(0.44, -0.62, 0.08), 0.0, 0.6],
+			[0.4, Vector3(0.1, -0.3, -0.62), Vector3(-0.06, 0.68, -0.73), Vector3(0.42, -0.48, 0.15), 20.0, 1.6],
+			[0.54, Vector3(-0.22, -0.35, -0.5), Vector3(-0.86, 0.42, -0.3), Vector3(0.36, -0.4, 0.1), 40.0, 0.7]]),
+		_make_swing([
+			[0.24, Vector3(-0.18, -0.18, -0.5), Vector3(-0.86, 0.52, 0.1), Vector3(0.36, -0.6, 0.05), 0.0, 0.6],
+			[0.4, Vector3(0.08, -0.31, -0.62), Vector3(0.06, 0.7, -0.71), Vector3(0.25, -0.5, 0.15), -25.0, 1.6],
+			[0.54, Vector3(0.38, -0.35, -0.5), Vector3(0.8, 0.46, -0.4), Vector3(0.14, -0.5, 0.1), -35.0, 0.7]]),
+		_make_swing([
+			[0.27, Vector3(0.24, 0.04, -0.46), Vector3(0.18, 0.74, 0.65), Vector3(0.42, -0.45, 0.0), 0.0, 0.6],
+			[0.42, Vector3(0.1, -0.2, -0.64), Vector3(-0.06, 0.6, -0.8), Vector3(0.36, -0.24, 0.12), 20.0, 1.8],
+			[0.56, Vector3(0.05, -0.41, -0.58), Vector3(-0.14, 0.02, -0.99), Vector3(0.42, -0.14, 0.1), 25.0, 0.7]]),
 	]
+
+
+## Each step is how far through it is, where your hand is, which way it points, where your elbow is,
+## how far the edge is twisted, and how it speeds up.
+func _make_swing(steps: Array) -> Array:
+	var swing := [[0.0, _steady, 1.0, _elbow]]
+	for step: Array in steps:
+		swing.append([step[0], _reach(step[1], step[2], step[3], step[4]), step[5], step[3]])
+	swing.append([1.0, _rest(), -1.8, ELBOWS[1]])
+	return swing
 
 
 ## Digs: down into the ground, and up again with some dirt.
@@ -339,11 +355,17 @@ func _move_left_hand(delta: float) -> void:
 	if not is_out:
 		return
 	_fists[0].mesh = ROD_FIST if _ram > 0.6 or _shown not in LEFT_FISTS else LEFT_FISTS[_shown]
-	_left_pose = _grip(ELBOWS[0] + Vector3(0.1, -0.1, -0.3), Vector3.UP, Vector3.FORWARD)
+	_let_go = move_toward(_let_go, 1.0 if _swing and _swing_time < 0.7 else 0.0, delta * 7.0)
+	var low := _grip(ELBOWS[0] + Vector3(0.1, -0.1, -0.3), Vector3.UP, Vector3.FORWARD)
+	_left_pose = low
 	if _shown in LEFT_FISTS:
 		var spot := ItemMaker.LEFT_HAND[_shown]
-		var turn := Vector3(-1.0, -0.15, -0.1) if _shown == Item.SHOVEL else Vector3(1.0, 0.0, -0.25)
-		_left_pose = _pose * _grip(Vector3(spot.x, spot.z, -spot.y), Vector3.FORWARD if _shown == Item.SHOVEL else Vector3.DOWN, turn)
+		var place := Vector3(spot.x, spot.z, -spot.y)
+		if _shown == Item.SHOVEL: # a round handle, so it can turn to suit your arm
+			_left_pose = _reach(_pose * place, _pose.basis * Vector3.FORWARD, ELBOWS[0])
+		else:
+			_left_pose = _pose * _grip(place, Vector3.DOWN, Vector3(1.0, 0.0, -0.25))
+		_left_pose = _left_pose.interpolate_with(low, smoothstep(0.0, 1.0, _let_go))
 	if _ram > 0.0:
 		var tip: Vector3 = ItemMaker.MUZZLES[_shown] if _shown in ItemMaker.MUZZLES else Vector3.ZERO
 		var out := 0.05 + 0.17 * (0.5 + 0.5 * cos(done * TAU * 4.0))
@@ -353,11 +375,21 @@ func _move_left_hand(delta: float) -> void:
 
 
 static func _sample(steps: Array, time: float) -> Transform3D:
+	var at := _find_step(steps, time)
+	return (steps[int(at.x) - 1][1] as Transform3D).interpolate_with(steps[int(at.x)][1], at.y)
+
+
+static func _sample_elbow(steps: Array, time: float) -> Vector3:
+	var at := _find_step(steps, time)
+	return (steps[int(at.x) - 1][3] as Vector3).lerp(steps[int(at.x)][3], at.y)
+
+
+## Which step it's on the way to, and how far it's got, from 0 to 1.
+static func _find_step(steps: Array, time: float) -> Vector2:
 	for i in range(1, steps.size()):
 		if time <= steps[i][0]:
-			var through: float = (time - steps[i - 1][0]) / (steps[i][0] - steps[i - 1][0])
-			return (steps[i - 1][1] as Transform3D).interpolate_with(steps[i][1], ease(through, steps[i][2]))
-	return steps[-1][1]
+			return Vector2(i, ease((time - steps[i - 1][0]) / (steps[i][0] - steps[i - 1][0]), steps[i][2]))
+	return Vector2(steps.size() - 1, 1.0)
 
 
 # --- Drawing --------------------------------------------------------------------------
@@ -418,7 +450,7 @@ func _place_arm(side: int) -> void:
 	var hinge: Transform3D = fist.get_meta("hinge")
 	var hand := (_pose if side == 1 else _left_pose) * hold
 	var up := hand.basis.y
-	var to_elbow := (ELBOWS[side] - hand.origin).normalized()
+	var to_elbow := ((_elbow if side == 1 else ELBOWS[0]) - hand.origin).normalized()
 	var bent := up.angle_to(to_elbow)
 	if bent > MOST_BENT:
 		to_elbow = up.slerp(to_elbow, MOST_BENT / bent)
