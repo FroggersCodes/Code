@@ -159,6 +159,7 @@ func _connect_sounds() -> void:
 	flotsam.taken.connect(func(_loot: Loot) -> void: sounds.play("pickup"))
 	discoveries.picked_up.connect(func(find: Find) -> void: sounds.play(find.supply.sound if find.supply else "pickup"))
 	discoveries.found_treasure.connect(func() -> void: sounds.play("treasure"))
+	discoveries.hit_chest.connect(func(where: Vector3) -> void: sounds.play_at("chop", where, 1.0, 0.75))
 	discoveries.burnt.connect(func() -> void: sounds.play("sizzle"))
 	player.splashed.connect(func() -> void: sounds.play("splash"))
 	player.dug.connect(func() -> void: sounds.play("dig"))

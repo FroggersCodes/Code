@@ -4,6 +4,7 @@ extends Node3D
 ## skull on a stake for each threat level. The hole gets bigger as you dig, and stays when you stop.
 
 signal disturbed(treasure: Treasure) # you've woken its guardians
+signal hit_chest(where: Vector3) # your shovel has reached the lid
 signal dug_up(treasure: Treasure)
 
 const DIG_SECONDS := 2.6
@@ -128,6 +129,7 @@ func _dig_to(depth: float) -> void:
 			var you := _way_to_you()
 			_chest.rotation.y = atan2(you.x, you.z) # so you can see the gold
 			_chest.show()
+			hit_chest.emit(global_position)
 		_chest.position.y = remap(depth, STRIKES_WOOD, 1.0, -0.84, -0.5)
 
 

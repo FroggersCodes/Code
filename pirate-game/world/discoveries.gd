@@ -4,6 +4,7 @@ extends Node3D
 ## the stone circle and the volcano.
 
 signal disturbed(treasure: Treasure) # you've woken what's guarding it
+signal hit_chest(where: Vector3)
 signal found_treasure
 signal picked_up(find: Find)
 signal burnt # you touched the lava
@@ -77,6 +78,7 @@ func refresh() -> void:
 		treasure.island = island
 		treasure.transform = island.global_transform * island.lying_at(scroll.spot.x, scroll.spot.z)
 		treasure.disturbed.connect(disturbed.emit)
+		treasure.hit_chest.connect(hit_chest.emit)
 		treasure.dug_up.connect(_on_dug_up)
 		_treasures.append(treasure)
 		add_child(treasure)

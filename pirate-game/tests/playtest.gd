@@ -500,7 +500,7 @@ func treasure() -> void:
 		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "an easy treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
 		_check(captain.scrolls.is_empty(), "digging it up uses the scroll")
 	_check(found.size() == 7, "treasure can be on any of the 7 wild islands")
-	_check_heard(["dig", "treasure", "coins", "rumble", "toll", "bones"])
+	_check_heard(["dig", "chop", "treasure", "coins", "rumble", "toll", "bones"])
 
 
 ## Fights the skeletons that guard treasure: swinging, blocking, shooting, burning, running
@@ -597,6 +597,7 @@ func guardians() -> void:
 	main.player.go_ashore(main.ship.position + Vector3.UP * 3.0, 0.0)
 	await _wait(5)
 	_check(not ambush.is_on() and not chest.is_safe and captain.scrolls.size() == 1, "they go back to sleep if you run away, and you keep the scroll")
+	_check(not chest.get_node("Hole").visible and chest.get_node("Mound").position.y == 0.0, "and the treasure is buried again")
 	await _wait(60)
 	_check(get_nodes_in_group("guardians").is_empty(), "nobody's left behind")
 	main.player.go_ashore(spot + Vector3.UP * 0.5, 0.0)
