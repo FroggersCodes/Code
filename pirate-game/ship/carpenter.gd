@@ -24,16 +24,20 @@ func set_up(ship: Ship, captain: Captain) -> void:
 	_captain = captain
 
 
-## `can_ask` is true when you're aboard and able to give orders.
-func update(can_ask: bool, delta: float) -> void:
-	if can_ask and Input.is_action_just_pressed("repair"):
-		if is_busy:
-			stop()
-		elif can_mend():
-			is_busy = true
-			began.emit()
-		else:
-			finished.emit(_report())
+## Gets them started, or tells them to stop.
+func ask() -> void:
+	if is_busy:
+		stop()
+	elif can_mend():
+		is_busy = true
+		began.emit()
+	else:
+		finished.emit(_report())
+
+
+func update(delta: float) -> void:
+	_ship.is_mending = is_busy
+	_ship.could_mend = is_needed() and can_mend()
 	if not is_busy:
 		return
 	# One of them hammers while another one sews.
@@ -47,6 +51,7 @@ func update(can_ask: bool, delta: float) -> void:
 
 func stop() -> void:
 	is_busy = false
+	_ship.is_mending = false
 	_ship.put_to_work(false)
 
 

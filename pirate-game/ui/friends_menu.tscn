@@ -1,0 +1,329 @@
+[gd_scene format=3 uid="uid://chcu1k26l4hm4"]
+
+[ext_resource type="Script" path="res://ui/friends_menu.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
+
+[node name="FriendsMenu" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.06, 0.08, 0.6)
+
+[node name="Panel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(860, 560)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = -280.0
+offset_right = 430.0
+offset_bottom = 280.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Rows" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Play with friends"
+
+[node name="Columns" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 30
+
+[node name="You" type="VBoxContainer" parent="Panel/Rows/Columns"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Picture" type="SubViewportContainer" parent="Panel/Rows/Columns/You"]
+custom_minimum_size = Vector2(230, 300)
+layout_mode = 2
+size_flags_vertical = 3
+stretch = true
+
+[node name="Viewport" type="SubViewport" parent="Panel/Rows/Columns/You/Picture"]
+own_world_3d = true
+transparent_bg = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(230, 300)
+render_target_update_mode = 4
+
+[node name="Camera" type="Camera3D" parent="Panel/Rows/Columns/You/Picture/Viewport"]
+transform = Transform3D(1, 0, 0, 0, 0.9986, 0.0523, 0, -0.0523, 0.9986, 0, 1.12, 3.9)
+fov = 30.0
+current = true
+
+[node name="Sun" type="OmniLight3D" parent="Panel/Rows/Columns/You/Picture/Viewport"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 2.7, 2.4)
+light_color = Color(1, 0.9, 0.76, 1)
+light_energy = 2.4
+omni_range = 9.0
+
+[node name="Glow" type="OmniLight3D" parent="Panel/Rows/Columns/You/Picture/Viewport"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 1.7, -1.6)
+light_color = Color(0.6, 0.8, 1, 1)
+light_energy = 1.6
+omni_range = 7.0
+
+[node name="Stand" type="Node3D" parent="Panel/Rows/Columns/You/Picture/Viewport"]
+unique_name_in_owner = true
+
+[node name="Look" type="HBoxContainer" parent="Panel/Rows/Columns/You"]
+layout_mode = 2
+
+[node name="Before" type="Button" parent="Panel/Rows/Columns/You/Look"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "The look before this one"
+text = "<"
+
+[node name="LookTitle" type="Label" parent="Panel/Rows/Columns/You/Look"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "Change your look"
+size_flags_horizontal = 3
+horizontal_alignment = 1
+
+[node name="After" type="Button" parent="Panel/Rows/Columns/You/Look"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "The next look"
+text = ">"
+
+[node name="NameTitle" type="Label" parent="Panel/Rows/Columns/You"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "What friends call you"
+
+[node name="Name" type="LineEdit" parent="Panel/Rows/Columns/You"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 16
+
+[node name="Game" type="VBoxContainer" parent="Panel/Rows/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Alone" type="VBoxContainer" parent="Panel/Rows/Columns/Game"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HostTitle" type="Label" parent="Panel/Rows/Columns/Game/Alone"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Let friends join you"
+
+[node name="HostNote" type="Label" parent="Panel/Rows/Columns/Game/Alone"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "Up to four captains can sail the same sea, each with a ship of their own. You all keep your own gold."
+autowrap_mode = 2
+
+[node name="Host" type="Button" parent="Panel/Rows/Columns/Game/Alone"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Start a game for friends"
+
+[node name="Line" type="HSeparator" parent="Panel/Rows/Columns/Game/Alone"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="JoinTitle" type="Label" parent="Panel/Rows/Columns/Game/Alone"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Join a friend"
+
+[node name="Nearby" type="VBoxContainer" parent="Panel/Rows/Columns/Game/Alone"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Nobody" type="Label" parent="Panel/Rows/Columns/Game/Alone"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "Looking for games on your Wi-Fi..."
+
+[node name="CodeRow" type="HBoxContainer" parent="Panel/Rows/Columns/Game/Alone"]
+layout_mode = 2
+
+[node name="Code" type="LineEdit" parent="Panel/Rows/Columns/Game/Alone/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Or type the code they gave you"
+max_length = 80
+clear_button_enabled = true
+
+[node name="Join" type="Button" parent="Panel/Rows/Columns/Game/Alone/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Join"
+
+[node name="Knocking" type="VBoxContainer" parent="Panel/Rows/Columns/Game"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="KnockTitle" type="Label" parent="Panel/Rows/Columns/Game/Knocking"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Knocking..."
+
+[node name="KnockNote" type="Label" parent="Panel/Rows/Columns/Game/Knocking"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "If nothing happens, check that their game is still open and that you both have the same version."
+autowrap_mode = 2
+
+[node name="Cancel" type="Button" parent="Panel/Rows/Columns/Game/Knocking"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Never mind"
+
+[node name="Together" type="VBoxContainer" parent="Panel/Rows/Columns/Game"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="CrewTitle" type="Label" parent="Panel/Rows/Columns/Game/Together"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Who's here"
+
+[node name="Crew" type="VBoxContainer" parent="Panel/Rows/Columns/Game/Together"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Invite" type="VBoxContainer" parent="Panel/Rows/Columns/Game/Together"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Line" type="HSeparator" parent="Panel/Rows/Columns/Game/Together/Invite"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="InviteTitle" type="Label" parent="Panel/Rows/Columns/Game/Together/Invite"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Invite friends"
+
+[node name="HomeText" type="Label" parent="Panel/Rows/Columns/Game/Together/Invite"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = "Friends on your Wi-Fi can see your game already. If they can't, give them this code:"
+autowrap_mode = 2
+
+[node name="HomeRow" type="HBoxContainer" parent="Panel/Rows/Columns/Game/Together/Invite"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HomeCode" type="Label" parent="Panel/Rows/Columns/Game/Together/Invite/HomeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 20
+text = "anchor pearl otter raven"
+size_flags_horizontal = 3
+
+[node name="CopyHome" type="Button" parent="Panel/Rows/Columns/Game/Together/Invite/HomeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy"
+
+[node name="OutsideText" type="Label" parent="Panel/Rows/Columns/Game/Together/Invite"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
+theme_override_font_sizes/font_size = 16
+text = ""
+autowrap_mode = 2
+
+[node name="OutsideRow" type="HBoxContainer" parent="Panel/Rows/Columns/Game/Together/Invite"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OutsideCode" type="Label" parent="Panel/Rows/Columns/Game/Together/Invite/OutsideRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 20
+text = "anchor pearl otter raven"
+size_flags_horizontal = 3
+
+[node name="CopyOutside" type="Button" parent="Panel/Rows/Columns/Game/Together/Invite/OutsideRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy"
+
+[node name="Outside" type="Button" parent="Panel/Rows/Columns/Game/Together/Invite"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ask my router"
+
+[node name="Gap" type="Control" parent="Panel/Rows/Columns/Game/Together"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Leave" type="Button" parent="Panel/Rows/Columns/Game/Together"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stop hosting"
+
+[node name="Bottom" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+
+[node name="Problem" type="Label" parent="Panel/Rows/Bottom"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.45, 1)
+theme_override_font_sizes/font_size = 16
+text = ""
+autowrap_mode = 2
+size_flags_horizontal = 3
+
+[node name="Close" type="Button" parent="Panel/Rows/Bottom"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Back"

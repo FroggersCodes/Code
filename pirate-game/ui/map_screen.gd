@@ -8,6 +8,8 @@ const CARD := Rect2(660, 28, 492, 192)
 const LOW_CARD := 142.0 # how high they are when there are four of them
 const EMBER := Color("b4440f")
 
+var party: Party # so that your friends are on it too
+
 var _world: World
 var _captain: Captain
 var _you := Vector3.ZERO
@@ -47,6 +49,15 @@ func open(world: World, captain: Captain, you: Vector3, bearing: float, ship: Ve
 			var island := world.island_named(_delves[i].island if i < _delves.size() else captain.scrolls[i - _delves.size()].island)
 			_show_land(land, _card_map(_card(i)), island.position, island.chart_width())
 	_unfold()
+
+
+## The game doesn't stop while you're reading if there are friends about, so this keeps up with it.
+func move_to(you: Vector3, bearing: float, ship: Vector3, aboard: bool) -> void:
+	_you = you
+	_your_bearing = bearing
+	_your_ship = ship
+	_aboard = aboard
+	_marks.queue_redraw()
 
 
 func _show_land(land: ColorRect, where: Rect2, center: Vector3, width: float) -> void:
@@ -113,6 +124,12 @@ func _draw_marks() -> void:
 			_draw_burning_ship(gate)
 	if not _aboard:
 		_draw_boat(_on_chart(_your_ship))
+	for mate in party.mates:
+		if mate.is_known:
+			var at := _on_chart(mate.whereabouts())
+			_marks.draw_circle(at, 5.0, PAPER)
+			_marks.draw_circle(at, 4.0, BLUE)
+			_write_middle(mate.called, at + Vector2(0, -9), 14, BLUE)
 	_draw_arrow(_on_chart(_you), 11.0, _your_bearing)
 
 	for i in _delves.size():

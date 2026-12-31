@@ -1,7 +1,7 @@
 class_name PaperScreen
 extends Control
 ## Something written on an old piece of paper: the sea chart, the map of the dungeon, or the list of
-## what you brought out of it. The game waits while you read. E, M or Esc puts it away.
+## what you brought out of it. The game waits while you read, if you're alone. E, M or Esc puts it away.
 ##
 ## The scene needs a Page for the paper and a Marks on top of it for the ink.
 
@@ -23,7 +23,7 @@ func _ready() -> void:
 
 
 func _unfold() -> void:
-	get_tree().paused = true
+	get_tree().paused = not Party.together # friends don't have to wait for you
 	show()
 	_marks.queue_redraw()
 

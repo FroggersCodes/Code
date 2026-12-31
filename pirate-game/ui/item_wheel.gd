@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 			show()
 		return
 	_open_for += delta / Engine.time_scale
-	Engine.time_scale = lerpf(1.0, SLOW, smoothstep(0.08, TAP, _open_for))
+	Engine.time_scale = lerpf(1.0, SLOW, smoothstep(0.08, TAP, _open_for)) if not Party.together else 1.0
 	queue_redraw()
 	if not Input.is_action_pressed("items"):
 		_let_go()

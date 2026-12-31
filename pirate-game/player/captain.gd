@@ -12,7 +12,11 @@ const CANNONBALLS: Supply = preload("res://loot/supplies/cannonballs.tres")
 const WOOD: Supply = preload("res://loot/supplies/wood.tres")
 const SAILCLOTH: Supply = preload("res://loot/supplies/sailcloth.tres")
 const SUPPLIES: Array[Supply] = [CANNONBALLS, WOOD, SAILCLOTH]
+const FIRST_NAMES: Array[String] = ["Salty", "Stormy", "Rusty", "Lucky", "One-Eyed", "Mad", "Barnacle", "Grim", "Peg-Leg", "Old", "Quick", "Silver"]
+const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", "Hook", "Wren", "Flint", "Teach", "Pike", "Gale", "Crow"]
 
+@export var nickname := "" # what your friends call you
+@export var look := 0 # which face and clothes they see you with
 @export var gold := 30
 @export var home := "" # the village you last tied up at
 @export var met_castaway := false # the first visit gets you a free scroll
@@ -58,6 +62,9 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 	for supply in SUPPLIES: # or any of these
 		if supply not in captain.supplies:
 			captain.supplies[supply] = supply.to_start
+	if captain.nickname == "": # or a name
+		captain.nickname = "%s %s" % [FIRST_NAMES.pick_random(), LAST_NAMES.pick_random()]
+		captain.look = randi() % Person.LOOKS[Person.Kind.CAPTAIN]
 	return captain
 
 

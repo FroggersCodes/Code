@@ -26,6 +26,7 @@ enum Look { CHEST, CRATE, BOTTLE, PLANKS, CANVAS, SCROLL }
 
 var good: Good # the one that's in this crate
 var was_spotted := false # your lookout has called it out
+var id := "" # so that friends' games know which one it is
 
 var _gulls: Flock
 var _body: MeshInstance3D

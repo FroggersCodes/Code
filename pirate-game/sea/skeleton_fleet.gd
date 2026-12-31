@@ -23,6 +23,8 @@ const DAWN := 5.6
 
 ## Asks whether anybody still needs the scroll to a dungeon.
 var is_wanted := func(_delve: Delve) -> bool: return true
+## Asks whether you do.
+var is_needed := func(_delve: Delve) -> bool: return true
 
 var _ships: Array[SkeletonShip] = []
 var _weather: Weather
@@ -44,6 +46,11 @@ func set_up(world: World, weather: Weather) -> void:
 		_ships.append(ship)
 
 
+## Every ship, even the ones at the bottom of the sea.
+func everyone() -> Array[SkeletonShip]:
+	return _ships
+
+
 ## The ships that are still afloat.
 func ships() -> Array[Ship]:
 	var afloat: Array[Ship] = []
@@ -63,52 +70,83 @@ func hunter(prey: Ship) -> SkeletonShip:
 	return closest
 
 
-## `targets` is every ship they're allowed to go after.
-func update(targets: Array[Ship], world: World, ocean: Ocean, battle: Battle, flotsam: Flotsam, delta: float) -> void:
+## `targets` is every ship they're allowed to go after, and `eyes` is where everyone's looking from.
+func update(targets: Array[Ship], eyes: PackedVector3Array, world: World, ocean: Ocean, battle: Battle, flotsam: Flotsam, delta: float) -> void:
 	targets = targets.filter(_is_out_at_sea)
 	for ship in _ships:
 		if not ship.visible:
-			_waiting[ship.patrol] -= delta
-			if _waiting[ship.patrol] <= 0.0 and _is_time_for(ship.patrol):
+			_waiting[ship.patrol] = _waiting.get(ship.patrol, 0.0) - delta
+			if not ship.is_copy and _waiting[ship.patrol] <= 0.0 and _is_time_for(ship.patrol):
 				if ship.patrol.only_at_night:
-					_raise(ship, world)
+					_raise(ship, eyes, world, flotsam)
 				else:
-					_bring_back(ship, world)
+					_bring_back(ship, eyes, world, flotsam)
 			continue
-		if ship.mood == SkeletonShip.Mood.RISE:
-			if ship.rise(delta):
-				ship.mood = SkeletonShip.Mood.PATROL
-		elif ship.mood == SkeletonShip.Mood.PATROL and not _is_time_for(ship.patrol):
-			ship.mood = SkeletonShip.Mood.DIVE
-			went_under.emit(ship)
-		elif ship.mood == SkeletonShip.Mood.DIVE:
-			ship.sink(delta * 1.8)
-			if ship.is_under_water():
-				ship.hide()
-				_waiting[ship.patrol] = 0.0
-		elif ship.mood == SkeletonShip.Mood.SINK:
-			ship.sink(delta)
-			if ship.is_under_water():
-				ship.hide()
-				_waiting[ship.patrol] = ship.patrol.minutes_until_back * 60.0
-		elif ship.hull <= 0.0:
-			ship.mood = SkeletonShip.Mood.SINK
-			_spill(ship, flotsam)
-			sunk.emit(ship)
-		else:
-			ship.wind_help = SkeletonShip.HASTE * _weather.push(ship)
-			ship.think(targets, world, battle, delta)
+		match ship.mood:
+			SkeletonShip.Mood.RISE:
+				if ship.rise(delta) and not ship.is_copy:
+					_become(ship, SkeletonShip.Mood.PATROL, flotsam)
+			SkeletonShip.Mood.DIVE, SkeletonShip.Mood.SINK:
+				var is_diving := ship.mood == SkeletonShip.Mood.DIVE
+				ship.sink(delta * (1.8 if is_diving else 1.0))
+				if ship.is_under_water():
+					ship.hide()
+					_waiting[ship.patrol] = 0.0 if is_diving else ship.patrol.minutes_until_back * 60.0
+			_:
+				if ship.is_copy:
+					ship.rise(delta) # in case the host's got there first
+				elif ship.mood == SkeletonShip.Mood.PATROL and not _is_time_for(ship.patrol):
+					_become(ship, SkeletonShip.Mood.DIVE, flotsam)
+				elif ship.hull <= 0.0:
+					_become(ship, SkeletonShip.Mood.SINK, flotsam)
+				else:
+					ship.wind_help = SkeletonShip.HASTE * _weather.push(ship)
+					ship.think(targets, world, battle, delta)
 		ship.float_on(ocean, delta)
 
 
-## Sends out a new ship, but not where you'd see it appear out of nowhere.
-func _bring_back(ship: SkeletonShip, world: World) -> void:
-	var spot := ship.patrol.random_spot(world)
-	if World.flat_distance(spot, get_viewport().get_camera_3d().global_position) < OUT_OF_SIGHT:
+## Everything that happens when a ship starts coming up, going down or sinking.
+func _become(ship: SkeletonShip, mood: SkeletonShip.Mood, flotsam: Flotsam) -> void:
+	ship.mood = mood
+	match mood:
+		SkeletonShip.Mood.RISE:
+			ship.start_deep()
+			ship.show()
+			rose.emit(ship)
+		SkeletonShip.Mood.DIVE:
+			went_under.emit(ship)
+		SkeletonShip.Mood.SINK:
+			_spill(ship, flotsam)
+			sunk.emit(ship)
+		_:
+			ship.show()
+
+
+## Does what the host says a ship is doing, or -1 when it isn't there. `is_news` is true the first time
+## you hear about it, when none of it has just happened.
+func follow(ship: SkeletonShip, mood: int, after: Ship, flotsam: Flotsam, is_news: bool) -> void:
+	var is_going := ship.mood in [SkeletonShip.Mood.DIVE, SkeletonShip.Mood.SINK]
+	var has_seen_someone := mood == SkeletonShip.Mood.HUNT and after != ship.prey and after != null and not after is MerchantShip
+	ship.prey = after
+	if is_news or mood < 0:
+		if is_news or not is_going: # otherwise let it finish sinking
+			ship.visible = mood >= 0
+			ship.mood = maxi(mood, 0) as SkeletonShip.Mood
 		return
-	ship.mood = SkeletonShip.Mood.PATROL
+	if mood != ship.mood or not ship.visible and not is_going:
+		_become(ship, mood as SkeletonShip.Mood, flotsam)
+	if has_seen_someone:
+		ship.noticed_you.emit()
+
+
+## Sends out a new ship, but not where anyone would see it appear out of nowhere.
+func _bring_back(ship: SkeletonShip, eyes: PackedVector3Array, world: World, flotsam: Flotsam) -> void:
+	var spot := ship.patrol.random_spot(world)
+	for eye in eyes:
+		if World.flat_distance(spot, eye) < OUT_OF_SIGHT:
+			return
 	ship.place(spot, randf() * TAU)
-	ship.show()
+	_become(ship, SkeletonShip.Mood.PATROL, flotsam)
 
 
 func _is_time_for(patrol: SkeletonPatrol) -> bool:
@@ -117,9 +155,12 @@ func _is_time_for(patrol: SkeletonPatrol) -> bool:
 	return patrol.carries == null or is_wanted.call(patrol.carries)
 
 
-## Comes up from the bottom, and where you can see it if you're anywhere near.
-func _raise(ship: SkeletonShip, world: World) -> void:
-	var eye := get_viewport().get_camera_3d().global_position
+## Comes up from the bottom, and where somebody can see it if they're anywhere near.
+func _raise(ship: SkeletonShip, eyes: PackedVector3Array, world: World, flotsam: Flotsam) -> void:
+	var eye := eyes[0]
+	for other in eyes: # whoever's closest
+		if World.flat_distance(other, ship.patrol.position) < World.flat_distance(eye, ship.patrol.position):
+			eye = other
 	var best := ship.patrol.random_spot(world)
 	for attempt in 30:
 		var spot := ship.patrol.random_spot(world)
@@ -127,10 +168,7 @@ func _raise(ship: SkeletonShip, world: World) -> void:
 			best = spot
 	var on := ship.patrol.next_spot(best, world) - best
 	ship.place(best, atan2(-on.x, -on.z))
-	ship.start_deep()
-	ship.mood = SkeletonShip.Mood.RISE
-	ship.show()
-	rose.emit(ship)
+	_become(ship, SkeletonShip.Mood.RISE, flotsam)
 
 
 func _is_out_at_sea(ship: Ship) -> bool:
@@ -145,7 +183,7 @@ func _spill(ship: SkeletonShip, flotsam: Flotsam) -> void:
 	chest.gold_min = ship.patrol.gold_min
 	chest.gold_max = ship.patrol.gold_max
 	flotsam.drop(chest, ship.position)
-	if ship.patrol.carries:
+	if ship.patrol.carries and is_needed.call(ship.patrol.carries): # friends get their own
 		var scroll: Loot = scroll_scene.instantiate()
 		scroll.opens = ship.patrol.carries
 		flotsam.drop(scroll, ship.position + ship.forward().cross(Vector3.UP) * 8.0)

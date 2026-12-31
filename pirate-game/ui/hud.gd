@@ -68,9 +68,9 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 
 
 ## Says that R mends the ship. Only when it needs it.
-func show_mending(carpenter: Carpenter) -> void:
-	%Mend.visible = carpenter.is_busy or carpenter.is_needed() and carpenter.can_mend()
-	%MendText.text = "Mending..." if carpenter.is_busy else "Mend the ship"
+func show_mending(ship: Ship) -> void:
+	%Mend.visible = ship.is_mending or ship.could_mend
+	%MendText.text = "Mending..." if ship.is_mending else "Mend the ship"
 
 
 func show_wind(wind: Vector2, ship: Ship, tailwind: float) -> void:
@@ -136,6 +136,37 @@ func show_captain(captain: Captain) -> void:
 		var left := captain.supplies[supply]
 		_counts[supply].text = str(left)
 		_counts[supply].add_theme_color_override("font_color", PLAIN if left > 0 else BAD)
+
+
+## Your friends' names, and how they're doing. They go under whatever else is in that corner.
+func show_friends(mates: Array[Mate]) -> void:
+	%Crew.position.y = _ship_status.position.y
+	for above: Control in [_ship_status, %HealthStatus]:
+		if above.visible:
+			%Crew.position.y += above.get_combined_minimum_size().y + 12.0
+	if %Crew.get_child_count() != mates.size() * 2:
+		for each in %Crew.get_children():
+			%Crew.remove_child(each)
+			each.queue_free()
+		for mate in mates:
+			var called := Label.new()
+			called.add_theme_color_override("font_outline_color", Color(0.045, 0.105, 0.135, 0.85))
+			called.add_theme_constant_override("outline_size", 6)
+			called.add_theme_font_size_override("font_size", 16)
+			%Crew.add_child(called)
+			var bar := ProgressBar.new()
+			bar.show_percentage = false
+			bar.custom_minimum_size = Vector2(90, 8)
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			%Crew.add_child(bar)
+	for i in mates.size():
+		var called: Label = %Crew.get_child(i * 2)
+		called.text = mates[i].called
+		called.modulate.a = 1.0 if mates[i].place != Mate.Place.AWAY else 0.5
+		var bar: ProgressBar = %Crew.get_child(i * 2 + 1)
+		bar.value = mates[i].health if mates[i].is_standing() else 0.0
+		bar.self_modulate = GOOD if mates[i].health > 35.0 else BAD
 
 
 ## What you've got so far on a trip into the mountain. Pass null when you're not on one.

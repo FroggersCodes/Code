@@ -6,6 +6,8 @@ extends Node3D
 
 signal rebuilt
 signal hammered(where: Vector3) # one of the crew is nailing something down
+signal copy_hurt(amount: float, by: Ship) # it's a friend's computer that needs to know
+signal copy_torn(by: Ship)
 
 enum Crew { NONE, SAILORS, SKELETONS }
 
@@ -18,6 +20,10 @@ const MOST_TORN := 5.0
 const SLOWED := 0.06 # how much of its speed a ship loses with every hole in its sails
 const WAKE_SECONDS := 5.0
 const WAKE_POINTS := 16
+## What tell() says, in order: where it is, which way it faces and moves, how fast, how fast it's turning,
+## its sails, its rudder, the holes in the sails, its hull, and how often it's been put somewhere new.
+const NEWS: Array[Track.Kind] = [Track.Kind.GLIDES, Track.Kind.GLIDES, Track.Kind.TURNS, Track.Kind.TURNS, Track.Kind.GLIDES,
+		Track.Kind.GLIDES, Track.Kind.GLIDES, Track.Kind.GLIDES, Track.Kind.STEPS, Track.Kind.GLIDES, Track.Kind.JUMPS]
 
 @export var type: ShipType:
 	set(value):
@@ -61,6 +67,17 @@ var anchored := false
 var wake: Array[Vector3] = [] # x, z and age in seconds of points behind the ship
 var people: Array[Person] = []
 var hit_by: Array[Ship] = [] # everyone who has damaged it
+## True when a friend's computer runs it, and this one only draws it.
+var is_copy := false
+var places := 0 # how many times it's been put somewhere new
+var moored_at: Village
+var berth := 0 # which one, when several ships are tied up there
+
+# What the crew's busy with. Whoever owns the ship keeps these right, so friends aboard can see them.
+var loading: Array[float] = [0.0, 0.0] # seconds until the guns on the left and on the right are ready
+var balls := 0 # cannonballs left
+var is_mending := false
+var could_mend := false # something's badly broken, and they've got something to fix it with
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _turn := 0.0
@@ -113,29 +130,41 @@ func guns() -> int:
 
 
 func hurt(amount: float, by: Ship = null) -> void:
-	hull = maxf(hull - amount, 0.0)
 	if by and by not in hit_by:
 		hit_by.append(by)
+	if is_copy:
+		copy_hurt.emit(amount, by)
+	else:
+		hull = maxf(hull - amount, 0.0)
 
 
 ## Puts another hole in the sails.
-func tear() -> void:
-	torn = minf(torn + 1.0, MOST_TORN)
+func tear(by: Ship = null) -> void:
+	if is_copy:
+		copy_torn.emit(by)
+	else:
+		torn = minf(torn + 1.0, MOST_TORN)
 
 
-## The crew steps aside when you walk up to them. `feet` is where you are on deck.
-func make_way(feet: Vector3, delta: float) -> void:
+## Where you step off onto the pier, or over the side into a rowing boat.
+func gangway() -> Vector3:
+	return model.gangway * Vector3(-1.0 if berth % 2 == 1 else 1.0, 1.0, 1.0)
+
+
+## The crew steps aside when somebody walks up to them. `feet` is where everyone is on deck.
+func make_way(feet: PackedVector3Array, delta: float) -> void:
 	for i in people.size():
 		if i >= model.crew_spots.size() or people[i].pose == Person.Pose.STEER:
 			continue
 		var wanted := model.crew_spots[i]
 		if people[i].pose == Person.Pose.HAMMER:
 			wanted = model.at_the_rail(wanted)
-		var away := (wanted - feet) * Vector3(1, 0, 1)
-		if away.length() < 0.85:
-			wanted = feet + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * 0.85
-			wanted = model.keep_on_deck(wanted, 0.25)
-			wanted.y = model.floor_at(wanted)
+		for foot in feet:
+			var away := (wanted - foot) * Vector3(1, 0, 1)
+			if away.length() < 0.85:
+				wanted = foot + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * 0.85
+				wanted = model.keep_on_deck(wanted, 0.25)
+				wanted.y = model.floor_at(wanted)
 		people[i].position = people[i].position.lerp(wanted, 1.0 - exp(-7.0 * delta))
 
 
@@ -173,13 +202,21 @@ static func push_apart(a: Ship, b: Ship) -> float:
 		return 0.0
 	var out := gap.normalized() if gap.length() > 0.01 else (a.position - b.position).normalized()
 	var impact := maxf((b.velocity() - a.velocity()).dot(out), 0.0)
-	var share := 0.0 if a.anchored else 1.0 if b.anchored else 0.5 # a moored ship stays where it is
-	a.position += out * overlap * share
-	b.position -= out * overlap * (1.0 - share)
+	# A moored ship stays where it is. If a friend's computer runs one of them, it does its own half.
+	a.position += out * overlap * (0.0 if a.anchored else 1.0 if b.anchored or b.is_copy else 0.5)
+	b.position -= out * overlap * (0.0 if b.anchored and not a.anchored else 1.0 if a.anchored or a.is_copy else 0.5)
 	if impact > 1.0:
 		a.speed *= 0.5
 		b.speed *= 0.5
 	return impact
+
+
+## A whole ship tied up at a village.
+func moor(village: Village, at_berth: int) -> void:
+	place(village.berth(type, at_berth), village.berth_heading())
+	moored_at = village
+	berth = at_berth
+	anchored = true
 
 
 ## A whole, stationary ship at a new place. Heading 0 faces -Z.
@@ -194,9 +231,37 @@ func place(where: Vector3, new_heading: float) -> void:
 	rudder = 0.0
 	speed = 0.0
 	anchored = false
+	moored_at = null
 	hit_by.clear()
 	_sunk = 0.0
 	wake.clear()
+	places += 1
+
+
+# --- Sharing it with friends ----------------------------------------------------------
+
+## Everything a friend's computer needs to draw this ship, as a row of numbers for a Track.
+func tell() -> PackedFloat32Array:
+	return PackedFloat32Array([position.x, position.z, heading, _course, speed, _turn, sails, rudder, torn, hull, places])
+
+
+## Does what a friend's computer says this ship is doing.
+func copy(row: PackedFloat32Array) -> void:
+	position.x = row[0]
+	position.z = row[1]
+	heading = row[2]
+	_course = row[3]
+	speed = row[4]
+	_turn = row[5]
+	sails = clampf(row[6], 0.0, 1.0)
+	rudder = clampf(row[7], -1.0, 1.0)
+	torn = row[8]
+	hull = row[9]
+	if places != int(row[10]):
+		places = int(row[10])
+		hit_by.clear()
+		wake.clear()
+		_sunk = 0.0
 
 
 func forward() -> Vector3:

@@ -3,6 +3,8 @@ extends Node3D
 ## Fires cannons, and looks after every cannonball until it hits something.
 
 signal fired(where: Vector3)
+## A cannon on a ship this computer looks after has gone off. `muzzle` is measured in the ship's own space.
+signal launched(ship: Ship, muzzle: Vector3, velocity: Vector3, damage: float)
 signal splashed(where: Vector3)
 signal hit(ship: Ship, where: Vector3, shooter: Ship)
 signal ripped(ship: Ship, where: Vector3) # a ball went through a sail
@@ -30,6 +32,9 @@ class Ball:
 	var damage := 0.0
 	var through: Array[Ship] = [] # whose sails it's been through
 
+
+## Asks whether this computer gets to say what a ball from one ship does to another.
+var decides := func(_shooter: Ship, _target: Ship) -> bool: return true
 
 var _shots: Array[Shot] = []
 var _balls: Array[Ball] = []
@@ -84,14 +89,32 @@ func clear() -> void:
 	_shots.clear()
 
 
+## Takes away everything a ship has fired, because it's leaving.
+func forget(ship: Ship) -> void:
+	_shots = _shots.filter(func(shot: Shot) -> bool: return shot.ship != ship)
+	for ball: Ball in _balls.duplicate():
+		ball.through.erase(ship)
+		if ball.shooter == ship:
+			_balls.erase(ball)
+			ball.node.queue_free()
+
+
 func _fire(shot: Shot) -> void:
 	if not is_instance_valid(shot.ship) or shot.ship.hull <= 0.0:
 		return
 	var from := shot.ship.to_global(shot.muzzle)
+	var velocity := _aim(from, shot.target + shot.target_velocity * -shot.wait, shot.target_velocity, shot.spread)
+	launch(shot.ship, shot.muzzle, velocity, shot.damage)
+	launched.emit(shot.ship, shot.muzzle, velocity, shot.damage)
+
+
+## Sends one ball on its way. `muzzle` is measured in the ship's own space.
+func launch(ship: Ship, muzzle: Vector3, velocity: Vector3, damage: float) -> void:
+	var from := ship.to_global(muzzle)
 	var ball := Ball.new()
-	ball.velocity = _launch(from, shot.target + shot.target_velocity * -shot.wait, shot.target_velocity, shot.spread)
-	ball.shooter = shot.ship
-	ball.damage = shot.damage
+	ball.velocity = velocity
+	ball.shooter = ship
+	ball.damage = damage
 	ball.node = MeshInstance3D.new()
 	ball.node.mesh = _ball_mesh
 	ball.node.position = from
@@ -102,7 +125,7 @@ func _fire(shot: Shot) -> void:
 
 
 ## The speed and direction that makes a ball come down on a target.
-func _launch(from: Vector3, target: Vector3, target_velocity: Vector3, spread: float) -> Vector3:
+func _aim(from: Vector3, target: Vector3, target_velocity: Vector3, spread: float) -> Vector3:
 	var aim := target
 	for i in 3: # where will they be by the time it gets there?
 		aim = target + target_velocity * World.flat_distance(from, aim) / (SPEED * 0.97)
@@ -121,12 +144,16 @@ func _has_landed(ball: Ball, ships: Array[Ship], world: World, ocean: Ocean) -> 
 	for ship in ships:
 		if ship != ball.shooter and ship.is_hit_by(where):
 			Burst.splinters(self, where, -ball.velocity.normalized())
-			ship.hurt(ball.damage, ball.shooter)
+			if decides.call(ball.shooter, ship):
+				ship.hurt(ball.damage, ball.shooter)
+			elif ball.shooter not in ship.hit_by:
+				ship.hit_by.append(ball.shooter)
 			hit.emit(ship, where, ball.shooter)
 			return true
 		if ship != ball.shooter and ship not in ball.through and ship.is_sail_at(where):
 			ball.through.append(ship) # and it carries on out of the other side
-			ship.tear()
+			if decides.call(ball.shooter, ship):
+				ship.tear(ball.shooter)
 			Burst.scraps(self, where, ball.velocity.normalized(), ship.sail_color)
 			ripped.emit(ship, where)
 	if where.y > 40.0:

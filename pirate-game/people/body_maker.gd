@@ -72,6 +72,14 @@ static func pull_skirt(point: Vector3) -> Vector3:
 	return Vector3(Joint.HIPS, leg, smoothstep(0.98, 0.6, point.y) * smoothstep(0.0, 0.13, absf(point.x)) * 0.85)
 
 
+## Coats hang close to the legs, so they have to keep up with them.
+static func pull_coat(point: Vector3) -> Vector3:
+	if point.y > 1.0:
+		return pull_skirt(point)
+	var leg := Joint.LEG_R if point.x > 0.0 else Joint.LEG_L
+	return Vector3(Joint.HIPS, leg, smoothstep(1.0, 0.8, point.y) * smoothstep(0.0, 0.09, absf(point.x)) * (0.97 if point.z < 0.03 else 0.8))
+
+
 static func pull_leg(point: Vector3) -> Vector3:
 	var leg := Joint.LEG_R if point.x > 0.0 else Joint.LEG_L
 	if point.y > 0.7:
@@ -321,7 +329,7 @@ static func _draw_vest(model: MeshMaker, look: Outfit) -> void:
 
 ## A long coat, open at the front. Skeletons wear what's left of these too.
 static func draw_coat(model: MeshMaker, color: Color, look: Outfit, ragged := 0.0) -> void:
-	model.bones_by = pull_skirt
+	model.bones_by = pull_coat
 	var rows: Array[PackedVector3Array] = []
 	for i in 14:
 		var y := lerpf(1.472, 0.42, i / 13.0)

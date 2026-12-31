@@ -27,15 +27,19 @@ func hurt(amount: float, by: Ship = null) -> void:
 		super(amount, by)
 
 
-func think(player_ship: Ship, chased_by: Ship, world: World, battle: Battle, delta: float) -> void:
-	_hailed -= delta
+## Calls for help if somebody has just started chasing them, unless that's old news.
+func notice(chased_by: Ship, is_news := false) -> void:
+	if chased_by and not hunter and not is_news:
+		called_for_help.emit()
+	hunter = chased_by
+
+
+func think(chased_by: Ship, world: World, battle: Battle, delta: float) -> void:
 	_loading -= delta
 	if chased_by and not hunter:
 		_waiting = 0.0
 		anchored = false
-		called_for_help.emit()
-	hunter = chased_by
-	_wave_at(player_ship)
+	notice(chased_by)
 	if hunter:
 		_fight_back(battle)
 	elif _waiting > 0.0:
@@ -74,7 +78,8 @@ func _fight_back(battle: Battle) -> void:
 	battle.broadside(self, signf(forward().cross(Vector3.UP).dot(to)), hunter.position + Vector3.UP * 1.5, hunter.velocity(), SHOT_DAMAGE, 0.05)
 
 
-func _wave_at(player_ship: Ship) -> void:
+func wave_at(player_ship: Ship, delta: float) -> void:
+	_hailed -= delta
 	var is_close := player_ship != null and distance_to(player_ship.position) < WAVE_FROM
 	for person in people:
 		person.is_watching = is_close

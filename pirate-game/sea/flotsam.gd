@@ -6,12 +6,14 @@ extends Node3D
 signal taken(loot: Loot)
 ## You sailed into something, but there's nowhere to put it.
 signal no_room(loot: Loot)
+signal stocked(loot: Loot) # something new has turned up near your ship
 
 const NEAR := 190.0 # new things appear this far away or more
 const FAR := 260.0
 const FORGET := 320.0 # anything further away than this is removed
 const SIGHT := 200.0 # how far your lookout can see
 const REACH := 2.8 # how close loot has to be to the hull
+const DRAWN := 420.0 # with friends about there can be things floating a long way away
 
 ## What floats about, and how many of each are around you.
 @export var stock: Dictionary[PackedScene, int] = {}
@@ -23,6 +25,8 @@ var loot: Array[Loot] = []
 
 var _world: World
 var _next_bottle := 90.0
+var _count := 0 # how many things you've put in the sea
+var _me := str(randi()) # so that yours never get mixed up with a friend's
 
 
 func set_up(world: World) -> void:
@@ -33,6 +37,32 @@ func clear() -> void:
 	for item in loot:
 		item.queue_free()
 	loot.clear()
+
+
+## Everything that turns up by itself. Friends' games have the same list, so they can go by number.
+func kinds() -> Array[PackedScene]:
+	var list: Array[PackedScene] = stock.keys()
+	list.append(bottle_scene)
+	return list
+
+
+## Which one of those it is, or -1.
+func kind_of(item: Loot) -> int:
+	var list := kinds()
+	for i in list.size():
+		if list[i].resource_path == item.scene_file_path:
+			return i
+	return -1
+
+
+## Something a friend's game has put in the sea.
+func copy(id: String, kind: int, where: Vector3) -> void:
+	var list := kinds()
+	if kind < 0 or kind >= list.size() or loot.any(func(item: Loot) -> bool: return item.id == id):
+		return
+	var item: Loot = list[kind].instantiate()
+	item.id = id
+	drop(item, where)
 
 
 ## Puts something in the sea at a place, like the cargo of a ship you've sunk.
@@ -51,16 +81,25 @@ func spotted(from: Vector3) -> Loot:
 	return null
 
 
-func update(ship: Ship, ocean: Ocean, captain: Captain, delta: float) -> void:
-	_forget_far_things(ship)
-	for scene in stock:
-		_top_up(scene, stock[scene], ship)
-	_next_bottle -= delta
-	if _next_bottle <= 0.0 and _top_up(bottle_scene, 1, ship):
-		_next_bottle = minutes_between_bottles * 60.0
+## `from` is where you are. `ship` is the one that's picking things up for you, and `mine` is where new
+## things turn up. Either can be null. `captains` is every ship things can float near.
+func update(from: Vector3, ship: Ship, mine: Ship, captains: Array[Ship], ocean: Ocean, captain: Captain, delta: float) -> void:
+	_forget_far_things(captains)
+	if mine:
+		for scene in stock:
+			_top_up(scene, stock[scene], mine)
+		_next_bottle -= delta
+		if _next_bottle <= 0.0 and _top_up(bottle_scene, 1, mine):
+			_next_bottle = minutes_between_bottles * 60.0
 	for item: Loot in loot.duplicate():
+		var is_near := World.flat_distance(item.position, from) < DRAWN
+		if is_near != item.visible:
+			item.visible = is_near
+			item.process_mode = Node.PROCESS_MODE_INHERIT if is_near else Node.PROCESS_MODE_DISABLED
+		if not is_near:
+			continue
 		item.float_on(ocean, delta)
-		if ship.distance_to(item.position) < ship.type.beam * 0.5 + REACH:
+		if ship and ship.distance_to(item.position) < ship.type.beam * 0.5 + REACH:
 			if item.good and captain.hold_is_full() or item.supply and captain.room_for(item.supply) == 0:
 				no_room.emit(item)
 				continue
@@ -69,9 +108,9 @@ func update(ship: Ship, ocean: Ocean, captain: Captain, delta: float) -> void:
 			taken.emit(item)
 
 
-func _forget_far_things(ship: Ship) -> void:
+func _forget_far_things(captains: Array[Ship]) -> void:
 	for item: Loot in loot.duplicate():
-		if ship.distance_to(item.position) > FORGET:
+		if captains.all(func(ship: Ship) -> bool: return ship.distance_to(item.position) > FORGET):
 			loot.erase(item)
 			item.queue_free()
 
@@ -80,7 +119,7 @@ func _forget_far_things(ship: Ship) -> void:
 func _top_up(scene: PackedScene, wanted: int, ship: Ship) -> bool:
 	var count := 0
 	for item in loot:
-		count += int(item.scene_file_path == scene.resource_path)
+		count += int(item.scene_file_path == scene.resource_path and ship.distance_to(item.position) <= FORGET)
 	if count >= wanted:
 		return false
 	# One try each frame. New things turn up ahead of you rather than behind.
@@ -89,7 +128,11 @@ func _top_up(scene: PackedScene, wanted: int, ship: Ship) -> bool:
 	spot.y = 0.0
 	if not _is_clear(spot):
 		return false
-	drop(scene.instantiate(), spot)
+	var item: Loot = scene.instantiate()
+	_count += 1
+	item.id = "%s-%d" % [_me, _count]
+	drop(item, spot)
+	stocked.emit(item)
 	return true
 
 

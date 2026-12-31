@@ -337,11 +337,11 @@ func supplies() -> void:
 	await _wait(30)
 	_check(captain.supplies[Captain.CANNONBALLS] == 22 and shots[0] == 2, "two cannons fire two balls")
 	captain.supplies[Captain.CANNONBALLS] = 1
-	_check(await _until(func() -> bool: return main.gunner._loading[1.0] <= 0.0, 6.0), "they load again")
+	_check(await _until(func() -> bool: return ship.loading[1] <= 0.0, 6.0), "they load again")
 	await _tap("fire")
 	await _wait(30)
 	_check(captain.supplies[Captain.CANNONBALLS] == 0 and shots[0] == 3, "only one can fire the last ball")
-	await _until(func() -> bool: return main.gunner._loading[1.0] <= 0.0, 6.0)
+	await _until(func() -> bool: return ship.loading[1] <= 0.0, 6.0)
 	await _tap("fire")
 	await _wait(30)
 	_check(shots[0] == 3 and heard.has("click"), "nothing fires when you've run out")
@@ -356,7 +356,9 @@ func supplies() -> void:
 	await _tap("repair")
 	await _wait(5)
 	_check(main.carpenter.is_busy and ship.people[0].pose == Person.Pose.HAMMER, "R gets somebody hammering")
-	_check(main.gunner.is_distracted, "the cannons load more slowly while they do")
+	ship.loading[0] = 5.0
+	await _wait(30)
+	_check(is_equal_approx(ship.loading[0], 4.5), "the cannons load half as fast while they do")
 	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they finish")
 	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.people[0].pose == Person.Pose.STAND, "the ship is good as new")
 	_check(has.call() == [0, 3, 2], "it took 3 wood and 2 sailcloth (%s)" % [has.call()])
@@ -1199,7 +1201,6 @@ func _until(done: Callable, seconds: float) -> bool:
 	return false
 
 
-
 func _get_to_wheel() -> void:
 	await _press_for("Board your ship")
 	await _walk_to_wheel()
@@ -1207,12 +1208,12 @@ func _get_to_wheel() -> void:
 
 
 func _walk_to_wheel() -> bool:
-	var model: ShipModel = main.ship.model
+	var model: ShipModel = main.player.ship.model
 	var stairs: Rect2 = model._stairs()
 	var foot := Vector3(stairs.get_center().x, 0.0, stairs.position.y - 0.7)
 	var top := Vector3(stairs.get_center().x, 0.0, stairs.end.y + 0.8)
 	for stop: Vector3 in [foot, top, model.eye + Vector3(-0.2, 0.0, 0.4)]:
-		if not await _walk_to_moving(func() -> Vector3: return main.ship.to_global(stop), 20.0, 0.6):
+		if not await _walk_to_moving(func() -> Vector3: return main.player.ship.to_global(stop), 20.0, 0.6):
 			return false
 	return true
 
@@ -1258,7 +1259,7 @@ func _go_to(town: Village, spot: Vector3) -> bool:
 
 func _face(goal: Vector3) -> void:
 	var to: Vector3 = goal - main.player.global_position
-	main.player.yaw = rad_to_deg(atan2(-to.x, -to.z)) - (rad_to_deg(main.ship.heading) if main.player.is_aboard() else 0.0)
+	main.player.yaw = rad_to_deg(atan2(-to.x, -to.z)) - (rad_to_deg(main.player.ship.heading) if main.player.is_aboard() else 0.0)
 
 
 ## Looks right at the middle of a skeleton, up or down the hill.
@@ -1272,7 +1273,7 @@ func _aim_at(guardian: Guardian) -> void:
 func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 	_hold("move_forward", true)
 	for i in int(seconds * 30.0):
-		var ship: Ship = main.ship
+		var ship: Ship = main.player.ship
 		if World.flat_distance(ship.position, goal) < close:
 			_release_keys()
 			return true
@@ -1287,7 +1288,7 @@ func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 
 
 func _steer(goal: Vector3) -> void:
-	var ship: Ship = main.ship
+	var ship: Ship = main.player.ship
 	var angle := ship.forward().signed_angle_to(goal - ship.position, Vector3.DOWN) # positive is to the right
 	_hold("move_right", angle > 0.08)
 	_hold("move_left", angle < -0.08)

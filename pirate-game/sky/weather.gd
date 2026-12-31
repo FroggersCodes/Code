@@ -8,6 +8,7 @@ signal thunder(away: float) # metres away
 const SUNRISE := 6.0
 const SUNSET := 19.0
 const CLOUD_SPEED := 0.0011 # how fast clouds drift in a wind of 1
+const NEWS := 8 # how many numbers tell() gives
 
 ## 0 in daylight, 1 in the dark. Lamps and lanterns look at this.
 static var darkness := 0.0
@@ -126,6 +127,29 @@ func push(ship: Ship) -> float:
 ## 1 when the wind is right behind a ship, -1 when it's head on.
 func tailwind(ship: Ship) -> float:
 	return Vector2(ship.forward().x, ship.forward().z).dot(wind.normalized())
+
+
+# --- Sharing it with friends ----------------------------------------------------------
+
+## Everything a friend's computer needs to have the same weather as this one.
+func tell() -> PackedFloat64Array:
+	return PackedFloat64Array([hour, storm, _storm_left, _next_storm, _time, _drift.seed, _clouds_moved.x, _clouds_moved.y])
+
+
+## Does what the host's computer says. Small corrections are gradual, unless this is the first time.
+func hear(sky: PackedFloat64Array, is_first: bool) -> void:
+	var off := wrapf(sky[0] - hour, -12.0, 12.0)
+	var share := 1.0 if is_first or absf(off) > 0.25 else 0.15
+	hour = fposmod(hour + off * share, 24.0)
+	storm = clampf(lerpf(storm, sky[1], 1.0 if is_first else 0.3), 0.0, 1.0)
+	_storm_left = sky[2]
+	_next_storm = sky[3]
+	_time = sky[4]
+	if _drift.seed != int(sky[5]):
+		_drift.seed = int(sky[5])
+	if is_first:
+		_clouds_moved = Vector2(sky[6], sky[7])
+		_warned = _next_storm < 25.0
 
 
 # --- Wind and storms ------------------------------------------------------------------

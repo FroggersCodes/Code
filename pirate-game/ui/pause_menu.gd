@@ -1,9 +1,10 @@
 class_name PauseMenu
 extends Control
-## Esc or P stops the game and gives you the mouse back. You can set the volume and the graphics
+## Esc or P stops the game, if you're alone, and gives you the mouse back. You can set the volume and the graphics
 ## here too.
 
 signal respawn_pressed
+signal friends_pressed
 signal volume_moved(bus: String)
 
 ## Your settings are kept here, away from your progress.
@@ -17,6 +18,7 @@ var allowed := false
 
 func _ready() -> void:
 	%Resume.pressed.connect(resume)
+	%Friends.pressed.connect(friends_pressed.emit)
 	%Respawn.pressed.connect(func() -> void:
 		get_tree().paused = false
 		hide()
@@ -48,7 +50,8 @@ func _ready() -> void:
 func pause() -> void:
 	if not allowed or visible:
 		return
-	get_tree().paused = true
+	get_tree().paused = not Party.together # friends don't have to wait for you
+	%Title.text = "The game goes on" if Party.together else "Paused"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show()
 	%Resume.grab_focus()

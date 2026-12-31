@@ -8,13 +8,13 @@ signal struck # their hammer came down
 
 const Kind := Outfit.Kind
 const Item := Outfit.Item
-enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL }
+enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE }
 
 const Joint := Figure.Joint
 const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
 const SEE := 170.0 # metres
 const MOVE := 110.0
-const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7} # how many different ones there are, so they can share
+const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7, Kind.CAPTAIN: 14} # how many different ones there are, so they can share
 
 @export var kind := Kind.VILLAGER
 @export var look_seed := 1
@@ -25,7 +25,7 @@ const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7} # how many different ones the
 	set(value):
 		_is_dressed = _is_dressed and value == holding
 		holding = value
-## Metres per second, so the legs move at the right rate.
+## Metres per second, so the legs move at the right rate. Below 0 is backwards.
 var pace := 1.3
 ## Turns their head towards this place while `is_watching` is true.
 var watching := Vector3.ZERO
@@ -222,6 +222,16 @@ func _animate(delta: float) -> void:
 		Pose.REEL:
 			FightMoves.reel(figure, progress, 1.0 if which_swing == 1 else -1.0)
 			quickness = 25.0
+		Pose.BLOCK:
+			_stride = fposmod(_stride + delta * pace * 3.4, TAU)
+			CaptainMoves.block(figure, _stride, way, pace, _time)
+			quickness = 22.0
+		Pose.DIG: CaptainMoves.dig(figure, _time)
+		Pose.SWIM: CaptainMoves.swim(figure, pace, _time)
+		Pose.LEAP: CaptainMoves.leap(figure)
+		Pose.LIE:
+			CaptainMoves.lie(figure, _time)
+			quickness = 6.0
 	figure.settle(1.0 - exp(-quickness * delta))
 	_look_around(delta)
 
@@ -252,7 +262,7 @@ func _stand() -> void:
 func _walk(delta: float) -> void:
 	# How far the legs swing depends on the pace, and how fast depends on both, so that feet
 	# don't slide along the ground.
-	var swing := clampf(0.25 + pace * 0.12, 0.25, 0.7)
+	var swing := clampf(0.25 + absf(pace) * 0.12, 0.25, 0.7)
 	_stride = fposmod(_stride + delta * TAU * pace / (3.68 * sin(swing)), TAU)
 	var run := smoothstep(2.0, 4.0, pace)
 	for i in 2:

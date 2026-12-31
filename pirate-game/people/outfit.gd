@@ -4,7 +4,7 @@ extends RefCounted
 ## What somebody looks like and wears. Worked out from their job and a number, so the same
 ## number always gives the same person.
 
-enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON }
+enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN }
 enum Item { NONE, HAMMER, SHOVEL, TORCH, CUTLASS, AXE, PISTOL, BLUNDERBUSS, DEAD_MANS_BLADE, RUSTY_CUTLASS, BONE_CLUB,
 		BOMB, FORGE_HAMMER, CINDER_CUTLASS, TWIN_PISTOL } # what they're holding
 enum Face { BROAD, FINE, OLD }
@@ -21,6 +21,8 @@ const CLOTHS: Array[Color] = [Color("8f4a40"), Color("466c86"), Color("cfc2a4"),
 const TROUSERS: Array[Color] = [Color("4b4138"), Color("5d4c39"), Color("3b4550"), Color("6e5f4c")]
 const COATS: Array[Color] = [Color("2f3a48"), Color("5c2f2a"), Color("3f4a33"), Color("54422f")]
 const LINEN := Color("dccfb3")
+## The coats captains can choose from. There are two captains for each.
+const FINE_COATS: Array[Color] = [Color("7c2a26"), Color("27405f"), Color("2f5a3c"), Color("a87a2c"), Color("553663"), Color("26282d"), Color("1f6468")]
 
 var face := Face.BROAD
 var skin := Color.WHITE
@@ -134,3 +136,16 @@ func _init(kind: Kind, look_seed: int) -> void:
 			legs = Legs.TORN
 			feet = Feet.BARE
 			stout = 0.92
+		Kind.CAPTAIN:
+			var first := look_seed < FINE_COATS.size()
+			hat = Hat.TRICORN if first else Hat.BANDANA
+			over = Over.COAT
+			over_color = FINE_COATS[look_seed % FINE_COATS.size()]
+			hat_color = over_color.darkened(0.5) if first else over_color.lightened(0.12)
+			shirt = LINEN
+			rolled_sleeves = false
+			legs = Legs.BREECHES
+			feet = Feet.BOOTS
+			sash = CLOTHS[(look_seed + 1) % CLOTHS.size()]
+			neckerchief = CLOTHS[(look_seed + 4) % CLOTHS.size()] if not first else Color.TRANSPARENT
+			earring = not first

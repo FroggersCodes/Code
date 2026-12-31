@@ -25,11 +25,20 @@ const AIMING_FOV := 58.0
 
 var mode := Mode.FOOT
 var swimming := false
-var frozen := false # true while a menu is open
+var frozen := false: # true while a menu is open
+	get:
+		return frozen or is_reading
+## True while you're looking at a map or the pause menu, but the game's still going because of your friends.
+var is_reading := false
 var digging := false # true while you're holding E to dig
 ## What brands do to your legs.
 var powers := Powers.new()
 var has_fallen := false # knocked out
+## The ship you're on, or were last on.
+var ship: Ship
+## Every ship you could climb onto or bump into.
+var vessels: Array[Ship] = []
+var arrivals := 0 # how many times you've gone straight to somewhere else
 ## Where you're looking, in degrees from -180 to 180. Measured from the ship's bow when
 ## you're aboard. Left is positive.
 var yaw := 0.0:
@@ -37,7 +46,6 @@ var yaw := 0.0:
 		yaw = wrapf(value, -180.0, 180.0)
 var pitch := 0.0
 
-var _ship: Ship
 var _ocean: Ocean
 var _deck := Vector3.ZERO # your feet, in the ship's own space
 var _pace := Vector3.ZERO # how fast you're walking on deck
@@ -46,13 +54,15 @@ var _stride := 0.0
 var _speed_now := 0.0 # how fast your feet are moving
 var _kick := 0.0 # degrees a gun has thrown your aim up
 var _down := 0.0 # 1 when you're flat on the ground
+var _air := 0.0 # seconds since your feet were on the ground
 
 @onready var camera: Camera3D = $Camera
 @onready var hands: Hands = $Camera/Hands
 
 
-func set_up(ship: Ship, ocean: Ocean) -> void:
-	_ship = ship
+func set_up(your_ship: Ship, ocean: Ocean) -> void:
+	ship = your_ship
+	vessels = [ship]
 	_ocean = ocean
 	hands.dug.connect(dug.emit)
 
@@ -70,25 +80,29 @@ func take_wheel() -> void:
 func leave_wheel() -> void:
 	mode = Mode.DECK
 	_pace = Vector3.ZERO
-	_deck = _ship.model.eye + Vector3(-0.5, 0.0, 0.3)
-	_deck.y = _ship.model.floor_at(_deck)
+	_deck = ship.model.eye + Vector3(-0.5, 0.0, 0.3)
+	_deck.y = ship.model.floor_at(_deck)
 
 
-## Puts you on deck at a spot measured in the ship's own space.
-func board(where: Vector3) -> void:
-	if mode == Mode.FOOT:
-		yaw -= rad_to_deg(_ship.heading)
+## Puts you on the deck of a ship, at a spot measured in its own space.
+func board(where: Vector3, on := ship) -> void:
+	if is_aboard():
+		yaw += rad_to_deg(ship.heading)
+	ship = on
+	yaw -= rad_to_deg(ship.heading)
 	mode = Mode.DECK
+	arrivals += 1
 	swimming = false
 	velocity = Vector3.ZERO
 	_pace = Vector3.ZERO
-	_deck = _ship.model.keep_on_deck(where, BODY)
-	_deck.y = _ship.model.floor_at(_deck)
+	_deck = ship.model.keep_on_deck(where, BODY)
+	_deck.y = ship.model.floor_at(_deck)
 
 
 ## Puts you on land (or in the sea) facing a direction in degrees. 0 is -Z.
 func go_ashore(where: Vector3, new_yaw: float) -> void:
 	mode = Mode.FOOT
+	arrivals += 1
 	swimming = false
 	velocity = Vector3.ZERO
 	transform = Transform3D(Basis.IDENTITY, where)
@@ -119,6 +133,24 @@ func kick(degrees: float) -> void:
 	_kick = degrees
 
 
+## What you're doing with the wheel. The first number turns it, the second one lets the sails out.
+func helm() -> Vector2:
+	if mode != Mode.WHEEL or frozen:
+		return Vector2.ZERO
+	return Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_back", "move_forward"))
+
+
+## How fast you're walking, as sideways and forwards from where you're looking.
+func pace() -> Vector3:
+	return Basis(Vector3.UP, -deg_to_rad(yaw)) * (_pace if mode == Mode.DECK else velocity if mode == Mode.FOOT else Vector3.ZERO)
+
+
+func is_in_the_air() -> bool:
+	if mode == Mode.DECK:
+		return _deck.y > ship.model.floor_at(_deck) + 0.12
+	return mode == Mode.FOOT and not swimming and _air > 0.12
+
+
 ## The direction you're looking in the world.
 func look_direction() -> Vector3:
 	return -camera.global_basis.z
@@ -127,7 +159,7 @@ func look_direction() -> Vector3:
 ## Moves you. Called once a frame, after the ship has moved.
 func update(delta: float) -> void:
 	match mode:
-		Mode.WHEEL: _ride(_ship.model.eye - Vector3.UP * EYES)
+		Mode.WHEEL: _ride(ship.model.eye - Vector3.UP * EYES)
 		Mode.DECK: _walk_deck(delta)
 		Mode.FOOT: _walk(delta)
 	_shake = move_toward(_shake, 0.0, delta * 1.6)
@@ -167,11 +199,11 @@ func _speed() -> float:
 
 ## Sticks you to the ship, so you rock with it.
 func _ride(feet: Vector3) -> void:
-	global_transform = _ship.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), feet)
+	global_transform = ship.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), feet)
 
 
 func _walk_deck(delta: float) -> void:
-	var model := _ship.model
+	var model := ship.model
 	var floor_height := model.floor_at(_deck)
 	var in_air := _deck.y > floor_height + 0.05 or _pace.y > 0.0
 	var wanted := _wanted_direction() * _speed()
@@ -206,9 +238,9 @@ func _walk_deck(delta: float) -> void:
 
 func _jump_overboard() -> void:
 	_ride(_deck)
-	var spin := Basis(Vector3.UP, _ship.heading)
-	go_ashore(global_position, yaw + rad_to_deg(_ship.heading))
-	velocity = _ship.velocity() * 0.5 + spin * _pace
+	var spin := Basis(Vector3.UP, ship.heading)
+	go_ashore(global_position, yaw + rad_to_deg(ship.heading))
+	velocity = ship.velocity() * 0.5 + spin * _pace
 
 
 func _walk(delta: float) -> void:
@@ -232,28 +264,32 @@ func _walk(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 	rotation = Vector3(0.0, deg_to_rad(yaw), 0.0)
+	_air = 0.0 if is_on_floor() else _air + delta
 	_step(Vector2(velocity.x, velocity.z).length() if is_on_floor() and not swimming else 0.0, delta)
-	_bump_into_ship()
-
-
-## You can land on the deck or bump into the hull, but not walk through it.
-func _bump_into_ship() -> void:
-	var spot := _ship.to_local(position)
-	var gap := _ship.type.beam * 0.5 + BODY - _ship.distance_to(position)
-	if gap <= 0.0 or _ship.is_under_water():
-		return
-	if _ship.model.is_over_deck(spot):
-		var floor_height := _ship.model.floor_at(spot)
-		if velocity.y <= 0.0 and spot.y > floor_height - 0.7 and spot.y < floor_height + 0.15:
-			board(spot)
+	for vessel in vessels:
+		if _bump_into(vessel):
 			return
+
+
+## You can land on the deck or bump into the hull, but not walk through it. Returns true if you landed.
+func _bump_into(vessel: Ship) -> bool:
+	var spot := vessel.to_local(position)
+	var gap := vessel.type.beam * 0.5 + BODY - vessel.distance_to(position)
+	if gap <= 0.0 or vessel.is_under_water():
+		return false
+	if vessel.model.is_over_deck(spot):
+		var floor_height := vessel.model.floor_at(spot)
+		if velocity.y <= 0.0 and spot.y > floor_height - 0.7 and spot.y < floor_height + 0.15:
+			board(spot, vessel)
+			return true
 		if spot.y >= floor_height:
-			return # still in the air above the deck
-	elif spot.y > _ship.type.deck_height + ShipModel.RAIL_HEIGHT:
-		return
-	var away := position - _ship.position
-	away -= _ship.forward() * away.dot(_ship.forward())
+			return false # still in the air above the deck
+	elif spot.y > vessel.type.deck_height + ShipModel.RAIL_HEIGHT:
+		return false
+	var away := position - vessel.position
+	away -= vessel.forward() * away.dot(vessel.forward())
 	position += Vector3(away.x, 0.0, away.z).normalized() * gap
+	return false
 
 
 ## Bobs your head and makes footsteps.

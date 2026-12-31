@@ -11,6 +11,9 @@ extends Node3D
 const PIER_WIDTH := 3.8
 const PIER_HEIGHT := 1.6
 const PIER_REACH := 38.0 # metres past the shore
+const BERTHS := 4 # one on each side of the pier, and two at anchor near the end of it
+const PIER_BERTHS := 2
+const ANCHORAGE := Vector2(17.0, 10.0) # how far those two are to the side of the pier, and past the end
 
 ## Shown on the start screen.
 @export_multiline var about := ""
@@ -96,18 +99,23 @@ func _lay_out() -> void:
 
 # --- Asking about it ------------------------------------------------------------------
 
-## Where a ship ties up: beside the pier with its bow pointing out to sea.
-func berth(type: ShipType) -> Vector3:
-	return to_global(Vector3(PIER_WIDTH * 0.5 + type.beam * 0.5 + 1.0, 0.0, pier_end - type.length * 0.5 - 1.0))
+## Where a ship ties up: beside the pier with its bow pointing out to sea. You nearly always get
+## the first one, but friends need somewhere to tie up as well.
+func berth(type: ShipType, which := 0) -> Vector3:
+	var side := 1.0 if which % 2 == 0 else -1.0
+	if which >= PIER_BERTHS:
+		return to_global(Vector3(side * ANCHORAGE.x, 0.0, pier_end + ANCHORAGE.y + type.length * 0.5))
+	return to_global(Vector3((PIER_WIDTH * 0.5 + type.beam * 0.5 + 1.0) * side, 0.0, pier_end - type.length * 0.5 - 1.0))
 
 
 func berth_heading() -> float:
 	return island.global_rotation.y + PI
 
 
-## Where you appear on the pier, next to a ship in its berth.
-func arrival(type: ShipType) -> Vector3:
-	return to_global(Vector3(0.0, PIER_HEIGHT, pier_end - type.length * 0.62 - 1.0))
+## Where you appear on the pier, next to a ship in its berth. If it's at anchor, you come ashore at
+## the end.
+func arrival(type: ShipType, which := 0) -> Vector3:
+	return to_global(Vector3(0.0, PIER_HEIGHT, pier_end - (2.2 if which >= PIER_BERTHS else type.length * 0.62 + 1.0)))
 
 
 func price_of(good: Good) -> int:

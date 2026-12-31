@@ -36,6 +36,10 @@ var holding := Item.NONE
 var is_blocking := false
 var is_aiming := false
 var is_digging := false
+## How many swings you've made and shots you've fired, so friends can see them.
+var swings := 0
+var shots := 0
+var which_swing := 0
 ## Seconds until your gun's ready.
 var reloading := 0.0
 var reload_seconds := 1.0
@@ -144,7 +148,9 @@ func can_swing() -> bool:
 func swing(seconds: float) -> void:
 	if _since_swing > 0.45 and _swing.is_empty():
 		_next_swing = 0
-	_swing = _swings()[_next_swing % 3]
+	which_swing = _next_swing % 3
+	swings += 1
+	_swing = _swings()[which_swing]
 	_swing[0][1] = _steady
 	_swing[0][3] = _elbow
 	_next_swing += 1
@@ -159,6 +165,7 @@ func can_fire() -> bool:
 
 func fire(seconds_to_reload: float) -> void:
 	_kick = 1.0
+	shots += 1
 	reload_seconds = seconds_to_reload
 	reloading = seconds_to_reload
 
