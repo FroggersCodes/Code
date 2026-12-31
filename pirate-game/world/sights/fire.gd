@@ -79,6 +79,8 @@ func _add_sparks() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_time += delta
 	var flicker := 0.8 + 0.2 * sin(_time * 11.0) * sin(_time * 7.3)
 	_flames.scale = Vector3(0.94 + 0.06 * flicker, 0.86 + flicker * 0.2, 1.0) * size

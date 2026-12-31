@@ -7,6 +7,7 @@ render_mode ambient_light_disabled, fog_disabled;
 
 uniform sampler2DArray surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable; // blue is a lace of thin lines
 uniform vec3 rock : source_color = vec3(0.4);
 uniform vec3 stone : source_color = vec3(0.4);
 uniform vec3 ground : source_color = vec3(0.4);
@@ -100,10 +101,11 @@ void fragment() {
 	// Lava lights things up from below, and in the deepest parts there's fire in the rock itself.
 	float pulse = 0.9 + 0.1 * sin(TIME * 0.9 + local.x * 0.23 + local.z * 0.31);
 	vec3 lit = paint * vec3(3.4, 0.86, 0.13) * COLOR.r * pulse * (0.3 + 0.7 * smoothstep(1.0, -0.4, normal.y));
-	if (veins * COLOR.b > 0.0) {
-		float cloud = texture(surfaces, vec3(p.zy * 0.55, PLAIN)).g * share.x + texture(surfaces, vec3(p.xz * 0.55, PLAIN)).g * share.y + texture(surfaces, vec3(p.xy * 0.55, PLAIN)).g * share.z;
-		float embers = smoothstep(0.035, 0.0, abs(cloud - 0.5)) * COLOR.b * veins * (0.7 + 0.3 * sin(TIME * 1.1 + broad * 40.0)) * (1.0 - level * 0.7);
-		lit += vec3(2.9, 0.5, 0.035) * embers * embers + vec3(1.5, 0.75, 0.12) * pow(embers, 6.0);
+	if (veins * COLOR.b > 0.0) { // cracks, along the lines of the lace
+		vec3 r = local / 11.0 + broad * 0.12;
+		float lace = texture(ripples, r.zy).b * share.x + texture(ripples, r.xz).b * share.y + texture(ripples, r.xy).b * share.z;
+		float embers = smoothstep(0.5, 0.98, lace - rough * 0.12) * COLOR.b * veins * (0.75 + 0.25 * sin(TIME * 1.1 + broad * 40.0)) * (1.0 - level * 0.6);
+		lit += vec3(2.4, 0.42, 0.03) * embers + vec3(1.6, 0.8, 0.12) * pow(embers, 5.0);
 	}
 
 	NORMAL = normalize(turn * normal);

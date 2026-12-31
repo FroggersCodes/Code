@@ -38,6 +38,11 @@ static func lake(radius: float, bank := 3.0) -> MeshInstance3D:
 	return _weave(rows, crust, [], paint())
 
 
+## A flat sheet made of rows of points. `crust` says how much it has set at each one, from 0 to 1.
+static func sheet(rows: Array[PackedVector3Array], crust: Array[PackedFloat32Array]) -> MeshInstance3D:
+	return _weave(rows, crust, [], paint())
+
+
 ## A river along a line of points. `line` is the middle of its surface.
 static func river(line: PackedVector3Array, width: float, speed := 1.1) -> MeshInstance3D:
 	var rows: Array[PackedVector3Array] = []

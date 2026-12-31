@@ -70,6 +70,10 @@ func use(surface: int, color: Color) -> MeshMaker:
 
 # --- Finishing ------------------------------------------------------------------------
 
+func is_empty() -> bool:
+	return _points.is_empty()
+
+
 ## Turns everything so far into a mesh. Pass a mesh to add this to it as another surface.
 func build(into: ArrayMesh = null, material: Material = SOLID) -> ArrayMesh:
 	var mesh := into if into else ArrayMesh.new()

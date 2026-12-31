@@ -3,9 +3,13 @@ class_name Cave
 ## of points is, then stretches a skin over the places where that changes sides. However the rooms
 ## are joined, there are never any gaps in it.
 
-const SIZE := 0.8 # metres between points
+const SIZE := 0.7 # metres between points
+const PIECE := 13.0 # it's drawn in pieces this many metres wide, so each one only has a few lights on it
 
 const PAINT := preload("res://dungeon/cave.tres")
+const ROCKS: Dictionary[Hollow.Look, Color] = {
+	Hollow.Look.MINE: Color("6a5a4e"), Hollow.Look.FOUNDRY: Color("57504c"), Hollow.Look.HEART: Color("4d4647"),
+}
 
 static var _paints: Dictionary[Hollow.Look, ShaderMaterial] = {}
 
@@ -18,16 +22,48 @@ class Walls:
 	var colors := PackedColorArray()
 	var corners := PackedInt32Array()
 
-	func mesh() -> ArrayMesh:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_COLOR] = colors
-		arrays[Mesh.ARRAY_INDEX] = corners
-		var result := ArrayMesh.new()
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		return result
+	var _pieces: Array[Array] = []
+
+	## Cuts it up into pieces that can be turned into meshes. This is the slow part, so do it on
+	## another thread too.
+	func cut() -> void:
+		var lists: Dictionary[Vector2i, PackedInt32Array] = {}
+		for i in range(0, corners.size(), 3):
+			var spot := points[corners[i]]
+			var key := Vector2i(floori(spot.x / PIECE), floori(spot.z / PIECE))
+			if key not in lists:
+				lists[key] = PackedInt32Array()
+			lists[key].append(corners[i])
+			lists[key].append(corners[i + 1])
+			lists[key].append(corners[i + 2])
+		for list: PackedInt32Array in lists.values():
+			var place_of := {}
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			var some_points := PackedVector3Array()
+			var some_normals := PackedVector3Array()
+			var some_colors := PackedColorArray()
+			for i in list.size():
+				var old := list[i]
+				if old not in place_of:
+					place_of[old] = some_points.size()
+					some_points.append(points[old])
+					some_normals.append(normals[old])
+					some_colors.append(colors[old])
+				list[i] = place_of[old]
+			arrays[Mesh.ARRAY_VERTEX] = some_points
+			arrays[Mesh.ARRAY_NORMAL] = some_normals
+			arrays[Mesh.ARRAY_COLOR] = some_colors
+			arrays[Mesh.ARRAY_INDEX] = list
+			_pieces.append(arrays)
+
+	func meshes() -> Array[ArrayMesh]:
+		var all: Array[ArrayMesh] = []
+		for arrays in _pieces:
+			var result := ArrayMesh.new()
+			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			all.append(result)
+		return all
 
 	func shape() -> ConcavePolygonShape3D:
 		var faces := PackedVector3Array()
@@ -127,6 +163,7 @@ static func dig(hollow: Hollow) -> Walls:
 					_fill(walls, corner_of[i - on_x - 1], corner_of[i - 1], corner_of[i], corner_of[i - on_x], a <= 0.0)
 	_tidy(walls)
 	_paint(hollow, walls, low, size, gaps)
+	walls.cut()
 	return walls
 
 
@@ -230,23 +267,21 @@ static func _paint(hollow: Hollow, walls: Walls, low: Vector3i, size: Vector3i, 
 static func paint(look: Hollow.Look) -> ShaderMaterial:
 	if look not in _paints:
 		var material: ShaderMaterial = PAINT.duplicate()
+		material.set_shader_parameter("rock", ROCKS[look])
 		match look:
 			Hollow.Look.MINE:
-				material.set_shader_parameter("rock", Color("6a5a4e"))
 				material.set_shader_parameter("stone", Color("6b6258"))
 				material.set_shader_parameter("ground", Color("5e4c3c"))
 				material.set_shader_parameter("ground_look", float(Surface.DIRT))
 				material.set_shader_parameter("ground_size", Surface.SIZES[Surface.DIRT].x)
 			Hollow.Look.FOUNDRY:
-				material.set_shader_parameter("rock", Color("57504c"))
 				material.set_shader_parameter("stone", Color("625a54"))
 				material.set_shader_parameter("ground", Color("5a524c"))
 				material.set_shader_parameter("ground_look", float(Surface.COBBLES))
 				material.set_shader_parameter("ground_size", Surface.SIZES[Surface.COBBLES].x)
 			Hollow.Look.HEART:
-				material.set_shader_parameter("rock", Color("453f40"))
 				material.set_shader_parameter("stone", Color("4a4444"))
-				material.set_shader_parameter("ground", Color("3f3836"))
+				material.set_shader_parameter("ground", Color("584d49"))
 				material.set_shader_parameter("ground_look", float(Surface.DIRT))
 				material.set_shader_parameter("ground_size", 3.4)
 				material.set_shader_parameter("veins", 1.0)

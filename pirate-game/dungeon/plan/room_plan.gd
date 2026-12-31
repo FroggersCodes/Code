@@ -113,14 +113,11 @@ func put(where: Vector3, turned: float) -> void:
 	turn = turned
 	_across = Vector2(cos(turn), -sin(turn))
 	_along = Vector2(sin(turn), cos(turn))
-	var reach := 0.0
-	for blob in outline:
-		reach = maxf(reach, blob.reach())
 	var lowest := 0.0
 	for ledge in ledges:
 		lowest = minf(lowest, ledge.height)
-	reach += rough + 2.5
-	box = AABB(middle + Vector3(-reach, lowest - 2.0, -reach), Vector3(reach * 2.0, high + dome + rough - lowest + 4.0, reach * 2.0))
+	var out := reach() + rough + 2.5
+	box = AABB(middle + Vector3(-out, lowest - 2.0, -out), Vector3(out * 2.0, high + dome + rough - lowest + 4.0, out * 2.0))
 	for door in doors:
 		_hang(door)
 
@@ -132,9 +129,7 @@ func find_door(angle: float) -> Door:
 	var door := Door.new()
 	var look_way := Vector2(sin(angle), -cos(angle))
 	door.at = look_way * wall_towards(angle)
-	const TINY := 0.2
-	door.way = Vector2(_edge(door.at + Vector2(TINY, 0.0)) - _edge(door.at - Vector2(TINY, 0.0)),
-			_edge(door.at + Vector2(0.0, TINY)) - _edge(door.at - Vector2(0.0, TINY))).normalized()
+	door.way = out_from(door.at)
 	if door.way.dot(look_way) < 0.5:
 		return null
 	door.height = _floor(door.at - door.way * 2.0)
@@ -165,9 +160,7 @@ func _hang(door: Door) -> void:
 ## Metres from the middle to the wall in a direction.
 func wall_towards(angle: float) -> float:
 	var way := Vector2(sin(angle), -cos(angle))
-	var out := 0.0
-	for blob in outline:
-		out = maxf(out, blob.reach())
+	var out := reach()
 	while out > 0.0 and _edge(way * out) > 0.0:
 		out -= 0.1
 	return out
@@ -238,6 +231,37 @@ func _floor(spot: Vector2) -> float:
 ## The height of the floor at a spot, measured from the room's middle.
 func floor_at(spot: Vector2) -> float:
 	return _floor(spot)
+
+
+## The same, bumps included.
+func ground_at(spot: Vector2) -> float:
+	if wobble == 0.0:
+		return _floor(spot)
+	var there := to_place(spot)
+	var calm := 1.0
+	for door in doors:
+		calm = minf(calm, smoothstep(1.2, 4.5, spot.distance_to(door.at)))
+	return _floor(spot) + _noise.get_noise_2d(there.z * 2.3, there.x * 2.3) * wobble * 0.22 * calm
+
+
+## The height of the ceiling at a spot, without the lumps of rock.
+func ceiling_at(spot: Vector2) -> float:
+	return high + dome * sqrt(clampf(-_edge(spot) / _wide, 0.0, 1.0))
+
+
+## Which way is straight out of the room near a spot by the wall.
+func out_from(spot: Vector2) -> Vector2:
+	const TINY := 0.2
+	return Vector2(_edge(spot + Vector2(TINY, 0.0)) - _edge(spot - Vector2(TINY, 0.0)),
+			_edge(spot + Vector2(0.0, TINY)) - _edge(spot - Vector2(0.0, TINY))).normalized()
+
+
+## How far its furthest wall is from the middle.
+func reach() -> float:
+	var out := 0.0
+	for blob in outline:
+		out = maxf(out, blob.reach())
+	return out
 
 
 ## How far inside the walls a spot is, pillars included.

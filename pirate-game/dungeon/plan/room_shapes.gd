@@ -125,6 +125,7 @@ static func _crossing(room: RoomPlan, random: RandomNumberGenerator) -> void:
 
 
 static func _gauntlet(room: RoomPlan, random: RandomNumberGenerator) -> void:
+	room.is_built = true # straight walls, for the traps to come out of
 	_walls(room)
 	room.outline = [Blob.box(Vector2.ZERO, Vector2(7.6, random.randf_range(32.0, 37.0)), 0.6)]
 	room.high = 5.2

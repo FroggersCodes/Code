@@ -15,14 +15,17 @@ const STRAW := Color("a38a59")
 const LINEN := Color("e6dcc4")
 
 static var _kit: Dictionary[String, MeshMaker] = {} # things drawn once and copied
+static var _lock := Mutex.new() # the dungeon's rooms get drawn on several threads at once
 
 
 ## Something that's drawn once, however many times it's used.
 static func _copy(model: MeshMaker, part_name: String, draw: Callable, where := Transform3D.IDENTITY) -> void:
+	_lock.lock()
 	if not _kit.has(part_name):
 		var part := MeshMaker.new(part_name.hash())
 		draw.call(part)
 		_kit[part_name] = part
+	_lock.unlock()
 	model.stamp(_kit[part_name], where)
 
 

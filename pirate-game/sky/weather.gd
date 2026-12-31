@@ -46,6 +46,8 @@ static var darkness := 0.0
 var storm := 0.0
 ## How much the dead have darkened the sky, from 0 to 1.
 var curse := 0.0
+## Set while you're inside the mountain, where there's no sky.
+var gloom: Gloom
 ## The way the wind is blowing, as x and z. About 1 long on a normal day.
 var wind := Vector2(0.8, 0.3)
 
@@ -62,6 +64,23 @@ var _wetness := 0.0
 @onready var rain: Rain = $Rain
 @onready var lightning: Lightning = $Lightning
 @onready var _sky: ShaderMaterial = environment.sky.sky_material
+
+
+## The light somewhere underground, where it's always the same time of day.
+class Gloom:
+	var above: Color # on things that face up
+	var below: Color # on things that face down
+	var haze: Color # what the distance fades into
+	var sight := 80.0 # how many metres you can see
+
+	func _init(on_top: Color, underneath: Color, smoke: Color, metres := 80.0) -> void:
+		above = on_top
+		below = underneath
+		haze = smoke
+		sight = metres
+
+	func mix(other: Gloom, share: float) -> Gloom:
+		return Gloom.new(above.lerp(other.above, share), below.lerp(other.below, share), haze.lerp(other.haze, share), lerpf(sight, other.sight, share))
 
 
 func _ready() -> void:
@@ -212,7 +231,27 @@ func _paint(delta: float) -> void:
 
 	ocean.wave_scale = lerpf(calm_waves, storm_waves, storm)
 	ocean.set_colors(sea.lerp(storm_sea, storm), sea_crest.lerp(storm_crest, storm))
-	rain.update(smoothstep(0.35, 0.8, storm), wind, haze.lightened(0.25), delta)
+	rain.update(smoothstep(0.35, 0.8, storm) if not gloom else 0.0, wind, haze.lightened(0.25), delta)
+	environment.background_mode = Environment.BG_COLOR if gloom else Environment.BG_SKY
+	if gloom:
+		_paint_underground()
+
+
+func _paint_underground() -> void:
+	darkness = 1.0
+	sun.visible = false
+	_tell_shaders("sun_light", Vector3.ZERO)
+	_tell_shaders("sky_light", _real(gloom.above))
+	_tell_shaders("ground_light", _real(gloom.below))
+	_tell_shaders("sky_top", _real(gloom.above) * 0.5)
+	_tell_shaders("sky_edge", _real(gloom.haze))
+	_tell_shaders("night", 1.0)
+	_tell_shaders("wet", 0.0)
+	_tell_shaders("haze", Vector4(gloom.haze.r, gloom.haze.g, gloom.haze.b, gloom.sight))
+	environment.background_color = gloom.haze
+	environment.fog_light_color = gloom.haze
+	environment.fog_depth_begin = 0.0
+	environment.fog_depth_end = gloom.sight
 
 
 func _tell_shaders(what: StringName, value: Variant) -> void:

@@ -77,3 +77,60 @@ static func _same(radius: float, count: int) -> PackedFloat32Array:
 	radii.resize(count)
 	radii.fill(radius)
 	return radii
+
+
+## An iron bracket with a torch in it, fixed to a wall behind it. The fire goes 0.2 m up and 0.34 m out.
+static func sconce(model: MeshMaker) -> void:
+	model.use(Surface.IRON, IRON)
+	model.box(Vector3(0.0, -0.1, 0.02), Vector3(0.13, 0.42, 0.04), 0.01)
+	model.tube(PackedVector3Array([Vector3(0.0, -0.22, 0.02), Vector3(0.0, -0.26, 0.16), Vector3(0.0, -0.16, 0.28), Vector3(0.0, -0.04, 0.31)]), PackedFloat32Array([0.018, 0.018, 0.018, 0.018]), 6)
+	model.lathe(Vector3(0.0, -0.06, 0.31), PackedVector2Array([Vector2(0.03, 0.0), Vector2(0.065, 0.09), Vector2(0.075, 0.09), Vector2(0.04, -0.01)]), 10)
+	model.use(Surface.WOOD, BLACK_WOOD).spar(Vector3(0.0, -0.3, 0.27), Vector3(0.0, 0.12, 0.335), 0.025, 0.036, 7)
+	model.glow = 0.7
+	model.use(Surface.CLOTH, Color("a8481e")).ball(Vector3(0.0, 0.14, 0.338), Vector3(0.12, 0.17, 0.12), 8, 0.12)
+	model.glow = 0.0
+
+
+## A post for a torch, for places where the walls are too rough. The fire goes 2.2 m up.
+static func torch_post(model: MeshMaker) -> void:
+	model.use(Surface.WOOD, BLACK_WOOD).spar(Vector3(0.03, -0.3, 0.0), Vector3(0.0, 2.0, 0.0), 0.062, 0.045, 8)
+	model.use(Surface.IRON, IRON)
+	for i in 5:
+		var out := Vector3(cos(TAU * i / 5.0), 0.0, sin(TAU * i / 5.0))
+		model.tube(PackedVector3Array([Vector3(0.0, 1.8, 0.0) + out * 0.05, Vector3(0.0, 2.0, 0.0) + out * 0.13, Vector3(0.0, 2.24, 0.0) + out * 0.17]), PackedFloat32Array([0.014, 0.014, 0.008]), 5)
+	model.lathe(Vector3(0.0, 2.06, 0.0), PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.155, 0.0), Vector2(0.155, 0.03), Vector2(0.14, 0.03)]), 12)
+	model.glow = 0.7
+	model.use(Surface.CLOTH, Color("a8481e")).ball(Vector3(0.0, 2.08, 0.0), Vector3(0.2, 0.2, 0.2), 8, 0.15)
+	model.glow = 0.0
+
+
+## A post with an arm, for a lantern. The light goes 2.15 m up and 0.5 m out.
+static func lantern_post(model: MeshMaker) -> void:
+	model.use(Surface.WOOD, MineProps.OLD_WOOD).spar(Vector3(0.0, -0.3, 0.0), Vector3(0.0, 2.75, 0.0), 0.085, 0.07, 8)
+	model.box(Vector3(0.0, 2.6, 0.27), Vector3(0.075, 0.09, 0.66), 0.01)
+	model.spar(Vector3(0.0, 2.2, 0.02), Vector3(0.0, 2.56, 0.36), 0.03, 0.03, 6)
+	var before := model.place
+	model.place = before * Transform3D(Basis.IDENTITY, Vector3(0.0, 2.56, 0.5))
+	Buildings.lantern(model)
+	model.place = before
+
+
+## A ship's wheel hung flat, with a lantern on every handle. `top` is how high its chains go.
+static func chandelier(model: MeshMaker, top := 3.0) -> void:
+	const RADIUS := 1.05
+	var before := model.place
+	model.use(Surface.WOOD, BLACK_WOOD.lightened(0.12))
+	var rim := PackedVector3Array()
+	for i in 25:
+		rim.append(Vector3(cos(TAU * i / 24.0), 0.0, sin(TAU * i / 24.0)) * RADIUS)
+	model.tube(rim, _same(0.062, 25), 8, false)
+	model.spar(Vector3(0.0, -0.1, 0.0), Vector3(0.0, 0.1, 0.0), 0.16, 0.16, 12)
+	for i in 8:
+		var out := Vector3(cos(TAU * i / 8.0), 0.0, sin(TAU * i / 8.0))
+		model.use(Surface.WOOD, BLACK_WOOD.lightened(0.12)).spar(out * 0.12, out * (RADIUS + 0.28), 0.034, 0.028, 7)
+		if i % 2 == 0:
+			model.place = before * Transform3D(Basis.IDENTITY, out * (RADIUS + 0.14))
+			Buildings.lantern(model)
+			model.place = before
+			chain(model, out * RADIUS, Vector3(0.0, 1.2, 0.0), 0.12)
+	chain(model, Vector3(0.0, 1.2, 0.0), Vector3(0.0, top, 0.0), 0.2)

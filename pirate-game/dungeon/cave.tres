@@ -3,8 +3,10 @@
 [ext_resource type="Shader" path="res://dungeon/cave.gdshader" id="1"]
 [ext_resource type="CompressedTexture2DArray" path="res://textures/surfaces.webp" id="2"]
 [ext_resource type="CompressedTexture2DArray" path="res://textures/surface_bumps.webp" id="3"]
+[ext_resource type="Texture2D" path="res://textures/ripples.webp" id="4"]
 
 [resource]
 shader = ExtResource("1")
 shader_parameter/surfaces = ExtResource("2")
 shader_parameter/bumps = ExtResource("3")
+shader_parameter/ripples = ExtResource("4")
