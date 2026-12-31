@@ -102,6 +102,10 @@ void fragment() {
 			bump.xy = mix(vec2(0.5), bump.xy, 0.35) + vec2(-0.1, at.y * 0.45) * clear;
 			rough = 0.62;
 		}
+		if (kind == POLISHED) { // looked after, so it's only a little tarnished
+			look = mix(vec3(0.5), look, 0.45);
+			rough = mix(0.28, rough, 0.55);
+		}
 		if (kind == PAINTED) { // it fills in most of the grain and shines a little
 			look = mix(vec3(0.47), look, 0.5);
 			bump.xy = mix(vec2(0.5), bump.xy, 0.7);
@@ -111,7 +115,7 @@ void fragment() {
 	}
 	vec3 color = kind == PAINTED ? COLOR.rgb * coat : COLOR.rgb;
 	vec3 paint = real(color * look * 2.0);
-	float metal = kind == POLISHED ? 0.95 : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
+	float metal = kind == POLISHED ? 0.95 - 0.5 * how_colourful(paint) : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
 	vec3 lit = real(COLOR.rgb) * glowing * mix(0.35, 3.2, night);
 	if (kind == WINDOW) { // dark and shiny by day, lit from inside at night
 		paint *= 0.05;

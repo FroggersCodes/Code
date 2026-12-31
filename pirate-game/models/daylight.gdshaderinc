@@ -13,10 +13,17 @@ varying vec4 _finish; // how rough, how metallic, how much light comes through, 
 varying float _hazy; // how much of it is hidden by haze
 varying vec3 _shown; // how it looks on screen so far
 
+// 0 for greys, 1 for the strongest colours.
+float how_colourful(vec3 color) {
+	return 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 0.001);
+}
+
 // Everything but direct light. `normal` is in the world, and `view` points at the eye.
 vec3 shade(vec3 paint, vec3 normal, vec3 view, float rough, float metal, float corner) {
 	float edge = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
 	vec3 mirror = sky_towards(reflect(-view, normal), rough);
+	// A blue sky turns real gold green, so coloured metals only reflect how bright it is.
+	mirror = mix(mirror, vec3(dot(mirror, vec3(0.35, 0.5, 0.15))) * 1.2, min(metal * 1.8, 1.0) * how_colourful(paint));
 	vec3 reflectance = mix(vec3(0.04), paint, metal);
 	reflectance += (max(vec3(1.0 - rough), reflectance) - reflectance) * edge;
 	vec3 light = paint * (1.0 - metal * 0.85) * mix(ground_light, sky_light, normal.y * 0.5 + 0.5);
