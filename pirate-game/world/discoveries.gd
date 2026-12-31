@@ -4,6 +4,10 @@ extends Node3D
 ## the stone circle and the volcano.
 
 signal disturbed(treasure: Treasure) # you've woken what's guarding it
+signal dug(treasure: Treasure, progress: float) # you're digging it up
+signal opened(treasure: Treasure) # you've dug it up
+signal forgotten(treasure: Treasure) # there's nothing to dig up there any more
+signal marked # you're carrying different scrolls now
 signal hit_chest(where: Vector3)
 signal found_treasure
 signal picked_up(find: Find)
@@ -15,6 +19,7 @@ const GIFT_SECONDS := 240.0
 const CHOPS := 3 # swings of an axe for each piece of wood
 const WOOD_IN_A_TREE := 2
 const SPOT_SUPPLIES_FROM := 70.0 # metres
+const SHARES := 60.0 # you get some of what a friend digs up if you're this close to it
 const CASTAWAY_LINES: Array[String] = [
 	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
 	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
@@ -68,23 +73,41 @@ func update(delta: float) -> void:
 
 ## Marks the ground with an X for every scroll you're carrying.
 func refresh() -> void:
+	mark(Skirmish.YOU, _captain.scrolls)
+	marked.emit()
+
+
+## Marks the ground for every scroll a friend's carrying. `whose` is their seat, or Skirmish.YOU.
+func mark(whose: int, scrolls: Array[Scroll]) -> void:
 	for treasure: Treasure in _treasures.duplicate():
-		if treasure.scroll not in _captain.scrolls:
+		if treasure.whose == whose and treasure.scroll not in scrolls:
 			_treasures.erase(treasure)
+			forgotten.emit(treasure)
 			treasure.queue_free()
-	for scroll in _captain.scrolls:
-		if _treasures.any(func(marked: Treasure) -> bool: return marked.scroll == scroll):
+	for scroll in scrolls:
+		if _treasures.any(func(other: Treasure) -> bool: return other.scroll == scroll):
 			continue
 		var island := _world.island_named(scroll.island)
 		var treasure := Treasure.new()
 		treasure.scroll = scroll
+		treasure.whose = whose
 		treasure.island = island
 		treasure.transform = island.global_transform * island.lying_at(scroll.spot.x, scroll.spot.z)
 		treasure.disturbed.connect(disturbed.emit)
+		treasure.dug.connect(dug.emit)
+		treasure.opened.connect(opened.emit)
 		treasure.hit_chest.connect(hit_chest.emit)
 		treasure.dug_up.connect(_on_dug_up)
 		_treasures.append(treasure)
 		add_child(treasure)
+
+
+## The X somebody has on an island, or null.
+func treasure_on(island: Island, whose: int) -> Treasure:
+	for treasure in _treasures:
+		if treasure.island == island and treasure.whose == whose:
+			return treasure
+	return null
 
 
 ## Shows the way to every treasure you have a scroll for.
@@ -97,7 +120,7 @@ func compass_marks() -> Array[Dictionary]:
 		var island := _world.island_named(treasure.scroll.island)
 		if World.flat_distance(_player.global_position, treasure.position) < 32.0:
 			marks.append({"at": treasure.position, "kind": Compass.Kind.TREASURE, "label": "X marks the spot"})
-		elif World.flat_distance(_player.global_position, island.position) > island.radius * 1.4:
+		elif treasure.whose == Skirmish.YOU and World.flat_distance(_player.global_position, island.position) > island.radius * 1.4:
 			marks.append({"at": island.position, "kind": Compass.Kind.TREASURE, "label": island.display_name})
 		# In between, you're on the island and need to read the scroll.
 	if not _player.is_aboard():
@@ -107,9 +130,13 @@ func compass_marks() -> Array[Dictionary]:
 	return marks
 
 
+## Everyone who's there gets as much as they would on their own, and so does whoever had the scroll.
 func _on_dug_up(treasure: Treasure) -> void:
 	_treasures.erase(treasure)
-	_captain.scrolls.erase(treasure.scroll)
+	if treasure.whose == Skirmish.YOU:
+		_captain.scrolls.erase(treasure.scroll)
+	elif _player.is_aboard() or World.flat_distance(_player.global_position, treasure.position) > SHARES:
+		return
 	var prize := Threat.of(treasure.scroll.level)
 	var found := randi_range(prize.gold_min, prize.gold_max)
 	var stowed: Dictionary[Good, int] = {}

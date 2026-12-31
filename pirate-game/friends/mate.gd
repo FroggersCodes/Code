@@ -7,6 +7,7 @@ extends Node3D
 signal made_noise(title: String, where: Vector3, pitch: float)
 signal bumped # something hit their ship
 signal guns_loaded # one side of their ship is ready to fire again
+signal helped # you've got them back on their feet
 
 enum Place { AWAY, WORLD, DUNGEON } # AWAY is when they're in a menu or have just sunk
 enum Doing { NOTHING, STEERING, SWIMMING, DIGGING, BLOCKING, AIMING, RELOADING, LEAPING, LYING }
@@ -30,6 +31,7 @@ const TAG_FAR := 170.0
 const TAG_FAINT := 0.35 # but never all the way
 const SIDEWAYS := 1.2 # radians their body turns away from where they're looking
 const ON_GUARD := 4.0 # seconds they keep their weapon up after a swing
+const HELP_SECONDS := 2.2 # it takes to get them up
 const HIT_AT := 0.4 # how far through a swing it hits, the same as in Hands
 
 var id := 0 # their computer
@@ -38,6 +40,7 @@ var called := "":
 	set(value):
 		called = value
 		_tag.text = value
+		_help.prompt = "Help %s up" % value
 var look := 0:
 	set(value):
 		look = value
@@ -71,6 +74,7 @@ var _shots := -1
 var _swinging := INF # seconds since their last swing started
 var _hull := INF
 var _tag := Label3D.new()
+var _help := Spot.make("", Vector3.UP * 0.4, helped.emit)
 var _torch: Fire
 
 
@@ -157,6 +161,10 @@ func _ready() -> void:
 	_tag.outline_render_priority = 19
 	_tag.position.y = 2.2
 	add_child(_tag)
+	_help.hold = HELP_SECONDS
+	_help.is_urgent = true
+	_help.enabled = false
+	add_child(_help)
 	hide()
 	for each in gear:
 		Person.prepare(Person.Kind.CAPTAIN, look, 1, each.item, 60.0)
@@ -282,6 +290,7 @@ func _act(delta: float) -> void:
 	_held = gear[now] if now >= 0 and now < gear.size() else null
 	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING]
 	person.holding = Outfit.Item.NONE if hands_full or not _held and doing != Doing.DIGGING else Outfit.Item.SHOVEL if doing == Doing.DIGGING else _held.item
+	_help.enabled = doing == Doing.LYING
 	person.watching = eye() + look_direction() * 12.0
 	person.kick = move_toward(person.kick, 0.0, delta * 4.0)
 	person.pace = speed

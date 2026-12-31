@@ -10,9 +10,21 @@ const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2",
 var main: Node
 var failures := 0
 var heard: Dictionary[String, int] = {} # how many times each sound has played
+var alarm := Alarm.new()
+
+
+## Counts the errors in the game's own code. Without this a test that stops halfway would pass.
+class Alarm:
+	extends Logger
+	var errors := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _why: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type != ERROR_TYPE_WARNING:
+			errors += 1
 
 
 func _initialize() -> void:
+	OS.add_logger(alarm)
 	var only := OS.get_cmdline_user_args()
 	for test in TESTS:
 		if only.is_empty() or test in only:
@@ -28,6 +40,11 @@ func _initialize() -> void:
 	for i in 4: # let the last sounds stop, or Godot complains they're still in use
 		await process_frame
 		OS.delay_msec(40)
+	_sum_up()
+
+
+func _sum_up() -> void:
+	_check(alarm.errors == 0, "nothing in the game's code went wrong (%d errors, see above)" % alarm.errors)
 	print("PLAYTEST ", "PASSED" if failures == 0 else "FAILED (%d problems)" % failures)
 	quit(mini(failures, 1))
 
@@ -992,7 +1009,11 @@ func _beat_them() -> void:
 ## block when they're about to hit you.
 func _duel() -> void:
 	var closest: Guardian = null
-	for guardian: Guardian in main.ambush.standing():
+	var fight: Ambush = main.party.fights.yours()
+	var foes: Array[Guardian] = []
+	if fight:
+		foes = fight.standing()
+	for guardian in foes:
 		if guardian.collision_layer > 0 and (closest == null or World.flat_distance(guardian.position, main.player.position) < World.flat_distance(closest.position, main.player.position)):
 			closest = guardian
 	if not closest:

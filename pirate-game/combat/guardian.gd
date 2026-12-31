@@ -2,14 +2,32 @@ class_name Guardian
 extends CharacterBody3D
 ## A skeleton guarding treasure. It climbs out of the ground, comes after you, and fights
 ## until you knock it to pieces. The Ambush decides whose turn it is to attack.
+##
+## When you're playing with friends, one computer runs it and the others have a copy that follows along.
 
 signal made_noise(title: String, pitch: float)
 signal landed(guardian: Guardian) # its weapon has got to where it hits
 signal fired(guardian: Guardian)
 signal broke(guardian: Guardian)
 signal called_for_help
+signal copy_hurt(guardian: Guardian, amount: float, push: Vector3, burns: bool, parried: bool) # by you
+signal copy_reeled(guardian: Guardian, seconds: float)
+signal struck(guardian: Guardian) # it's a copy, and somebody else hit it
 
 enum Mood { RISE, CHASE, WIND_UP, STRIKE, RECOVER, AIM, RELOAD, REEL, BROKEN, LEAVE, CHEER, DIVE }
+
+## The numbers in a row about one. PROGRESS always counts up, STATE is some yes or no things, and PREY is
+## the seat of whoever it's after.
+enum Row { ID, X, Y, Z, YAW, MOOD, POSE, PROGRESS, SWING, PACE, ASIDE, AHEAD, AIM, HEALTH, STATE, PREY }
+enum State { SOLID = 1, SAFE = 2, BURNING = 4 }
+
+const G := Track.Kind.GLIDES
+const S := Track.Kind.STEPS
+const NEWS: Array[Track.Kind] = [S, G, G, G, Track.Kind.TURNS, S, S, Track.Kind.CLIMBS, S, G, G, G, G, S, S, S]
+const BACKWARDS: Array[Mood] = [Mood.REEL, Mood.LEAVE, Mood.DIVE] # these count down
+const FORGOTTEN := 4.0 # seconds without any news. It hides until there's some again.
+const YOURS := 0.7 # seconds in which it's surely you who hurt it
+const BLOW := 4.0 # health. Anything less is only the fire it's in.
 
 const RISE_SECONDS := 1.9
 const STRIKE_SECONDS := 0.32
@@ -26,7 +44,15 @@ const CHARGE := 1.5 # how much faster they come when it's their turn, so you can
 const THROW_SECONDS := 0.75 # drawing its arm back with a bomb
 
 var foe: Foe
+var id := 0 # what every computer calls it
+var is_copy := false
+## Who it's after: you or one of your friends.
+var prey: Node3D
+## The seat of the friend who hurt it last, or Skirmish.YOU.
+var hurt_by := Skirmish.YOU
+var last_blow := Vector3.ZERO # which way it was pushed when it fell to pieces
 var health := 1.0
+var most_health := 1.0
 var mood := Mood.RISE
 var has_turn := false
 var is_gone := false # it has sunk into the ground, so the Ambush can delete it
@@ -61,13 +87,19 @@ var _route := Vector3.ZERO # where it's walking to right now
 var _dive_to := Vector3.ZERO
 var _sees_you := true
 var _shape := CollisionShape3D.new()
+var _track := Track.new(NEWS)
+var _since_yours := INF # seconds since you hit this copy
+var _ignore: Array[RID] = [] # you never block anyone's view
 
 
 ## `look` picks its face, its clothes and its weapon.
-static func make(kind: Foe, look: int, ground: Footing, where: Vector3) -> Guardian:
+static func make(kind: Foe, look: int, ground: Footing, where: Vector3, you: Player) -> Guardian:
 	var guardian := Guardian.new()
 	guardian.foe = kind
 	guardian.health = kind.health
+	guardian.most_health = kind.health
+	guardian.prey = you
+	guardian._ignore = [you.get_rid()]
 	guardian.position = where
 	guardian._ground = ground
 	guardian._side = 1.0 if randf() < 0.5 else -1.0
@@ -97,6 +129,12 @@ func _ready() -> void:
 	person.is_watching = true
 
 
+## Makes it harder to beat, for when there are more of you.
+func toughen(times: float) -> void:
+	health *= times
+	most_health *= times
+
+
 ## The island or the room it belongs to.
 func ground() -> Footing:
 	return _ground
@@ -109,6 +147,11 @@ func is_standing() -> bool:
 ## True when it could start an attack if the Ambush lets it.
 func is_waiting() -> bool:
 	return mood == Mood.CHASE and _rest <= 0.0 and not stays_back()
+
+
+## In the middle of an attack.
+func is_busy() -> bool:
+	return mood in [Mood.WIND_UP, Mood.STRIKE, Mood.RECOVER, Mood.AIM]
 
 
 ## True for the ones who'd rather hurt you from over there.
@@ -134,12 +177,31 @@ func hurt(amount: float, push: Vector3, burns := false, can_parry := false) -> b
 	if is_safe:
 		return false
 	var is_ready := mood == Mood.CHASE and -global_basis.z.dot(-push.normalized()) > 0.3
-	if can_parry and is_ready and randf() < foe.parry:
-		_shove = push * 0.5
-		_rest = minf(_rest, 0.15) # and strikes back
-		person.which_swing = 1
-		_start(Mood.RECOVER)
-		return false
+	var parries := can_parry and is_ready and randf() < foe.parry
+	if is_copy:
+		_since_yours = 0.0
+		copy_hurt.emit(self, amount, push, burns, parries)
+	elif parries:
+		parry(push)
+	else:
+		take(amount, push, burns)
+	return not parries
+
+
+func parry(push: Vector3) -> void:
+	if not is_standing():
+		return
+	_shove = push * 0.5
+	_rest = minf(_rest, 0.15) # and strikes back
+	person.which_swing = 1
+	_start(Mood.RECOVER)
+
+
+## `by` is the seat of whoever it's thanks to.
+func take(amount: float, push: Vector3, burns: bool, by := Skirmish.YOU) -> void:
+	if not is_standing() or is_safe:
+		return
+	hurt_by = by
 	health -= amount
 	_shaken += amount
 	_shove = push
@@ -151,14 +213,16 @@ func hurt(amount: float, push: Vector3, burns := false, can_parry := false) -> b
 		_shaken = 0.0
 		_steady = STEADY_SECONDS
 		reel(0.42 if foe.poise <= 0.0 else 0.65)
-	if foe.is_boss and health < foe.health * 0.5 and not _asked and health > 0.0:
+	if foe.is_boss and health < most_health * 0.5 and not _asked and health > 0.0:
 		_asked = true
 		called_for_help.emit()
-	return true
 
 
 ## Knocks it off balance.
 func reel(seconds: float) -> void:
+	if is_copy:
+		copy_reeled.emit(self, seconds)
+		return
 	if mood in [Mood.BROKEN, Mood.LEAVE, Mood.RISE, Mood.DIVE]:
 		return
 	has_turn = false
@@ -169,8 +233,11 @@ func reel(seconds: float) -> void:
 
 func _catch_fire() -> void:
 	_burning = BURN_SECONDS
-	if fire:
-		return
+	if not fire:
+		_light()
+
+
+func _light() -> void:
 	fire = Fire.new()
 	fire.size = 0.75
 	fire.has_light = false
@@ -200,7 +267,16 @@ func crumble() -> void:
 		_break(Vector3.ZERO)
 
 
+## A friend's computer says it's in pieces.
+func copy_break(push: Vector3, melted: bool, by: int) -> void:
+	if is_standing():
+		is_melted = melted
+		hurt_by = by
+		_break(push)
+
+
 func _break(push: Vector3) -> void:
+	last_blow = push
 	health = 0.0
 	has_turn = false
 	collision_layer = 0
@@ -226,6 +302,11 @@ func cheer() -> void:
 		_start(Mood.CHEER)
 
 
+func stop_cheering() -> void:
+	if mood == Mood.CHEER:
+		_start(Mood.CHASE)
+
+
 ## Sinks into the floor and comes up somewhere else. Nothing can hurt it until it's back.
 func dive(to: Vector3) -> void:
 	if not is_standing():
@@ -240,7 +321,7 @@ func dive(to: Vector3) -> void:
 
 # --- Every frame ----------------------------------------------------------------------
 
-func update(player: Player, others: Array[Guardian], delta: float) -> void:
+func update(others: Array[Guardian], delta: float) -> void:
 	_time += delta
 	_rest -= delta
 	_shaken = maxf(_shaken - 9.0 * delta, 0.0)
@@ -253,14 +334,14 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 	if is_standing() and mood != Mood.RISE and position.y < _ground.height_at(position) - 2.5: # it fell through something
 		position = _ground.nearest(position)
 		velocity = Vector3.ZERO
-	var you := player.global_position
-	_look_for(player, delta)
+	var you := prey.global_position
+	_look_for(you, delta)
 	var to := (you - position) * Vector3(1, 0, 1)
 	person.watching = you + Vector3.UP * 1.5
 	person.kick = move_toward(person.kick, 0.0, delta * 4.0)
 	match mood:
 		Mood.RISE: _rise()
-		Mood.CHASE: _chase(to, player, others, delta)
+		Mood.CHASE: _chase(to, others, delta)
 		Mood.WIND_UP: _wind_up(to, others, delta)
 		Mood.STRIKE: _strike(others, delta)
 		Mood.RECOVER: _recover(others, delta)
@@ -279,11 +360,7 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 				_rest = maxf(_rest, 0.25)
 				_start(Mood.CHASE)
 		Mood.BROKEN: _lie_there(delta)
-		Mood.LEAVE:
-			person.pose = Person.Pose.RISE
-			person.progress = 1.0 - _time / 1.2
-			person.position.y = -FightMoves.buried(maxf(person.progress, 0.0)) * foe.size
-			is_gone = _time > 1.2
+		Mood.LEAVE: _go_home()
 		Mood.CHEER:
 			person.pose = Person.Pose.CHEER
 			_move(Vector3.ZERO, others, delta)
@@ -291,15 +368,14 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 
 
 ## Checks where you are, and works out how to get there.
-func _look_for(player: Player, delta: float) -> void:
+func _look_for(you: Vector3, delta: float) -> void:
 	_next_look -= delta
 	if _next_look > 0.0 or mood in [Mood.RISE, Mood.BROKEN, Mood.LEAVE, Mood.DIVE]:
 		return
 	_next_look = randf_range(0.18, 0.3)
-	var you := player.global_position
 	_route = _ground.next_step(position, you)
 	if stays_back():
-		var line := PhysicsRayQueryParameters3D.create(position + Vector3.UP * 1.5 * foe.size, you + Vector3.UP * 1.3, 1, [player.get_rid()])
+		var line := PhysicsRayQueryParameters3D.create(position + Vector3.UP * 1.5 * foe.size, you + Vector3.UP * 1.3, 1, _ignore)
 		_sees_you = get_world_3d().direct_space_state.intersect_ray(line).is_empty()
 
 
@@ -321,6 +397,13 @@ func _rise() -> void:
 		_start(Mood.CHASE)
 
 
+func _go_home() -> void:
+	person.pose = Person.Pose.RISE
+	person.progress = 1.0 - _time / 1.2
+	person.position.y = -FightMoves.buried(maxf(person.progress, 0.0)) * foe.size
+	is_gone = _time > 1.2
+
+
 func _sink() -> void:
 	person.pose = Person.Pose.RISE
 	person.progress = 1.0 - minf(_time / DIVE_SECONDS, 1.0)
@@ -334,14 +417,14 @@ func _sink() -> void:
 
 
 ## Comes after you, then waits just out of reach until it's its turn.
-func _chase(to: Vector3, player: Player, others: Array[Guardian], delta: float) -> void:
+func _chase(to: Vector3, others: Array[Guardian], delta: float) -> void:
 	var away := to.length()
 	var way := to / maxf(away, 0.01)
 	var on := ((_route - position) * Vector3(1, 0, 1)).normalized() # the way to walk, round any corners
 	if on == Vector3.ZERO:
 		on = way
 	# On a different level it's no use swinging. It has to come round.
-	var is_level := absf(player.global_position.y - position.y) < 1.6
+	var is_level := absf(prey.global_position.y - position.y) < 1.6
 	var wanted := Vector3.ZERO
 	if stays_back():
 		if away > SHOOT_FROM.y or not _sees_you:
@@ -354,12 +437,12 @@ func _chase(to: Vector3, player: Player, others: Array[Guardian], delta: float) 
 			if not _loaded:
 				_start(Mood.RELOAD)
 			else:
-				aim_at = player.global_position
+				aim_at = prey.global_position
 				made_noise.emit("click" if foe.shoots else "rattle", 0.8)
 				_start(Mood.AIM)
 	elif has_turn and is_level and away < foe.reach - 0.2:
 		# You get longer to turn round when it's behind you.
-		var is_seen := player.look_direction().dot(-way) > 0.4
+		var is_seen: bool = prey.look_direction().dot(-way) > 0.4
 		_swings_left = randi_range(1, foe.combo)
 		person.which_swing = FightMoves.SLAM if randf() < foe.slams else randi() % 2
 		_wind = foe.wind_up * (1.0 if is_seen else 1.35) * (1.5 if is_slamming() else 1.0)
@@ -464,6 +547,78 @@ func _lie_there(delta: float) -> void:
 	elif _time > 6.0:
 		person.position.y -= delta * 0.5
 		is_gone = _time > 7.5
+
+
+# --- On a friend's computer -----------------------------------------------------------
+
+## Everything the others need to draw it, except who it's after.
+func tell() -> PackedFloat32Array:
+	var state := (State.SOLID if collision_layer != 0 else 0) | (State.SAFE if is_safe else 0) | (State.BURNING if fire else 0)
+	var through := 1.0 - person.progress if mood in BACKWARDS else person.progress
+	return PackedFloat32Array([id, position.x, position.y, position.z, rotation.y, mood, person.pose, through, person.which_swing,
+		person.pace, person.way.x, person.way.y, person.aim_up, health, state])
+
+
+func hear(stamp: float, row: PackedFloat32Array) -> void:
+	_track.hear(stamp, row)
+
+
+## Does what the computer that runs it says. The swing you see is the one that can hit you, so this says
+## when it has landed.
+func follow(delta: float) -> void:
+	_time += delta
+	_since_yours += delta
+	person.kick = move_toward(person.kick, 0.0, delta * 4.0)
+	if is_instance_valid(prey):
+		person.watching = prey.global_position + Vector3.UP * 1.5
+	if mood in [Mood.BROKEN, Mood.LEAVE]:
+		visible = true
+		if mood == Mood.BROKEN:
+			_lie_there(delta)
+		else:
+			_go_home()
+		return
+	var row := _track.now()
+	visible = not row.is_empty() and _track.silence() < FORGOTTEN
+	if not visible:
+		collision_layer = 0
+		return
+	position = Vector3(row[Row.X], row[Row.Y], row[Row.Z])
+	rotation.y = row[Row.YAW]
+	var new_mood := clampi(int(row[Row.MOOD]), 0, Mood.size() - 1) as Mood
+	if new_mood != mood and new_mood != Mood.BROKEN:
+		_sound_like(new_mood)
+		_start(new_mood)
+	var before := person.progress if person.pose == Person.Pose.SWING else INF
+	person.pose = clampi(int(row[Row.POSE]), 0, Person.Pose.size() - 1) as Person.Pose
+	person.progress = 1.0 - row[Row.PROGRESS] if mood in BACKWARDS else row[Row.PROGRESS]
+	person.which_swing = clampi(int(row[Row.SWING]), 0, FightMoves.SLAM)
+	person.pace = row[Row.PACE]
+	person.way = Vector2(row[Row.ASIDE], row[Row.AHEAD])
+	person.aim_up = row[Row.AIM]
+	person.position.y = -FightMoves.buried(clampf(person.progress, 0.0, 1.0)) * foe.size if mood in [Mood.RISE, Mood.DIVE] else 0.0
+	if row[Row.HEALTH] < health - BLOW and _since_yours > YOURS:
+		struck.emit(self)
+	health = row[Row.HEALTH]
+	var state := int(row[Row.STATE])
+	collision_layer = 2 if state & State.SOLID else 0
+	is_safe = state & State.SAFE != 0
+	if state & State.BURNING and not fire:
+		_light()
+	elif fire and not state & State.BURNING:
+		fire.queue_free()
+		fire = null
+	if person.pose == Person.Pose.SWING and not foe.throws and before < FightMoves.HIT and person.progress >= FightMoves.HIT:
+		landed.emit(self)
+
+
+func _sound_like(new_mood: Mood) -> void:
+	match new_mood:
+		Mood.WIND_UP: if mood == Mood.CHASE: made_noise.emit("rattle", 0.75 if is_slamming() else 1.0)
+		Mood.STRIKE: made_noise.emit("swing", 0.7 if is_slamming() else 0.9)
+		Mood.AIM: made_noise.emit("click" if foe.shoots else "rattle", 0.8)
+		Mood.DIVE: made_noise.emit("dig", 0.8)
+		Mood.RISE: made_noise.emit("dig", 0.65)
 
 
 # --- Moving ---------------------------------------------------------------------------

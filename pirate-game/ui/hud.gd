@@ -91,7 +91,7 @@ func show_fight(threat: Threat, wave := 0, left := 0, boss: Guardian = null) -> 
 	if not threat:
 		show_struggle("")
 	elif boss:
-		show_struggle(boss.foe.title, threat.level, boss.health / boss.foe.health)
+		show_struggle(boss.foe.title, threat.level, boss.health / boss.most_health)
 	elif left == 0:
 		show_struggle("Get ready...", threat.level)
 	elif threat.waves.size() == 1:

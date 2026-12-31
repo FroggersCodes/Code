@@ -10,6 +10,7 @@ signal got_in # to the game you wanted to join
 signal turned_away(reason: String)
 signal broken_up(reason: String) # the game you were in has ended
 signal heard(news: String) # something a friend did that everyone should know about
+signal helped_up(by: Mate) # you were lying on the ground
 
 enum State { ALONE, KNOCKING, HOSTING, VISITING }
 
@@ -49,6 +50,8 @@ var _net: SceneMultiplayer
 @onready var people: Node3D = $People
 @onready var sea: SharedSea = $Sea
 @onready var orders: Orders = $Orders
+@onready var fights: SharedFights = $Fights
+@onready var digs: SharedDigs = $Digs
 @onready var neighbours: Neighbours = $Neighbours
 @onready var front_door: FrontDoor = $FrontDoor
 
@@ -204,6 +207,8 @@ func _on_arrived(id: int) -> void:
 		got_in.emit()
 		changed.emit()
 	introduce(id)
+	digs.tell(id)
+	fights.catch_up(id)
 	if state == State.HOSTING:
 		sea.catch_up(id)
 
@@ -227,6 +232,8 @@ func _say_goodbye(mate: Mate) -> void:
 	mates.erase(mate)
 	together = not mates.is_empty()
 	sea.forget(mate.ship)
+	fights.forget(mate)
+	digs.forget(mate)
 	left.emit(mate)
 	mate.ship.queue_free()
 	mate.queue_free()
@@ -267,6 +274,8 @@ func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color
 		people.add_child(mate)
 		mates.append(mate)
 		mates.sort_custom(func(a: Mate, b: Mate) -> bool: return a.seat < b.seat)
+		mate.helped.connect(func() -> void: _help.rpc_id(id))
+		fights.welcome(mate)
 	mate.called = tidy(called)
 	mate.look = posmod(look, Person.LOOKS[Person.Kind.CAPTAIN])
 	mate.ship.hull_level = clampi(hull, 0, 3)
@@ -377,11 +386,13 @@ func move_people(delta: float) -> void:
 	for mate in mates:
 		mate.move(ship_in(mate.deck) if mate.deck >= 0 else null, delta)
 		mate.visible = mate.visible and (mate.place == Mate.Place.DUNGEON) == (place == Mate.Place.DUNGEON)
+	fights.update(delta)
 	_next_beat -= delta
 	if _next_beat > 0.0 or mates.is_empty():
 		return
 	_next_beat = maxf(_next_beat + BEAT, 0.0)
 	_news.rpc(Track.clock(), _describe_you(), Mate.describe_ship(_ship))
+	fights.tell()
 	if state == State.HOSTING:
 		sea.tell()
 
@@ -404,3 +415,11 @@ func _news(stamp: float, about_them: PackedFloat32Array, about_ship: PackedFloat
 	var mate := mate_of(multiplayer.get_remote_sender_id())
 	if mate and is_finite(stamp):
 		mate.hear(stamp, about_them, about_ship)
+
+
+## A friend's got you by the arm.
+@rpc("any_peer", "call_remote", "reliable")
+func _help() -> void:
+	var mate := mate_of(multiplayer.get_remote_sender_id())
+	if mate:
+		helped_up.emit(mate)

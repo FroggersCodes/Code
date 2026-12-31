@@ -19,6 +19,8 @@ signal held(progress: float) # while E is held down, from 0 to 1
 @export var enabled := true
 ## Wins over other things you could use that are this many metres closer.
 @export var pull := 0.0
+## Goes before everything else, even getting on a ship.
+@export var is_urgent := false
 
 
 func _ready() -> void:

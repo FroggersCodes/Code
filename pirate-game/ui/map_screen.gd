@@ -115,6 +115,9 @@ func _draw_marks() -> void:
 		_marks.draw_colored_polygon([rose, rose + out.rotated(0.35) * 0.32, rose + out], INK if i % 2 == 0 else FAINT)
 	_write_middle("N", rose + Vector2(0, -32), 16, INK)
 
+	for treasure: Treasure in get_tree().get_nodes_in_group("treasures"):
+		if treasure.whose != Skirmish.YOU:
+			_draw_cross(_on_chart(treasure.position), 5.0, 2.5, BLUE)
 	for scroll in _captain.scrolls:
 		_draw_cross(_on_chart(_world.island_named(scroll.island).to_global(scroll.spot)), 6.0, 3.0)
 	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):

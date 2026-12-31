@@ -65,9 +65,9 @@ func _draw_paper() -> void:
 
 # --- Drawing --------------------------------------------------------------------------
 
-func _draw_cross(at: Vector2, reach: float, width: float) -> void:
-	_marks.draw_line(at + Vector2(-reach, -reach), at + Vector2(reach, reach), RED, width, true)
-	_marks.draw_line(at + Vector2(reach, -reach), at + Vector2(-reach, reach), RED, width, true)
+func _draw_cross(at: Vector2, reach: float, width: float, color := RED) -> void:
+	_marks.draw_line(at + Vector2(-reach, -reach), at + Vector2(reach, reach), color, width, true)
+	_marks.draw_line(at + Vector2(reach, -reach), at + Vector2(-reach, reach), color, width, true)
 
 
 ## Points the way you're facing. `bearing` is in degrees, clockwise from up.

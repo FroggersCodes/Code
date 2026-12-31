@@ -4,10 +4,11 @@ extends "res://tests/playtest.gd"
 ##   godot --headless --path . --script tests/friends.gd
 ## Add the name of one test, like "-- meeting", to run only that one.
 
-const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners"]
+const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding"]
 const FRAMES := 30 # a second
 
 var _wires := TCPServer.new() # the other copies listen for orders on these
+var _friends: Array[Friend] = []
 
 
 ## Another copy of the game.
@@ -16,6 +17,7 @@ class Friend:
 	var called := ""
 	var wire: StreamPeerTCP
 	var tree: SceneTree
+	var errors := 0 # that they've had so far
 	var _count := 0
 	var _answers: Dictionary[int, Variant] = {}
 
@@ -31,6 +33,7 @@ class Friend:
 			while wire.get_available_bytes() > 0:
 				var answer: Array = wire.get_var()
 				_answers[answer[0]] = answer[1]
+				errors = answer[2]
 			if Time.get_ticks_msec() > until or wire.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 				tree.call("_check", false, "%s never answered: %s" % [called, code])
 				return null
@@ -44,6 +47,7 @@ class Friend:
 
 
 func _initialize() -> void:
+	OS.add_logger(alarm)
 	Engine.max_fps = FRAMES
 	var only := OS.get_cmdline_user_args()
 	if only.size() == 3 and only[0] == "friend":
@@ -61,8 +65,9 @@ func _initialize() -> void:
 	for i in 4:
 		await process_frame
 		OS.delay_msec(40)
-	print("PLAYTEST ", "PASSED" if failures == 0 else "FAILED (%d problems)" % failures)
-	quit(mini(failures, 1))
+	for friend in _friends:
+		alarm.errors += friend.errors
+	_sum_up()
 
 
 # --- The other copies -----------------------------------------------------------------
@@ -78,6 +83,7 @@ func _call_friend(called: String) -> Friend:
 	var friend := Friend.new()
 	friend.called = called
 	friend.tree = self
+	_friends.append(friend)
 	for i in FRAMES * 90:
 		await process_frame
 		if _wires.is_connection_available():
@@ -107,7 +113,7 @@ func _obey(wire: StreamPeerTCP, order: Array) -> void:
 	script.source_code = "extends RefCounted\nvar main: Node\nvar test: SceneTree\nfunc go() -> Variant:\n\t%s\n\treturn null\n" % "\n\t".join(order[1].split("\n"))
 	if script.reload() != OK:
 		print("  %s can't do this: %s" % [main.captain.nickname, order[1]])
-		wire.put_var([order[0], null])
+		wire.put_var([order[0], null, alarm.errors])
 		return
 	var plan: RefCounted = script.new()
 	plan.set("main", main)
@@ -115,7 +121,7 @@ func _obey(wire: StreamPeerTCP, order: Array) -> void:
 	var answer: Variant = await plan.call("go")
 	wire.poll()
 	if wire.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-		wire.put_var([order[0], answer])
+		wire.put_var([order[0], answer, alarm.errors])
 
 
 ## Calls a friend and has them join your game.
@@ -257,6 +263,7 @@ func skirmish() -> void:
 	main.player.board(main.ship.model.eye + Vector3(0.0, 0.0, -1.5), main.ship)
 	main.ship.place(Vector3(-210.0, 0.0, -20.0), 0.0)
 	await _until(func() -> bool: return World.flat_distance(mate.ship.position, Vector3(-250.0, 0.0, -20.0)) < 5.0, 5.0)
+	await sam.run("await test._until(func(): return World.flat_distance(main.party.mates[0].ship.position, Vector3(-210.0, 0.0, -20.0)) < 5.0, 5.0)")
 	main.battle.broadside(main.ship, -1.0, mate.ship.position + Vector3.UP, Vector3.ZERO, 12.0, 0.0)
 	await _pause(2.0)
 	_check(await sam.ask("main.ship.hull == main.ship.max_hull() and main.party.mates[0].ship in main.ship.hit_by"), "cannonballs don't hurt your friends")
@@ -302,6 +309,196 @@ func skirmish() -> void:
 	_check(main.state == main.State.PLAYING, "your game goes on")
 	_check(await _until(func() -> bool: return mate.ship.hull == mate.ship.max_hull() and mate.ship.moored_at != null, 9.0), "it's back in a village, good as new")
 	_check(await sam.ask("main.state == main.State.CHOOSING"), "and they can start again")
+
+
+## Gives you a scroll, and puts both of you next to the X.
+func _go_digging(sam: Friend, level: int) -> Treasure:
+	var scroll: Scroll = main.world.bury_treasure(main.captain.scrolls)
+	scroll.level = level
+	var chest := await _follow(scroll)
+	await sam.run("main.player.go_ashore(Vector3%s, 0.0)\nawait test._pause(1.0)\nawait test._walk_to(Vector3%s, 10.0, 1.5)" % [chest.position + Vector3(0.0, 8.0, 5.0), chest.position])
+	return chest
+
+
+## What a friend calls an X of yours.
+func _their_name_for(chest: Treasure) -> String:
+	return "main.discoveries.treasure_on(main.world.islands[%d], 0)" % main.world.islands.find(chest.island)
+
+
+## A friend digs at your X, you beat the skeletons together, and you both get what's in the chest.
+func digging() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	var chest := await _go_digging(sam, 2)
+	var theirs := _their_name_for(chest)
+	_check(await sam.ask(theirs + " != null"), "they can see your X")
+	_is_close(chest.position, await sam.ask(theirs + ".position"), 0.01, "it's in the same place")
+	main.fighter.take(main.fighter.everything[0])
+	await sam.run("main.fighter.take(main.fighter.everything[0])\nawait test._wake()")
+	await _pause(0.4)
+	var fight: Ambush = main.party.fights.yours()
+	_check(fight != null and fight.is_copy and fight.threat.level == 2, "they wake the skeletons, and you're in the fight too")
+	_check(await sam.ask("main.ambush.is_yours()") and not main.ambush.is_on(), "their computer runs it")
+	_check(not chest.get_node("Hole").visible == false, "you can see the hole they've dug")
+	var usual: int = fight.threat.waves[0].foes.size()
+	var expected := usual + roundi(usual * Ambush.MORE)
+	_check(await _until(func() -> bool: return fight.standing().size() == expected, 8.0), "there are more of them for two (%d instead of %d)" % [fight.standing().size(), usual])
+	await _pause(0.5)
+	var there: Dictionary = await sam.ask("main.ambush.standing().reduce(func(all, one):\n\t\tall[one.id] = one.position\n\t\treturn all, {})")
+	for guardian in fight.standing():
+		_is_close(guardian.position, there.get(guardian.id), 1.6, "%s is in the same place for both of you" % guardian.foe.title)
+	var one := fight.standing()[0]
+	var before: float = await sam.ask("main.ambush.find(%d).health" % one.id)
+	one.hurt(5.0, Vector3.FORWARD)
+	await _pause(0.4)
+	_check(absf(await sam.ask("main.ambush.find(%d).health" % one.id) - before + 5.0) < 0.1 and absf(one.health - before + 5.0) < 0.1, "you can hurt them (%.0f, %.0f)" % [before, one.health])
+	var gold: int = main.captain.gold
+	var their_gold: int = await sam.ask("main.captain.gold")
+	_check(await _until(func() -> bool: return main.fighter.health < 100.0, 20.0), "their skeletons can hurt you")
+
+	sam.run("await test._until(func():\n\t\ttest._duel()\n\t\tif main.fighter.health < 40.0:\n\t\t\tmain.fighter.health = 100.0\n\t\treturn not main.ambush.is_on(), 110.0)\ntest._release_keys()", 115.0)
+	var won := await _until(func() -> bool:
+		_duel()
+		if main.fighter.health < 40.0:
+			main.fighter.health = 100.0
+		return not fight.is_on(), 110.0)
+	_release_keys()
+	_check(won and chest.is_safe, "you can beat them together")
+	_check_heard(["bones", "rattle", "swing", "toll"])
+	await _pause(0.4)
+	_check(await sam.ask(theirs + ".is_safe"), "you both know that it's safe")
+	_check(await _walk_to(chest.position, 15.0, 1.0), "you can get back to the X")
+	await sam.run("await test._walk_to(Vector3%s, 15.0, 2.0)" % chest.position)
+	_hold("use", true)
+	await _pause(3.2)
+	_release_keys()
+	_check(main.captain.gold >= gold + 180 and main.captain.scrolls.is_empty(), "you dig it up (+%d gold)" % (main.captain.gold - gold))
+	var got: int = await sam.ask("main.captain.gold") - their_gold
+	_check(got >= 180, "they get just as much (+%d gold)" % got)
+	_check(await sam.ask(theirs) == null, "the X is gone for both of you")
+
+
+## Getting knocked out isn't so bad with a friend around.
+func helping() -> void:
+	var sam := await _go_ashore_with("Sam", 3)
+	var mate: Mate = main.party.mates[0]
+	var knock_out := "main.fighter.burn(500.0, main.player.position + Vector3.FORWARD)"
+	await sam.run(knock_out)
+	await _pause(1.0)
+	_check(await sam.ask("main.player.has_fallen and main._waiting > 0.0"), "they're knocked out, and they wait for you")
+	_check(mate.doing == Mate.Doing.LYING and mate.person.pose == Person.Pose.LIE, "you can see them lying there")
+	_check(await sam.ask("main.hud.get_node(\"%OfferText\").text") == "Hold to give up", "they can give up")
+	_check(await _walk_to_moving(func() -> Vector3: return mate.global_position, 10.0, 1.4), "you can get to them")
+	await _pause(0.2)
+	_check(main.hud.get_node("%OfferText").text == "Help Sam up", "you can help them up")
+	_hold("use", true)
+	await _pause(Mate.HELP_SECONDS + 0.4)
+	_release_keys()
+	await _pause(0.3)
+	_check(await sam.ask("not main.player.has_fallen and not main.player.frozen and main.fighter.health > 30.0"), "they're back on their feet")
+	_check(mate.is_standing() and main.hud.get_node("%OfferText").text != "Help Sam up", "you can see that")
+	_check(await sam.ask("main.player.mode") == Player.Mode.FOOT, "right where they were")
+
+	await sam.run(knock_out)
+	await _pause(0.5)
+	await sam.run("test._hold(\"use\", true)\nawait test._pause(1.5)\ntest._release_keys()")
+	await _pause(3.0)
+	_check(await sam.ask("main.is_on(main.ship) and main.fighter.health == 100.0 and not main.player.frozen"), "if they give up, they wake up on their ship")
+
+	var chest := await _go_digging(sam, 1)
+	await _wake()
+	await _until(func() -> bool: return main.ambush.standing().size() == 5, 8.0)
+	await sam.run(knock_out)
+	await _pause(0.4)
+	_check(await _until(func() -> bool: return main.ambush.standing().all(func(guardian: Guardian) -> bool: return guardian.prey == main.player), 2.0), "they all go for you when your friend's down")
+	_check(await sam.ask("main._waiting > 0.0"), "your friend's still waiting")
+	main.fighter.burn(500.0, main.player.position)
+	await _pause(0.5)
+	_check(main.ambush.standing().any(func(guardian: Guardian) -> bool: return guardian.mood == Guardian.Mood.CHEER), "they cheer once you're both down")
+	_check(await _until(func() -> bool: return main.is_on(main.ship), 6.0), "you wake up on your ship")
+	await _pause(1.0)
+	_check(await sam.ask("main.is_on(main.ship)"), "and they wake up on theirs")
+	_check(not main.ambush.is_on() and not chest.is_safe and main.captain.scrolls.size() == 1, "the skeletons go back to sleep, and you keep your scroll")
+	_check(await sam.ask("main.party.fights.yours() == null and not %s.is_safe" % _their_name_for(chest)), "for both of you")
+
+
+## Both of you dig at the same moment, and somebody leaves in the middle of a fight.
+func squabbling() -> void:
+	var sam := await _go_ashore_with("Sam", 1)
+	var chest := await _go_digging(sam, 1)
+	sam.run("await test._wake()")
+	await _wake()
+	await _pause(0.6)
+	_check(main.ambush.is_yours() and main.party.fights.yours() == main.ambush, "if you both wake them, it's the fight of whoever was here first")
+	_check(await sam.ask("not main.ambush.is_on() and main.party.fights.yours() != null and main.party.fights.yours().is_copy"), "and the other one joins in")
+	await _until(func() -> bool: return main.ambush.standing().size() == 5, 8.0)
+	await _pause(0.3)
+	_check(await sam.ask("main.party.fights.yours().standing().size()") == 5 and await sam.ask("get_nodes_in_group(\"guardians\").size()".replace("get_nodes", "test.get_nodes")) == 5, "nobody sees any skeletons that aren't there")
+	main.player.go_ashore(main.ship.position + Vector3.UP * 3.0, 0.0)
+	await _pause(1.0)
+	_check(main.ambush.is_on() and main.party.fights.yours() == null, "if you leave, it carries on without you")
+	_check(await sam.ask("main.party.fights.yours() != null"), "your friend's still in it")
+	_check(main.ambush.standing().all(func(guardian: Guardian) -> bool: return guardian.prey == main.party.mates[0]), "they all go for your friend")
+	await sam.run("main.party.leave()")
+	await _pause(0.6)
+	_check(not main.ambush.is_on() and not chest.is_safe, "when they've gone home, the skeletons go back to sleep")
+	_check(await sam.ask("main.party.fights.yours() == null and test.get_nodes_in_group(\"guardians\").is_empty() and test.get_nodes_in_group(\"treasures\").is_empty()"), "and there's nothing left of it on their computer")
+
+	await sam.run("main.party.join(\"127.0.0.1\", %d)" % main.party.port)
+	_check(await _until(func() -> bool: return main.party.mates.size() == 1, 8.0), "they come back")
+	await _pause(0.5)
+	_check(await sam.ask(_their_name_for(chest) + " != null"), "and see your X again")
+	await sam.run("main.spawn_menu.spawned.emit(main.spawn_menu.village)")
+	await _pause(0.5)
+	main.player.go_ashore(chest.position + Vector3(0.0, 2.0, 4.0), 0.0)
+	await _pause(1.0)
+	await _walk_to(chest.position, 10.0, 1.0)
+	await _wake()
+	await _until(func() -> bool: return main.ambush.standing().size() == 3, 8.0)
+	await _pause(0.5)
+	_check(await sam.ask("main.party.fights.yours() == null and test.get_nodes_in_group(\"guardians\").size() == 3"), "they know about a fight that's far away, but aren't in it")
+	main.party.leave()
+	await _pause(0.8)
+	_check(main.ambush.is_on() and main.ambush.standing().size() == 3, "when you stop playing together, your fight goes on")
+	_check(await sam.ask("test.get_nodes_in_group(\"guardians\").is_empty() and test.get_nodes_in_group(\"treasures\").is_empty()"), "but not for them")
+
+
+## You dig at Sam's X, and Ann joins in the middle of it.
+func crowding() -> void:
+	var sam := await _go_ashore_with("Sam", 2)
+	var spot: Vector3 = await sam.ask("(func():\n\t\tvar scroll = main.world.bury_treasure(main.captain.scrolls)\n\t\tscroll.level = 2\n\t\tmain.captain.scrolls.append(scroll)\n\t\tmain.discoveries.refresh()\n\t\treturn main.world.island_named(scroll.island).to_global(scroll.spot)).call()")
+	await _pause(0.4)
+	var chests := get_nodes_in_group("treasures")
+	_check(chests.size() == 1 and chests[0].whose == main.party.mates[0].seat, "you can see an X of theirs")
+	main.player.go_ashore(spot + Vector3(0.0, 8.0, 4.0), 0.0)
+	await _pause(1.0)
+	await _walk_to(spot, 10.0, 1.0)
+	await _wake()
+	await _until(func() -> bool: return main.ambush.standing().size() >= 3, 8.0)
+	var ann := await _invite("Ann")
+	await _pause(2.0)
+	_check(await ann.ask("test.get_nodes_in_group(\"treasures\").size()") == 1, "somebody who joins later can see it too")
+	_check(await ann.ask("test.get_nodes_in_group(\"guardians\").size()") == main.ambush.guardians.size(), "and the skeletons")
+	await ann.run("main.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.5)\nmain.player.go_ashore(Vector3%s, 0.0)" % (spot + Vector3(3.0, 6.0, 3.0)))
+	await _pause(1.5)
+	_check(await ann.ask("main.party.fights.yours() != null and main.party.fights.yours().wave == 1"), "and she can join in")
+	_check(main.ambush.people().size() == 2, "Sam's still at the village, so there are two of you")
+	var gold: int = main.captain.gold
+	var sams: int = await sam.ask("main.captain.gold")
+	var anns: int = await ann.ask("main.captain.gold")
+	await _until(func() -> bool:
+		_beat_them()
+		main.fighter.health = 100.0
+		return not main.ambush.is_on(), 40.0)
+	await _pause(0.5)
+	_check(await _walk_to(spot, 10.0, 1.0), "you get back to it")
+	_hold("use", true)
+	await _pause(3.2)
+	_release_keys()
+	await _pause(0.4)
+	_check(main.captain.gold >= gold + 180, "you get some of Sam's treasure")
+	_check(await ann.ask("main.captain.gold") >= anns + 180, "so does Ann")
+	_check(await sam.ask("main.captain.gold") >= sams + 180 and await sam.ask("main.captain.scrolls.size()") == 0, "and so does Sam, because it was their scroll")
+	_check(await sam.ask("main.party.fights.yours() == null"), "they weren't in the fight")
 
 
 ## Going home, with and without saying goodbye.

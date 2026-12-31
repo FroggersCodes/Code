@@ -34,6 +34,8 @@ const GRUMBLES: Array[String] = ["Oi! Put that away!", "Watch it!", "Are you mad
 ## What you're holding, or null.
 var gear: Gear
 var health := FULL_HEALTH
+## You've been knocked out.
+var is_down := false
 ## What your brands do. You only have those in the dungeon.
 var powers := Powers.new()
 
@@ -46,7 +48,6 @@ var _guarding := 0.0 # seconds you've had your guard up
 var _lowered := 9.0 # seconds since it was last up
 var _is_timed := false # you raised it freshly, so it could be perfect
 var _unhurt := 9.0 # seconds
-var _is_down := false
 
 
 func set_up(player: Player, captain: Captain, hud: Hud) -> void:
@@ -231,6 +232,8 @@ func _keep_guard(delta: float) -> void:
 
 ## Somebody's swing has got to you.
 func take_blow(damage: float, from: Vector3, is_slam: bool) -> Outcome:
+	if is_down:
+		return Outcome.HIT
 	var to := ((from - _player.global_position) * Vector3(1, 0, 1)).normalized()
 	var ahead := (_player.look_direction() * Vector3(1, 0, 1)).normalized()
 	if not _player.hands.is_blocking or ahead.dot(to) < 0.3:
@@ -258,7 +261,7 @@ func burn(damage: float, from: Vector3) -> void:
 
 
 func _ward_off() -> bool:
-	if powers.wards_left <= 0:
+	if powers.wards_left <= 0 or is_down:
 		return false
 	powers.wards_left -= 1
 	warded.emit()
@@ -266,6 +269,8 @@ func _ward_off() -> bool:
 
 
 func _wound(damage: float, from: Vector3) -> void:
+	if is_down:
+		return
 	var away := ((_player.global_position - from) * Vector3(1, 0, 1)).normalized()
 	_player.velocity += away * 3.0
 	_player.hands.flinch(signf(away.dot(_player.camera.global_basis.x)))
@@ -278,26 +283,33 @@ func _wound(damage: float, from: Vector3) -> void:
 func _lose(amount: float) -> void:
 	_unhurt = 0.0
 	health = maxf(health - amount, 0.0)
-	if health > 0.0 or _is_down:
+	if health > 0.0 or is_down:
 		return
 	if powers.second_wind > 0.0:
 		powers.second_wind -= 1.0
 		health = FULL_HEALTH * 0.6
 		saved.emit()
 		return
-	_is_down = true
+	is_down = true
 	fell.emit()
 
 
 func heal(amount: float) -> void:
-	if not _is_down:
+	if not is_down:
 		health = minf(health + amount, FULL_HEALTH)
 
 
 ## Good as new.
 func recover() -> void:
 	health = FULL_HEALTH
-	_is_down = false
+	is_down = false
+
+
+## A friend's helped you up.
+func get_up(with_health: float) -> void:
+	health = with_health
+	is_down = false
+	_unhurt = 0.0
 
 
 # --- People ---------------------------------------------------------------------------

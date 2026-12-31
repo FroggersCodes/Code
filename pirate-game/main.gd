@@ -12,6 +12,10 @@ const MORNING := 6.7
 const LOST_INTEREST := 90.0 # the iron door shuts again once you're this far away
 const SEEN_BURNING := 700.0
 const CURTAIN := 0.35 # seconds to fade out
+const HELP_COMES := 45.0 # seconds you can lie there and wait for a friend
+const HELP_FROM := 80.0 # metres
+const HELPED_HEALTH := 40.0
+const GIVE_UP := 1.2 # seconds you have to hold E
 const SAVE := "user://captain.tres"
 const FIRST_WINDOW := 28460 # each window of the game holds on to a number of its own, from here up
 const WINDOWS := 8
@@ -50,6 +54,7 @@ var _page_closed := -1 # the frame you put away something you were reading
 var _circled: Ship # what the outside camera goes around
 var _since_hit := 0.0 # seconds since you last felt something hit the ship
 var _is_lost := false # your ship's going down, and you're not on it
+var _waiting := 0.0 # seconds left for a friend to help you up
 var _is_near_friends := false # the village on the start screen is
 var _window := PacketPeerUDP.new() # holds this window's number
 
@@ -119,6 +124,8 @@ func _ready() -> void:
 	wildlife.set_up(world)
 	party.set_up(player, ship, fighter, captain, [preload("res://ship/sloop.tres"), preload("res://ship/brig.tres"), preload("res://ship/galleon.tres")])
 	party.sea.set_up(party, skeletons, merchants, battle, flotsam, weather, ocean)
+	party.digs.set_up(party, discoveries, world, captain)
+	party.fights.set_up(party, party.digs, ambush, world, player, fighter, hud)
 	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
 		party.delves.append(gate.delve)
 	_circled = ship
@@ -145,8 +152,12 @@ func _ready() -> void:
 		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
 	discoveries.disturbed.connect(ambush.begin)
+	discoveries.forgotten.connect(func(treasure: Treasure) -> void:
+		if ambush.treasure == treasure:
+			ambush.stop())
 	discoveries.heard.connect(captain.hear_of)
 	ambush.began.connect(_on_ambush)
+	party.fights.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
 	dungeon.leaving.connect(_leave_dungeon)
 	battle.hit.connect(_on_ship_hit)
@@ -234,6 +245,7 @@ func _connect_sounds() -> void:
 	fighter.parried.connect(func(where: Vector3) -> void: sounds.play_at("clash", where))
 	fighter.hurt.connect(func() -> void: sounds.play("hurt"))
 	ambush.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
+	party.fights.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
 	dungeon.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
 	dungeon.dug_out.connect(sounds.add_room)
 	fighter.warded.connect(func() -> void: sounds.play("chime", 0.7, 1.6))
@@ -367,6 +379,8 @@ func _process(delta: float) -> void:
 		if player.is_aboard() and player.ship.hull <= 0.0 or ship.hull <= 0.0 and not Party.together:
 			_go_down(player.ship if player.is_aboard() else ship)
 	if Party.together:
+		if state != State.PLAYING or dungeon.is_on:
+			ambush.update(delta) # your friends could still be in the middle of it
 		_share_the_pier()
 		_share_the_wheel()
 		if ship.hull <= 0.0 and state == State.PLAYING and not _is_lost:
@@ -376,7 +390,8 @@ func _process(delta: float) -> void:
 		_offer_village("You're in! %s isn't far from here." % _friend_to_follow().called)
 	if map_screen.visible:
 		map_screen.move_to(player.global_position, _bearing(), ship.position, is_on(ship))
-	weather.curse = move_toward(weather.curse, ambush.threat.curse if ambush.is_on() else 0.0, delta * 0.4)
+	var fight := party.fights.yours()
+	weather.curse = move_toward(weather.curse, fight.threat.curse if fight else 0.0, delta * 0.4)
 	item_wheel.allowed = state == State.PLAYING and not player.frozen
 	if menu_camera.current:
 		_circle_ship(delta)
@@ -385,7 +400,7 @@ func _process(delta: float) -> void:
 	if dungeon.is_on:
 		sounds.update_below(dungeon.busy != null, delta)
 	else:
-		sounds.update(weather, player.ship, player, world, wildlife, state == State.PLAYING, hunted or ambush.is_on(), delta)
+		sounds.update(weather, player.ship, player, world, wildlife, state == State.PLAYING, hunted or fight != null, delta)
 	if captain.gold > _gold_before:
 		sounds.play("coins")
 	_gold_before = captain.gold
@@ -431,7 +446,9 @@ func open_spawn_menu(news := "") -> void:
 	pause_menu.allowed = false
 	player.hide()
 	player.ship = ship
-	ambush.stop()
+	_waiting = 0.0
+	if not Party.together: # it carries on without you if there's anybody left
+		ambush.stop()
 	fighter.recover()
 	if not Party.together:
 		flotsam.clear()
@@ -569,6 +586,7 @@ func _connect_friends() -> void:
 	map_screen.party = party
 	friends_menu.closed.connect(_save)
 	friends_menu.you_changed.connect(party.introduce)
+	party.helped_up.connect(_get_up)
 	gunner.asked.connect(party.orders.fire)
 	party.orders.heard.connect(func(text: String) -> void: hud.say(text, Hud.PLAIN, 3.0))
 	party.orders.told_to_mend.connect(carpenter.ask)
@@ -650,14 +668,54 @@ func _on_ambush(_threat: Threat) -> void:
 		hud.explain("Click to swing, and hold right click to block. Block just before they hit you\nand they'll lose their balance. If it's too much, run away and come back later.", 12.0)
 
 
-## You're out of health. You wake up on your ship, with a bit less gold.
+## You're out of health, but a friend could still help you up.
 func _black_out() -> void:
 	_put_away_pages()
 	player.frozen = true
 	player.has_fallen = true
+	var friends := _who_could_help()
+	if friends.is_empty():
+		_wake_up()
+		return
+	_waiting = HELP_COMES
+	_held = 0.0
+	hud.say("You're down! %s can help you up." % (friends[0].called if friends.size() == 1 else "Your friends"), Hud.BAD, 6.0)
+
+
+## Friends who aren't far away and are still on their feet.
+func _who_could_help() -> Array[Mate]:
+	return party.mates.filter(func(mate: Mate) -> bool:
+		return mate.is_known and mate.place == party.place and mate.is_standing() and mate.global_position.distance_to(player.global_position) < HELP_FROM)
+
+
+## Every frame while you're waiting for that.
+func _lie_there(delta: float) -> void:
+	_waiting -= delta
+	_held = _held + delta if Input.is_action_pressed("use") else 0.0
+	hud.offer("Hold to give up", _held / GIVE_UP)
+	if _waiting <= 0.0 or _held >= GIVE_UP or _who_could_help().is_empty():
+		_waiting = 0.0
+		_held = 0.0
+		hud.offer("")
+		_wake_up()
+
+
+func _get_up(by: Mate) -> void:
+	if _waiting <= 0.0:
+		return
+	_waiting = 0.0
+	_held = 0.0
+	player.has_fallen = false
+	player.frozen = false
+	fighter.get_up(HELPED_HEALTH)
+	sounds.play("equip")
+	hud.say("%s helped you up." % by.called, Hud.GOOD, 3.0)
+
+
+## Nobody's coming. You wake up on your ship, with a bit less gold.
+func _wake_up() -> void:
+	_put_away_pages()
 	pause_menu.allowed = false
-	ambush.celebrate()
-	dungeon.fight.celebrate()
 	await get_tree().create_timer(1.6, false).timeout
 	if state != State.PLAYING:
 		return
@@ -677,7 +735,8 @@ func _black_out() -> void:
 		_save()
 		player.has_fallen = false
 		player.board(_by_the_wheel(ship), ship)
-		ambush.stop()
+		if not Party.together:
+			ambush.stop()
 		fighter.recover()
 		pause_menu.allowed = true
 		hud.say("You wake up on your ship.%s" % (" %d gold is missing." % lost if lost > 0 else ""), Hud.BAD, 5.0))
@@ -734,9 +793,11 @@ func _read_ledger() -> void:
 ## Goes in through the iron door. The dungeon has to have been prepared.
 func enter_dungeon() -> void:
 	dungeon.finish()
-	ambush.stop()
+	if not Party.together:
+		ambush.stop()
 	_behind_curtain(func() -> void:
 		hud.hush()
+		hud.show_fight(null)
 		_show_world(false)
 		dungeon.enter()
 		hud.show_trip(dungeon))
@@ -764,7 +825,7 @@ func _update_trip_hud() -> void:
 
 ## Everything outside the mountain. It carries on without you, but you can't see it from in there.
 func _show_world(is_seen: bool) -> void:
-	for each: Node3D in [world, ocean, grass, ship, gangplank, party.fleet, flotsam, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
+	for each: Node3D in [world, ocean, grass, ship, gangplank, party.fleet, party.fights, flotsam, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
 		each.visible = is_seen
 
 
@@ -1063,6 +1124,9 @@ func _circle_ship(delta: float) -> void:
 # --- Pressing E -----------------------------------------------------------------------
 
 func _update_action(delta: float) -> void:
+	if _waiting > 0.0:
+		_lie_there(delta)
+		return
 	var before := _spot
 	_action = Callable()
 	_spot = null
@@ -1162,6 +1226,10 @@ func _ship_action() -> String:
 
 
 func _foot_action() -> String:
+	var spot := _nearest_spot()
+	if spot and spot.is_urgent:
+		_spot = spot
+		return spot.prompt
 	var text := _ship_action()
 	if text != "":
 		return text
@@ -1170,13 +1238,13 @@ func _foot_action() -> String:
 			if village.is_on_pier(player.position, 2.5):
 				_action = func() -> void: player.go_ashore(village.nearest_deck(player.position), player.yaw)
 				return "Climb onto the pier"
-	_spot = _nearest_spot()
-	if _spot == null:
+	if not spot:
 		return ""
-	_action = _spot.used.emit
-	if _spot in _beds:
+	_spot = spot
+	_action = spot.used.emit
+	if spot in _beds:
 		return "Rest until nightfall" if _is_early() else "Rest until morning"
-	return _spot.prompt
+	return spot.prompt
 
 
 ## The closest thing you can use, favouring whatever you're looking at.
@@ -1189,7 +1257,7 @@ func _nearest_spot() -> Spot:
 		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree():
 			continue
 		var facing := (look * Vector3(1, 0, 1)).normalized().dot((to * Vector3(1, 0, 1)).normalized())
-		var score := to.length() - 2.0 * facing - spot.pull
+		var score := to.length() - 2.0 * facing - (1000.0 if spot.is_urgent else spot.pull)
 		if score < best_score:
 			best_score = score
 			best = spot
@@ -1272,7 +1340,12 @@ func _update_hud() -> void:
 	hud.show_captain(captain)
 	hud.show_enemy(skeletons.hunter(on) if player.is_aboard() else null)
 	hud.show_friends(party.mates)
-	hud.show_health(fighter.health, not player.is_aboard() and (fighter.health < Fighter.FULL_HEALTH or ambush.is_on()))
+	var fight := party.fights.yours()
+	hud.show_health(fighter.health, not player.is_aboard() and (fighter.health < Fighter.FULL_HEALTH or fight != null))
+	if fight:
+		hud.show_fight(fight.threat, fight.wave, fight.left(), fight.boss())
+	else:
+		hud.show_fight(null)
 	var marks := discoveries.compass_marks()
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
@@ -1289,8 +1362,9 @@ func _update_hud() -> void:
 	if not is_on(ship):
 		marks.append({"at": ship.position, "kind": Compass.Kind.SHIP, "label": "Your ship"})
 	marks.append_array(_friends_on_the_compass())
-	for guardian in ambush.standing():
-		marks.append({"at": guardian.position, "kind": Compass.Kind.SKELETON, "label": ""})
+	if fight:
+		for guardian in fight.standing():
+			marks.append({"at": guardian.position, "kind": Compass.Kind.SKELETON, "label": ""})
 	hud.compass.point(player.global_position, _bearing(), marks)
 
 

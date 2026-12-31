@@ -67,6 +67,8 @@
 [ext_resource type="Script" path="res://friends/neighbours.gd" id="63"]
 [ext_resource type="Script" path="res://friends/front_door.gd" id="64"]
 [ext_resource type="PackedScene" path="res://ui/friends_menu.tscn" id="65"]
+[ext_resource type="Script" path="res://friends/shared_fights.gd" id="66"]
+[ext_resource type="Script" path="res://friends/shared_digs.gd" id="67"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -210,6 +212,12 @@ script = ExtResource("61")
 
 [node name="Orders" type="Node" parent="Party"]
 script = ExtResource("62")
+
+[node name="Fights" type="Node3D" parent="Party"]
+script = ExtResource("66")
+
+[node name="Digs" type="Node" parent="Party"]
+script = ExtResource("67")
 
 [node name="Neighbours" type="Node" parent="Party"]
 script = ExtResource("63")

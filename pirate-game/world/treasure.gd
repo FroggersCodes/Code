@@ -3,9 +3,11 @@ extends Node3D
 ## Where a scroll says to dig: a red X on some fresh soil, and a chest underneath. There's a
 ## skull on a stake for each threat level. The hole gets bigger as you dig, and stays when you stop.
 
+signal dug(treasure: Treasure, progress: float) # you're digging, or you've just stopped
 signal disturbed(treasure: Treasure) # you've woken its guardians
-signal hit_chest(where: Vector3) # your shovel has reached the lid
-signal dug_up(treasure: Treasure)
+signal hit_chest(where: Vector3) # the shovel has reached the lid
+signal opened(treasure: Treasure) # by you
+signal dug_up(treasure: Treasure) # by anybody
 
 const DIG_SECONDS := 2.6
 const WAKES_THEM := 0.3 # how far you get before the guardians notice, from 0 to 1
@@ -20,6 +22,8 @@ const HEAP: Array[Vector2] = [Vector2(0.8, 0.02), Vector2(0.92, 0.15), Vector2(1
 
 var scroll: Scroll
 var island: Island
+## The seat of the friend whose scroll it is, or Skirmish.YOU.
+var whose := Skirmish.YOU
 ## True once you've beaten everyone who's guarding it.
 var is_safe := false:
 	set(value):
@@ -90,13 +94,23 @@ func _exit_tree() -> void:
 
 
 func _on_held(progress: float) -> void:
+	dig(progress)
+	dug.emit(self, progress)
+	if progress >= WAKES_THEM and not is_safe:
+		disturbed.emit(self)
+
+
+## Somebody's digging here, or they've stopped if `progress` is 0.
+func dig(progress: float) -> void:
 	_dirt.emitting = progress > 0.0
 	if progress > _depth:
 		_dig_to(progress)
-	if progress >= WAKES_THEM and not is_safe:
-		_dirt.emitting = false
-		_spot.enabled = false
-		disturbed.emit(self)
+
+
+## Its guardians are awake, so nobody can carry on until they've been beaten.
+func wake() -> void:
+	_dirt.emitting = false
+	_spot.enabled = false
 
 
 ## The guardians have gone back to sleep, so it's all buried again.
@@ -134,6 +148,13 @@ func _dig_to(depth: float) -> void:
 
 
 func _open() -> void:
+	open()
+	opened.emit(self)
+
+
+## Up comes the chest.
+func open() -> void:
+	remove_from_group("treasures")
 	_spot.queue_free()
 	_dirt.emitting = false
 	_dig_to(1.0)

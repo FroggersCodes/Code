@@ -1058,7 +1058,7 @@ func _dangers() -> Array[Dictionary]:
 		if each is Blast and each._time > NOTICES and each.damage > 0.0:
 			list.append({"at": each.global_position, "radius": each.radius, "left": each.warning - each._time})
 		elif each is Bomb and each._time > NOTICES:
-			list.append({"at": each._to, "radius": Bomb.RADIUS, "left": Bomb.FLIGHT + each._fuse - each._time})
+			list.append({"at": each.goal, "radius": Bomb.RADIUS, "left": Bomb.FLIGHT + each._fuse - each._time})
 	var room := dungeon.here as Room
 	if room:
 		for keg in room._kegs:

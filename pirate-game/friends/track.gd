@@ -5,8 +5,9 @@ extends RefCounted
 ## next. Each piece of news is a row of numbers.
 
 ## What a number does between one piece of news and the next. JUMPS is a number that only changes when
-## the thing has gone straight to somewhere else, so there's nothing to glide through.
-enum Kind { GLIDES, TURNS, STEPS, JUMPS }
+## the thing has gone straight to somewhere else, so there's nothing to glide through. CLIMBS is how far
+## through something they are: it glides up, but when it drops they've started something else.
+enum Kind { GLIDES, TURNS, STEPS, JUMPS, CLIMBS }
 
 const LATE := 0.12 # seconds
 const GUESSES := 0.2 # how long it carries on the same way when the news stops coming
@@ -86,4 +87,5 @@ func now() -> PackedFloat32Array:
 		match _kinds[n]:
 			Kind.GLIDES: row[n] = lerpf(a[n], b[n], share)
 			Kind.TURNS: row[n] = lerp_angle(a[n], b[n], share)
+			Kind.CLIMBS: if b[n] >= a[n]: row[n] = lerpf(a[n], b[n], share)
 	return row

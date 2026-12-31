@@ -16,6 +16,10 @@ var color := Color("ff7a2c")
 ## What it does to you and to skeletons when it goes off.
 var damage := 20.0
 var to_them := 0.0
+## The seat of the friend it's thanks to, or Skirmish.YOU.
+var by := Skirmish.YOU
+## What it lies on.
+var ground: Footing
 ## A jet of flame out of the floor, instead of an explosion.
 var is_vent := false
 ## Something red hot falls out of the roof onto it.
@@ -28,14 +32,15 @@ var _lump: MeshInstance3D
 static var _lump_mesh: ArrayMesh
 
 
-static func make(ground: Footing, where: Vector3, how_wide: float, seconds: float, hurts: float, hurts_them := 0.0) -> Blast:
+static func make(on: Footing, where: Vector3, how_wide: float, seconds: float, hurts: float, hurts_them := 0.0) -> Blast:
 	var blast := Blast.new()
+	blast.ground = on
 	blast.position = where
 	blast.radius = how_wide
 	blast.warning = seconds
 	blast.damage = hurts
 	blast.to_them = hurts_them
-	blast._disc.mesh = disc(ground, where, how_wide)
+	blast._disc.mesh = disc(on, where, how_wide)
 	return blast
 
 
@@ -49,7 +54,7 @@ static func paint() -> ShaderMaterial:
 
 
 ## A circle that lies on uneven ground.
-static func disc(ground: Footing, where: Vector3, how_wide: float) -> ArrayMesh:
+static func disc(on: Footing, where: Vector3, how_wide: float) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var corners := PackedInt32Array()
@@ -57,8 +62,8 @@ static func disc(ground: Footing, where: Vector3, how_wide: float) -> ArrayMesh:
 		for j in SIDES + 1:
 			var out := Vector2.from_angle(TAU * j / SIDES) * RINGS[i] * how_wide
 			var high := 0.0
-			if ground:
-				high = clampf(ground.height_at(where + Vector3(out.x, 0.0, out.y)) - where.y, -0.45, 0.45)
+			if on:
+				high = clampf(on.height_at(where + Vector3(out.x, 0.0, out.y)) - where.y, -0.45, 0.45)
 			points.append(Vector3(out.x, high + 0.05, out.y))
 			uvs.append(Vector2(float(j) / SIDES, RINGS[i]))
 			if i > 0 and j > 0:
