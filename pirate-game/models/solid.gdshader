@@ -19,6 +19,8 @@ const int GEM = 25;
 const int PAINTED = 26;
 const int FEATHERS = 27;
 const int HORN = 28;
+const int CHARRED = 29;
+const int MAGMA = 30;
 
 varying flat int kind;
 varying float glowing;
@@ -77,21 +79,31 @@ void fragment() {
 	vec3 normal = normalize(NORMAL);
 	vec3 look;
 	float rough;
-	if (kind == ROCK) { // seen from three sides and blended, because rocks have no edges to follow
+	float embers = 0.0; // how much fire you can see inside it
+	if (kind == ROCK || kind == MAGMA) { // seen from three sides and blended, because rocks have no edges to follow
 		vec3 n = normalize(local_normal);
 		vec3 share = pow(abs(n), vec3(4.0));
 		share /= share.x + share.y + share.z;
 		vec3 p = local / 4.0;
 		look = texture(surfaces, vec3(p.zy, 4.0)).rgb * share.x + texture(surfaces, vec3(p.xz, 4.0)).rgb * share.y
 				+ texture(surfaces, vec3(p.xy, 4.0)).rgb * share.z;
+		vec3 q = local.zxy / 19.0; // a second, bigger copy hides the fact that the picture repeats
+		vec3 broad = texture(surfaces, vec3(q.xz, 4.0)).rgb * share.x + texture(surfaces, vec3(q.xy, 4.0)).rgb * share.y
+				+ texture(surfaces, vec3(q.yz, 4.0)).rgb * share.z;
+		look = mix(look, broad, mix(0.35, 0.72, smoothstep(10.0, 60.0, length(VERTEX))));
 		vec3 x = texture(bumps, vec3(p.zy, 4.0)).rgb;
 		vec3 y = texture(bumps, vec3(p.xz, 4.0)).rgb;
 		vec3 z = texture(bumps, vec3(p.xy, 4.0)).rgb;
 		rough = x.z * share.x + y.z * share.y + z.z * share.z;
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
+		if (kind == MAGMA) { // molten veins, along the lines where a cloudy picture is exactly half bright
+			float cloud = texture(surfaces, vec3(p.zy * 0.55, 0.0)).g * share.x + texture(surfaces, vec3(p.xz * 0.55, 0.0)).g * share.y + texture(surfaces, vec3(p.xy * 0.55, 0.0)).g * share.z;
+			float wide = texture(surfaces, vec3((p.xz + p.y) * 0.13, 0.0)).g;
+			embers = smoothstep(0.045, 0.0, abs(cloud - 0.5)) * smoothstep(0.47, 0.6, wide) * (0.75 + 0.25 * sin(TIME * 1.1 + wide * 40.0));
+		}
 	} else {
-		float picture = kind == PAINTED ? 2.0 : kind == FEATHERS ? 22.0 : kind == HORN ? 14.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks, 22 is hair and 14 is skin
+		float picture = kind == PAINTED || kind == CHARRED ? 2.0 : kind == FEATHERS ? 22.0 : kind == HORN ? 14.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks, 22 is hair and 14 is skin
 		look = texture(surfaces, vec3(UV, picture)).rgb;
 		vec3 bump = texture(bumps, vec3(UV, picture)).rgb;
 		rough = bump.z;
@@ -112,6 +124,12 @@ void fragment() {
 			look = mix(vec3(0.47), look, 0.5);
 			bump.xy = mix(vec2(0.5), bump.xy, 0.7);
 			rough = mix(0.4, rough, 0.35);
+		}
+		if (kind == CHARRED) { // fire in the gaps between the boards, that comes and goes
+			float gust = texture(surfaces, vec3(world.xz / 9.0 + vec2(world.y / 5.0, TIME * 0.05), 0.0)).g;
+			embers = (1.0 - smoothstep(0.1, 0.24, look.g)) * smoothstep(0.4, 0.62, gust) + 0.25 * smoothstep(0.58, 0.72, gust) * look.g;
+			look *= 0.8;
+			rough = 0.95;
 		}
 		if (kind == SKIN) {
 			bump.xy = mix(vec2(0.5), bump.xy, 0.6);
@@ -136,6 +154,8 @@ void fragment() {
 		rough = 0.08;
 		lit += paint * (sky_light + sun_light * 0.35) * (0.25 + 0.75 * pow(max(dot(normal, VIEW), 0.0), 2.0)) * COLOR.a * COLOR.a;
 	}
+
+	lit += vec3(2.9, 0.5, 0.035) * embers * embers + vec3(1.5, 0.75, 0.12) * pow(embers, 6.0);
 
 	vec3 up = (INV_VIEW_MATRIX * vec4(normal, 0.0)).xyz;
 	// Things are darker and shinier at the waterline and in the rain.

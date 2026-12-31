@@ -22,7 +22,7 @@ func _init(shape: ShipShape, paint: ShipPaint, guns: int) -> void:
 	_shape = shape
 	_type = shape.type
 	_paint = paint
-	_haunted = paint.style == ShipPaint.Style.HAUNTED
+	_haunted = paint.is_haunted()
 	for t in shape.guns(guns):
 		var reach := 0.3 * shape.gun_size() / _type.length
 		_ports.append(Vector2(t - reach, t + reach))
@@ -378,7 +378,7 @@ func _add_bow_sides() -> void:
 	_half.place = Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + PI * 0.5), tip + Vector3(0.0, -0.1, 0.0))
 	_anchor(_half, clampf(_type.beam / 5.0, 0.75, 1.15))
 	_half.place = Transform3D.IDENTITY
-	if _paint.style == ShipPaint.Style.HAUNTED:
+	if _haunted:
 		for i in 6:
 			var at := 0.5 + i * 0.075
 			if _ports.any(func(port: Vector2) -> bool: return at > port.x - 0.02 and at < port.y + 0.02):

@@ -8,12 +8,14 @@ const CELL := 3.0 # metres between grid points
 const DEEP := -12.0 # height of the seabed away from islands
 const BEACH_SLOPE := 0.13
 const PLANT_AREA := 44.0 # trees this close together are drawn in one go
+const PATCH := 40 # the ground is drawn in patches this many squares wide, so you only draw what you see
 const DETAILED_SHADOWS := 70.0
+const DETAILED_PLANTS := 150.0 # past this they're simpler ones, on islands big enough for it to matter
 const GROUND := preload("res://world/ground.tres")
 
 @export_tool_button("Rebuild", "Reload") var rebuild_button := rebuild
 @export var display_name := "Island"
-@export_range(20.0, 140.0) var radius := 70.0
+@export_range(20.0, 240.0) var radius := 70.0
 @export var hill_height := 16.0
 ## How much the coast wanders in and out.
 @export_range(0.0, 0.5) var wiggle := 0.25
@@ -28,8 +30,8 @@ const GROUND := preload("res://world/ground.tres")
 @export var hills_start := 9.0
 ## 0 gives you several rolling hills, and 1 gives you a single round one.
 @export_range(0.0, 1.0) var dome := 0.0
-## Turns the hills into a volcano.
-@export var crater := false
+## Turns the hills into a volcano. The number is how far its rim is from the middle, in metres.
+@export var crater := 0.0
 ## For islands with a village. Keeps the +Z coast plain, with deep water close by for ships.
 @export var harbor := false
 
@@ -57,6 +59,7 @@ var _trunks := PackedVector2Array() # where trees and boulders are
 var _trees: Array[Vector2] = [] # the ones you can chop
 var _leaves := PackedVector2Array() # where bushes and ferns are
 var _shade := PackedVector3Array() # x, z and size of the shade under them
+var _bare := PackedVector3Array() # x, z and size of places where it's all rock
 var _ways: Array[PackedFloat32Array] = [] # paths: x and z at each end, and how wide
 var _planted: Dictionary[Plants.Kind, Array] = {} # plants that somebody asked for: x, z and size
 
@@ -79,6 +82,7 @@ func rebuild() -> void:
 	_trees.clear()
 	_leaves.clear()
 	_shade.clear()
+	_bare.clear()
 	_ways.clear()
 	_planted.clear()
 	_body = StaticBody3D.new()
@@ -209,6 +213,11 @@ func add_shade(x: float, z: float, size: float) -> void:
 	_shade.append(Vector3(x, z, size))
 
 
+## Turns the ground here into bare rock.
+func add_rock(x: float, z: float, size: float) -> void:
+	_bare.append(Vector3(x, z, size))
+
+
 func _is_near(plants: PackedVector2Array, spot: Vector2, room: float) -> bool:
 	for plant in plants:
 		if plant.distance_to(spot) < room:
@@ -294,6 +303,38 @@ func make_level_box(from: Vector2, to: Vector2, height: float, edge := 3.0) -> v
 				_heights[i] = lerpf(height, _heights[i], smoothstep(0.0, edge, away))
 
 
+## Changes the land within `reach` metres of a spot. `change` gets a place and its height, and returns
+## the new height.
+func reshape(middle: Vector2, reach: float, change: Callable) -> void:
+	for iz in range(maxi(ceili((middle.y - reach + _half) / CELL), 0), mini(floori((middle.y + reach + _half) / CELL), _side - 1) + 1):
+		for ix in range(maxi(ceili((middle.x - reach + _half) / CELL), 0), mini(floori((middle.x + reach + _half) / CELL), _side - 1) + 1):
+			var i := iz * _side + ix
+			_heights[i] = change.call(Vector2(ix * CELL - _half, iz * CELL - _half), _heights[i])
+
+
+## Cuts a shelf into the land that follows a line of points, heights and all, `width` metres wide
+## and with banks `edge` metres wide on both sides. Use it for trails up a mountain and for rivers.
+## Give it a `digs` of true to only ever take ground away.
+func make_shelf(line: PackedVector3Array, width: float, edge: float, digs := false) -> void:
+	var reach := width * 0.5 + edge
+	var nearest: Dictionary[int, Vector2] = {} # how far each grid point is from the line, and how high the line is there
+	for i in line.size() - 1:
+		var a := Vector2(line[i].x, line[i].z)
+		var b := Vector2(line[i + 1].x, line[i + 1].z)
+		var long := maxf(a.distance_to(b), 0.001)
+		for iz in range(maxi(ceili((minf(a.y, b.y) - reach + _half) / CELL), 0), mini(floori((maxf(a.y, b.y) + reach + _half) / CELL), _side - 1) + 1):
+			for ix in range(maxi(ceili((minf(a.x, b.x) - reach + _half) / CELL), 0), mini(floori((maxf(a.x, b.x) + reach + _half) / CELL), _side - 1) + 1):
+				var spot := Vector2(ix * CELL - _half, iz * CELL - _half)
+				var on_line := Geometry2D.get_closest_point_to_segment(spot, a, b)
+				var away := spot.distance_to(on_line)
+				var key := iz * _side + ix
+				if away < reach and (key not in nearest or away < nearest[key].x):
+					nearest[key] = Vector2(away, lerpf(line[i].y, line[i + 1].y, a.distance_to(on_line) / long))
+	for key in nearest:
+		var height := lerpf(nearest[key].y, _heights[key], smoothstep(width * 0.5, reach, nearest[key].x))
+		_heights[key] = minf(height, _heights[key]) if digs else height
+
+
 func _height(x: float, z: float) -> float:
 	var spot := Vector2(x, z)
 	var away := spot.length()
@@ -312,16 +353,26 @@ func _height(x: float, z: float) -> float:
 
 	var height := minf(inland, 13.0) * BEACH_SLOPE
 	var hills := smoothstep(hills_start, maxf(radius * 0.75, hills_start + 30.0), inland)
-	if crater:
-		var cone := clampf(1.0 - away / (radius * 0.9), 0.0, 1.0)
-		var rim := 0.8 # how far up the cone the crater starts
-		height += hill_height * (pow(cone, 1.5) if cone < rim else pow(rim, 1.5) - (cone - rim) * 1.15)
-		height += _hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 3.0 * hills
+	if crater > 0.0:
+		height += _cone(away, direction) * smoothstep(0.0, 26.0, inland) + _hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 3.0 * hills
 	else:
 		# Rolling hills. tanh() rounds off the tops and the valleys.
 		height += hills * hill_height * lerpf(0.52 + 0.48 * tanh(1.9 * _hill_noise.get_noise_2d(x, z)), 0.9, dome)
 		height += hills * 0.9 * _hill_noise.get_noise_2d(x * 5.0 + 300.0, z * 5.0)
 	return height
+
+
+## A volcano that gets steeper towards the top, with gullies washed out of its sides and a pit in
+## the middle.
+func _cone(away: float, direction: Vector2) -> float:
+	var foot := radius * 0.92
+	var top := hill_height * (1.0 + 0.16 * _coast_noise.get_noise_2d(direction.x * 60.0, direction.y * 60.0 + 500.0))
+	if away < crater:
+		return top - minf((crater - away) * 0.85, hill_height * 0.135)
+	var down := clampf((away - crater) / (foot - crater), 0.0, 1.0)
+	var gully := absf(_hill_noise.get_noise_2d(direction.x * 170.0, direction.y * 170.0))
+	var shoulder := _coast_noise.get_noise_2d(direction.x * (70.0 + away * 0.5), direction.y * (70.0 + away * 0.5) - 900.0)
+	return top * pow(1.0 - down, 1.35) + hill_height * (0.34 * (gully - 0.2) + 0.26 * shoulder) * smoothstep(0.0, 0.3, down) * smoothstep(1.0, 0.5, down)
 
 
 func _make_ground() -> void:
@@ -356,42 +407,16 @@ func _make_ground() -> void:
 		turf_image[i * 2 + 1] = clampf((look.g - look.r - look.b) * 1.6 - 0.35, 0.0, 1.0) * smoothstep(0.72, 0.84, normals[i].y)
 	_shade_ground(looks)
 
-	var corners := PackedInt32Array()
-	var solid := PackedVector3Array()
-	for iz in _side - 1:
-		for ix in _side - 1:
-			var a := iz * _side + ix
-			var b := a + 1
-			var c := a + _side
-			var d := c + 1
-			if maxf(maxf(_heights[a], _heights[b]), maxf(_heights[c], _heights[d])) < -7.0:
-				continue
-			# Every other square is split the other way, which hides the grid.
-			var square := PackedInt32Array([a, b, d, a, d, c] if (ix + iz) % 2 == 0 else [a, b, c, b, d, c])
-			corners.append_array(square)
-			if _heights[a] > -4.0:
-				for i in square:
-					solid.append(points[i])
-
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = looks
-	arrays[Mesh.ARRAY_INDEX] = corners
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
 	var material: ShaderMaterial = GROUND.duplicate()
 	material.set_shader_parameter("sand", _numbers(sand))
 	material.set_shader_parameter("grass", _numbers(grass))
 	material.set_shader_parameter("rock", _numbers(rock))
 	material.set_shader_parameter("path", _numbers(rock.lightened(0.12) if paved else sand.lerp(Color("8a6a45"), 0.6)))
 	material.set_shader_parameter("path_look", Surface.COBBLES if paved else Surface.DIRT)
-	part.material_override = material
-	add_part(part, "Ground")
-
+	var solid := PackedVector3Array()
+	for from_z in range(0, _side - 1, PATCH):
+		for from_x in range(0, _side - 1, PATCH):
+			_make_patch(from_x, from_z, points, normals, looks, material, solid)
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(solid)
 	add_solid(shape, Transform3D.IDENTITY)
@@ -399,6 +424,49 @@ func _make_ground() -> void:
 	var image := Image.create_from_data(_side, _side, false, Image.FORMAT_RGF, turf_image.to_byte_array())
 	image.convert(Image.FORMAT_RGH)
 	turf = ImageTexture.create_from_image(image)
+
+
+## Draws a square piece of the ground, and adds its triangles to `solid` so you can stand on it.
+func _make_patch(from_x: int, from_z: int, points: PackedVector3Array, normals: PackedVector3Array, looks: PackedColorArray,
+		material: Material, solid: PackedVector3Array) -> void:
+	var wide := mini(PATCH, _side - 1 - from_x)
+	var deep := mini(PATCH, _side - 1 - from_z)
+	var corners := PackedInt32Array()
+	for iz in deep:
+		for ix in wide:
+			var a := (from_z + iz) * _side + from_x + ix
+			if maxf(maxf(_heights[a], _heights[a + 1]), maxf(_heights[a + _side], _heights[a + _side + 1])) < -7.0:
+				continue
+			# Every other square is split the other way, which hides the grid.
+			var is_even := (from_x + ix + from_z + iz) % 2 == 0
+			var i := iz * (wide + 1) + ix
+			var below := i + wide + 1
+			corners.append_array(PackedInt32Array([i, i + 1, below + 1, i, below + 1, below] if is_even else [i, i + 1, below, i + 1, below + 1, below]))
+			if _heights[a] > -4.0:
+				var b := points[a + 1]
+				var c := points[a + _side]
+				solid.append_array(PackedVector3Array([points[a], b, points[a + _side + 1], points[a], points[a + _side + 1], c] if is_even else [points[a], b, c, b, points[a + _side + 1], c]))
+	if corners.is_empty():
+		return
+	var own_points := PackedVector3Array()
+	var own_normals := PackedVector3Array()
+	var own_looks := PackedColorArray()
+	for iz in deep + 1:
+		var row := (from_z + iz) * _side + from_x
+		own_points.append_array(points.slice(row, row + wide + 1))
+		own_normals.append_array(normals.slice(row, row + wide + 1))
+		own_looks.append_array(looks.slice(row, row + wide + 1))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = own_points
+	arrays[Mesh.ARRAY_NORMAL] = own_normals
+	arrays[Mesh.ARRAY_COLOR] = own_looks
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var part := MeshInstance3D.new()
+	part.mesh = ArrayMesh.new()
+	part.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	part.material_override = material
+	add_part(part, "Ground")
 
 
 ## How wide the ground grid is, in metres.
@@ -414,9 +482,13 @@ func _numbers(color: Color) -> Vector3:
 func _ground_look(spot: Vector3) -> Color:
 	var sand_line := 1.7 + 0.9 * _coast_noise.get_noise_2d(spot.x * 4.0, spot.z * 4.0)
 	var look := Color(0, smoothstep(sand_line - 0.5, sand_line + 0.5, spot.y), 0)
-	if crater:
-		var line := hill_height * 0.32 + 5.0 * _hill_noise.get_noise_2d(spot.x * 3.0, spot.z * 3.0)
-		look.b = smoothstep(line - 3.0, line + 3.0, spot.y)
+	if crater > 0.0:
+		var line := hill_height * (0.3 + 0.2 * _hill_noise.get_noise_2d(spot.x * 0.9, spot.z * 0.9)) + 6.0 * _hill_noise.get_noise_2d(spot.x * 4.0, spot.z * 4.0)
+		look.b = smoothstep(line - 7.0, line + 7.0, spot.y)
+	for patch in _bare:
+		var away := Vector2(spot.x - patch.x, spot.z - patch.y).length()
+		if away < patch.z * 1.5:
+			look.b = maxf(look.b, smoothstep(patch.z * 1.4, patch.z * 0.9, away + patch.z * 0.5 * _hill_noise.get_noise_2d(spot.x * 5.0, spot.z * 5.0)))
 	return look
 
 
@@ -502,11 +574,16 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 func _grow(kind: Plants.Kind, variant: int, spots: Array, random: RandomNumberGenerator) -> void:
 	var is_small := kind == Plants.Kind.BUSH or kind == Plants.Kind.FERN
 	var is_tree := not is_small and kind != Plants.Kind.BOULDER
+	var is_big := radius > DETAILED_PLANTS
 	var width := PLANT_AREA if is_tree else 70.0 if kind == Plants.Kind.BUSH else 1000.0
+	if is_big:
+		width = 90.0
 	var tints: Array[Color] = []
 	var areas: Dictionary[Vector2i, Array] = {}
 	for i in spots.size():
 		tints.append(Color(Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.94, 0.78), random.randf()) * random.randf_range(0.84, 1.0), 1.0))
+		if kind == Plants.Kind.BOULDER and crater > 0.0: # the same black rock as the mountain
+			tints[i] = Color(tints[i] * 0.42, 1.0)
 		var spot: Vector3 = spots[i].origin
 		var key := Vector2i(roundi(spot.x / width), roundi(spot.z / width))
 		if key not in areas:
@@ -517,19 +594,23 @@ func _grow(kind: Plants.Kind, variant: int, spots: Array, random: RandomNumberGe
 	var far := _plant_out(simple, spots, tints, range(spots.size()), 0.0, 420.0 if kind == Plants.Kind.BUSH else 200.0 if is_small else 0.0)
 	far.visibility_range_begin = radius + (45.0 if is_small else 90.0)
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var limit := DETAILED_PLANTS if is_big else 0.0
 	for key in areas:
 		var near: Array[MultiMeshInstance3D] = []
 		if kind == Plants.Kind.FERN or kind == Plants.Kind.BOULDER:
-			near.append(_plant_out(detailed, spots, tints, areas[key]))
+			near.append(_plant_out(detailed, spots, tints, areas[key], 0.0, limit))
 		else: # a shadow doesn't need every leaf, unless it's right next to you
 			near.append(_plant_out(detailed, spots, tints, areas[key], 0.0, DETAILED_SHADOWS))
-			near.append(_plant_out(detailed, spots, tints, areas[key], DETAILED_SHADOWS))
+			near.append(_plant_out(detailed, spots, tints, areas[key], DETAILED_SHADOWS, limit))
 			near[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if is_tree:
-			near.append(_plant_out(simple, spots, tints, areas[key], DETAILED_SHADOWS))
+			near.append(_plant_out(simple, spots, tints, areas[key], DETAILED_SHADOWS, limit))
 			near[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if kind == Plants.Kind.FERN:
 			near[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if is_big:
+			near.append(_plant_out(simple, spots, tints, areas[key], limit, 250.0 if is_small else 0.0))
+			near[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for plants in near:
 			plants.visibility_parent = plants.get_path_to(far) # only there when you're too close for the far ones
 

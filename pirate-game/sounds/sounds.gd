@@ -61,8 +61,10 @@ func _ready() -> void:
 func set_up() -> void:
 	for fire: Node3D in get_tree().get_nodes_in_group("fires"):
 		_loop_at(fire, "fire", 0.35, 2.5)
-	for volcano: Node3D in get_tree().get_nodes_in_group("volcanoes"):
-		_loop_at(volcano, "lava", 0.8, 22.0)
+	for volcano: Volcano in get_tree().get_nodes_in_group("volcanoes"):
+		_loop_at(volcano, "lava", 0.8, 34.0)
+		for fall in volcano.falls:
+			_loop_at(fall, "lava", 0.4, 9.0)
 	for stones: Node3D in get_tree().get_nodes_in_group("stones"):
 		_loop_at(stones, "stones", 0.3, 6.0)
 
@@ -191,9 +193,9 @@ func _loop_at(where: Node3D, title: String, loudness: float, carries: float) -> 
 	player.volume_linear = loudness
 	player.unit_size = carries
 	player.max_distance = carries * 14.0
-	player.autoplay = true
 	player.finished.connect(player.play)
 	where.add_child(player)
+	player.play(randf() * player.stream.get_length()) # so that two of them never sound like one
 	_loops.append(player)
 
 

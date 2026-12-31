@@ -33,9 +33,13 @@ func build_on(on_island: Island) -> void:
 	_model = MeshMaker.new(island.shape_seed)
 	_leaves = MeshMaker.new(island.shape_seed)
 	_build()
-	var part := MeshInstance3D.new()
-	part.mesh = _leaves.build(_model.build(), MeshMaker.LEAVES)
-	_add(part, "Model")
+	for piece in _model.pieces(): # only for sights that spread out a long way
+		_add(piece, "Piece")
+	var mesh := _leaves.build(_model.build(), MeshMaker.LEAVES)
+	if mesh.get_surface_count() > 0:
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		_add(part, "Model")
 
 
 func _build() -> void:

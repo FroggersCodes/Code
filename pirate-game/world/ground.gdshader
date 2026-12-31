@@ -84,7 +84,8 @@ void fragment() {
 		vec3 bend = vec3(0.0, bx.y, bx.x) * share.x + vec3(by.x, 0.0, by.y) * share.y + vec3(bz, 0.0) * share.z;
 		float layers = texture(surfaces, vec3((p.x + p.y) / 80.0, world.y / 6.5 + broad * 0.4, PLAIN)).g;
 		stone = mix(stone, stone_far, 0.3 + far * 0.55);
-		color = mix(color, rock * stone * 2.0 * clamp(1.0 + (layers - 0.5) * 2.4 + vary * 0.12, 0.55, 1.3), rocky);
+		float huge = texture(surfaces, vec3(p / 137.0 + world.y / 90.0, PLAIN)).g; // a mountain isn't one shade of grey
+		color = mix(color, rock * stone * 2.0 * clamp(1.0 + (layers - 0.5) * 2.4 + vary * 0.12 + (huge - 0.5) * 3.4 * far, 0.5, 1.45), rocky);
 		normal = mix(normal, up + bend * 2.0, rocky);
 	}
 	normal = normalize(normal);

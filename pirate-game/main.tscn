@@ -126,12 +126,12 @@ script = ExtResource("24")
 type = ExtResource("14")
 
 [node name="EastPatrol" type="Marker3D" parent="SkeletonFleet"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 800, 0, -90)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 890, 0, -40)
 script = ExtResource("24")
 type = ExtResource("14")
 
 [node name="SkullRockPatrol" type="Marker3D" parent="SkeletonFleet"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 590, 0, -560)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 620, 0, -780)
 script = ExtResource("24")
 title = "Dread brig"
 type = ExtResource("26")

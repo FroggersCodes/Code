@@ -19,6 +19,9 @@
 [ext_resource type="Script" path="res://world/sights/temple.gd" id="sight_temple"]
 [ext_resource type="Script" path="res://world/sights/wreck.gd" id="sight_wreck"]
 [ext_resource type="Script" path="res://world/sights/volcano.gd" id="sight_volcano"]
+[ext_resource type="Script" path="res://world/sights/forge_gate.gd" id="sight_gate"]
+[ext_resource type="Resource" path="res://ship/galleon.tres" id="galleon"]
+[ext_resource type="Script" path="res://world/sights/bone_yard.gd" id="sight_bone_yard"]
 [ext_resource type="Script" path="res://world/sights/stones.gd" id="sight_stones"]
 [ext_resource type="Script" path="res://world/sights/camp.gd" id="sight_camp"]
 [ext_resource type="Script" path="res://world/sights/lagoon.gd" id="sight_lagoon"]
@@ -168,28 +171,48 @@ inside = ExtResource("rum")
 shot = ExtResource("cannonballs")
 
 [node name="MountCinder" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 470, 0, -330)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 470, 0, -300)
 script = ExtResource("2")
 display_name = "Mount Cinder"
-radius = 104.0
-hill_height = 66.0
+radius = 205.0
+hill_height = 108.0
+wiggle = 0.2
 shape_seed = 8
-crater = true
-palms = 34
-trees = 10
-bushes = 60
-sand = Color(0.5608, 0.5216, 0.4706, 1)
+crater = 47.0
+palms = 150
+trees = 80
+dead_trees = 30
+bushes = 260
+ferns = 170
+sand = Color(0.502, 0.4667, 0.4235, 1)
+grass = Color(0.349, 0.4353, 0.2157, 1)
 rock = Color(0.2941, 0.2706, 0.2667, 1)
-boulders = 22
+boulders = 70
+
+[node name="ForgeGate" type="Node3D" parent="MountCinder"]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 61, 0, 105)
+script = ExtResource("sight_gate")
+clearing = 19.0
+type = ExtResource("galleon")
+beach = 137.0
+
+[node name="BoneYard" type="Node3D" parent="MountCinder"]
+transform = Transform3D(0.788, 0, -0.616, 0, 1, 0, 0.616, 0, 0.788, -118, 0, 152)
+script = ExtResource("sight_bone_yard")
+clearing = 13.0
+type = ExtResource("brig")
+wood = ExtResource("wood")
+shot = ExtResource("cannonballs")
 
 [node name="Volcano" type="Node3D" parent="MountCinder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
 script = ExtResource("sight_volcano")
-clearing = 18.0
+clearing = 34.0
 ruby = ExtResource("ruby")
+river = PackedVector2Array(-6, 20, -9, 44, -20, 72, -14, 102, -38, 132, -44, 164, -72, 196, -84, 236, -92, 262)
 
 [node name="Battery" type="Node3D" parent="MountCinder"]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 77, 0, 44)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 160, 0, 60)
 script = ExtResource("sight_battery")
 clearing = 6.5
 level = 5.5

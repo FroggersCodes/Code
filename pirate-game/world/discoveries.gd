@@ -56,8 +56,9 @@ func update(delta: float) -> void:
 	if _player.is_aboard():
 		return
 	for volcano: Volcano in get_tree().get_nodes_in_group("volcanoes"):
-		if volcano.burns(_player.position):
-			_player.fling_from(volcano.global_position)
+		var from := volcano.burnt_by(_player.position)
+		if from != Vector3.INF:
+			_player.fling_from(from)
 			_hud.flash()
 			burnt.emit()
 			_hud.say("That's lava!", Hud.BAD)

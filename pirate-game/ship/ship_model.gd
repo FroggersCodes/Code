@@ -86,10 +86,10 @@ func _add(part_name: String, mesh: ArrayMesh) -> MeshInstance3D:
 ## What the sails are made of. The skull only shows up on black ones.
 func _canvas(style: ShipPaint.Style, color: Color) -> ShaderMaterial:
 	var canvas: ShaderMaterial = CLOTH.duplicate()
-	var ink := BONE_WHITE.darkened(0.08) if style == ShipPaint.Style.HAUNTED else color
+	var ink := BONE_WHITE.darkened(0.08) if style == ShipPaint.Style.HAUNTED else Color("ff8a3c") if style == ShipPaint.Style.CINDER else color
 	canvas.set_shader_parameter("dye", Vector3(color.r, color.g, color.b))
 	canvas.set_shader_parameter("ink", Vector3(ink.r, ink.g, ink.b))
-	canvas.set_shader_parameter("tatters", [0.0, 0.62, 1.0][style])
+	canvas.set_shader_parameter("tatters", [0.0, 0.62, 1.0, 0.8][style])
 	canvas.set_shader_parameter("ship_luck", fmod(get_instance_id() * 0.0137, 5.0))
 	return canvas
 
@@ -270,7 +270,7 @@ func _draw_wheel(hull: MeshMaker, paint: ShipPaint) -> ArrayMesh:
 ## Skeletons fly a big black flag with one of their own on it. Traders fly their own stripes.
 func _raise_flag(style: ShipPaint.Style, color: Color) -> void:
 	var high := _type.mast_height
-	if style == ShipPaint.Style.HAUNTED:
+	if style == ShipPaint.Style.HAUNTED or style == ShipPaint.Style.CINDER:
 		_flag = Flag.make(Vector2(high * 0.34, high * 0.235), BLACK_FLAG, Flag.Emblem.SKELETON, BONE_WHITE, 0.32)
 	elif color == Color.BLACK:
 		_flag = Flag.make(Vector2(high * 0.21, high * 0.14), BLACK_FLAG, Flag.Emblem.SKULL)

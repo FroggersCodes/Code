@@ -11,6 +11,8 @@ static var _sparks: Dictionary[Color, Mesh] = {}
 @export var size := 1.0
 @export var color := Color("ff8c2a")
 @export var has_light := true
+## How bright its light is, and how far it reaches.
+@export var strength := 1.0
 @export var has_sparks := true
 
 var _flames := Node3D.new()
@@ -45,7 +47,7 @@ func _ready() -> void:
 	if has_light:
 		_light = OmniLight3D.new()
 		_light.light_color = color.lerp(Color("ffd9a0"), 0.55)
-		_light.omni_range = 10.0 * size
+		_light.omni_range = 10.0 * size * strength
 		_light.position.y = 0.8 * size
 		add_child(_light)
 
@@ -81,4 +83,4 @@ func _process(delta: float) -> void:
 	var flicker := 0.8 + 0.2 * sin(_time * 11.0) * sin(_time * 7.3)
 	_flames.scale = Vector3(0.94 + 0.06 * flicker, 0.86 + flicker * 0.2, 1.0) * size
 	if _light:
-		_light.light_energy = 1.7 * flicker * lerpf(0.3, 1.0, Weather.darkness)
+		_light.light_energy = 1.7 * strength * flicker * lerpf(0.3, 1.0, Weather.darkness)
