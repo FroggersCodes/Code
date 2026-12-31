@@ -16,12 +16,24 @@ const CHESTS: Array[Array] = [
 ]
 
 
+const WIDE := 1.1 # how big a chest is, without its lid
+const DEEP := 0.7
+const HIGH := 0.5
+const HINGE := Vector3(0.0, 0.05 + HIGH, DEEP * -0.5) # what the lid turns around
+
+
 ## A chest that faces +Z. `open` tips the lid back, in radians, and shows what's inside.
 ## `rank` goes from 1 to 5.
 static func chest(model: MeshMaker, open := 0.0, rank := 1) -> void:
-	const WIDE := 1.1
-	const DEEP := 0.7
-	const HIGH := 0.5
+	chest_box(model, open > 0.0, rank)
+	var before := model.place
+	model.place = before * Transform3D(Basis(Vector3.RIGHT, -open), HINGE)
+	chest_lid(model, rank)
+	model.place = before
+
+
+## Everything but the lid.
+static func chest_box(model: MeshMaker, is_full: bool, rank := 1) -> void:
 	var look: Array = CHESTS[clampi(rank, 1, CHESTS.size()) - 1]
 	var wood: Color = look[0]
 	var metal: Color = look[1]
@@ -53,11 +65,16 @@ static func chest(model: MeshMaker, open := 0.0, rank := 1) -> void:
 			ring.append(Vector3(side * (WIDE * 0.5 + 0.03 + 0.035 * sin(PI * i / 8.0)), 0.36 - 0.1 * sin(PI * i / 8.0), 0.13 * cos(PI * i / 8.0)))
 		model.tube(ring, PackedFloat32Array([0.014, 0.014, 0.014, 0.014, 0.014, 0.014, 0.014, 0.014, 0.014]), 6)
 
-	if open > 0.0:
+	if is_full:
 		pile(model, Vector3(0.0, 0.36, 0.0), Vector2(WIDE - 0.16, DEEP - 0.16), 0.24, rank)
-	# The lid turns around the back edge.
-	var before := model.place
-	model.place = before * Transform3D(Basis(Vector3.RIGHT, -open), Vector3(0.0, 0.05 + HIGH, DEEP * -0.5))
+
+
+## The lid, measured from its hinge.
+static func chest_lid(model: MeshMaker, rank := 1) -> void:
+	var look: Array = CHESTS[clampi(rank, 1, CHESTS.size()) - 1]
+	var wood: Color = look[0]
+	var metal: Color = look[1]
+	var metal_surface: int = look[2]
 	var arch := func(t: float, out: float) -> Vector3: # from the front edge over to the back
 		return Vector3(0.0, sin(t * PI) * (0.27 + out), DEEP * 0.5 + cos(t * PI) * (DEEP * 0.5 + out))
 	var rows: Array[PackedVector3Array] = []
@@ -66,7 +83,7 @@ static func chest(model: MeshMaker, open := 0.0, rank := 1) -> void:
 		for x: float in [-0.5, 0.0, 0.5]:
 			row.append(arch.call(1.0 - i / 12.0, 0.0) + Vector3(x * WIDE, 0.0, 0.0))
 		rows.append(row)
-	model.use(wood_surface, wood.lightened(0.04)).slab(rows, 0.05)
+	model.use(Surface.POLISHED if rank == 5 else Surface.PLANKS, wood.lightened(0.04)).slab(rows, 0.05)
 	for side: float in [-1.0, 1.0]:
 		for i in 12:
 			model.triangle(arch.call(i / 12.0, -0.01) + Vector3(side * WIDE * 0.485, 0, 0), arch.call((i + 1) / 12.0, -0.01) + Vector3(side * WIDE * 0.485, 0, 0), Vector3(side * WIDE * 0.485, 0.0, DEEP * 0.5), Vector3(side, 0.0, 0.0))
@@ -87,10 +104,11 @@ static func chest(model: MeshMaker, open := 0.0, rank := 1) -> void:
 			var where: Vector3 = arch.call(0.25, 0.02) + Vector3((i - 1) * 0.24, 0.0, 0.0)
 			gem(model, where, 0.1, GEMS[(i + rank) % GEMS.size()], Vector3(0.0, 0.7, 0.7))
 	if rank == 5:
-		model.place = before * Transform3D(Basis(Vector3.RIGHT, -open) * Basis(Vector3.UP, PI), Vector3(0.0, 0.05 + HIGH, DEEP * -0.5)) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, -DEEP - 0.08))
+		var lid := model.place
+		model.place = lid * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, DEEP + 0.08))
 		Bones.skull(model, 0.2, metal, 0.7)
 		Bones.eyes(model, 0.2, GEMS[0])
-	model.place = before
+		model.place = lid
 
 
 ## A heap of coins, with better things in it for higher ranks.

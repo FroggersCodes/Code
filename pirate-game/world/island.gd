@@ -55,6 +55,7 @@ var _clear: Array[Vector3] = [] # x, z, radius of places where nothing should gr
 var _body: StaticBody3D
 var _trunks := PackedVector2Array() # where trees and boulders are
 var _trees: Array[Vector2] = [] # the ones you can chop
+var _leaves := PackedVector2Array() # where bushes and ferns are
 var _shade := PackedVector3Array() # x, z and size of the shade under them
 var _ways: Array[PackedFloat32Array] = [] # paths: x and z at each end, and how wide
 var _planted: Dictionary[Plants.Kind, Array] = {} # plants that somebody asked for: x, z and size
@@ -76,6 +77,7 @@ func rebuild() -> void:
 	_clear.clear()
 	_trunks.clear()
 	_trees.clear()
+	_leaves.clear()
 	_shade.clear()
 	_ways.clear()
 	_planted.clear()
@@ -153,14 +155,14 @@ func is_clear(x: float, z: float, size: float) -> bool:
 	return true
 
 
-## A random dry, fairly level spot that isn't taken, or the middle if there isn't one.
-func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, room := 1.0, away_from_trees := 0.0) -> Vector3:
-	for attempt in 60:
+## A random dry spot that isn't too steep or already taken, or the middle if there isn't one.
+func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, room := 1.0, away_from_plants := 0.0, steepest := 0.55) -> Vector3:
+	for attempt in 200:
 		var spot := Vector2.from_angle(random.randf() * TAU) * sqrt(random.randf()) * radius * 1.2
 		var height := ground(spot.x, spot.y)
-		if height < lowest or height > highest or steepness(spot.x, spot.y) > 0.55 or not is_clear(spot.x, spot.y, room):
+		if height < lowest or height > highest or steepness(spot.x, spot.y) > steepest or not is_clear(spot.x, spot.y, room):
 			continue
-		if away_from_trees > 0.0 and _is_by_a_tree(spot, away_from_trees):
+		if away_from_plants > 0.0 and (_is_near(_trunks, spot, away_from_plants) or _is_near(_leaves, spot, away_from_plants)):
 			continue
 		return Vector3(spot.x, height, spot.y)
 	return on_ground(0.0, 0.0)
@@ -184,7 +186,7 @@ func tree_at(point: Vector3) -> int:
 
 ## False on steep ground and where there's a tree or a boulder.
 func is_walkable(x: float, z: float) -> bool:
-	return steepness(x, z) < 0.6 and not _is_by_a_tree(Vector2(x, z), 0.8)
+	return steepness(x, z) < 0.6 and not _is_near(_trunks, Vector2(x, z), 0.8)
 
 
 ## Puts a plant exactly here. The rest are scattered around by themselves.
@@ -202,9 +204,9 @@ func add_shade(x: float, z: float, size: float) -> void:
 	_shade.append(Vector3(x, z, size))
 
 
-func _is_by_a_tree(spot: Vector2, room: float) -> bool:
-	for trunk in _trunks:
-		if trunk.distance_to(spot) < room:
+func _is_near(plants: PackedVector2Array, spot: Vector2, room: float) -> bool:
+	for plant in plants:
+		if plant.distance_to(spot) < room:
 			return true
 	return false
 
@@ -481,6 +483,8 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 			_trunks.append(Vector2(spot.x, spot.z))
 			if kind != Plants.Kind.BOULDER:
 				_trees.append(Vector2(spot.x, spot.z))
+		else:
+			_leaves.append(Vector2(spot.x, spot.z))
 		if kind != Plants.Kind.FERN and kind != Plants.Kind.DEAD_TREE:
 			add_shade(spot.x, spot.z, 3.6 if kind == Plants.Kind.TREE else 2.4)
 	for variant in Plants.VARIANTS:

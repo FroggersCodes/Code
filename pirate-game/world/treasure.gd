@@ -1,7 +1,7 @@
 class_name Treasure
 extends Node3D
-## Where a scroll says to dig: a red X in the ground, and a chest underneath. There's a skull
-## on a stake for each threat level.
+## Where a scroll says to dig: a red X on some fresh soil, and a chest underneath. There's a
+## skull on a stake for each threat level. The hole gets bigger as you dig, and stays when you stop.
 
 signal disturbed(treasure: Treasure) # you've woken its guardians
 signal dug_up(treasure: Treasure)
@@ -9,6 +9,12 @@ signal dug_up(treasure: Treasure)
 const DIG_SECONDS := 2.6
 const WAKES_THEM := 0.3 # how far you get before the guardians notice, from 0 to 1
 const SOIL := Color("94785a")
+const STRIKES_WOOD := 0.55 # how far you get before you see the chest
+const LID_OPEN := -1.9 # radians
+const GROUND_LAYER := 1
+
+## The soil you throw out, from the edge of the hole outwards: how far from the middle, and how high.
+const HEAP: Array[Vector2] = [Vector2(0.8, 0.0), Vector2(0.92, 0.14), Vector2(1.06, 0.27), Vector2(1.22, 0.31), Vector2(1.42, 0.22), Vector2(1.62, 0.08), Vector2(1.82, -0.12)]
 
 var scroll: Scroll
 ## True once you've beaten everyone who's guarding it.
@@ -18,22 +24,41 @@ var is_safe := false:
 		_spot.enabled = true
 		_spot.prompt = "Hold to dig" if is_safe else "Hold to dig (threat level %d)" % scroll.level
 
-var _marker: MeshInstance3D
+var _depth := 0.0 # how much has been dug, from 0 to 1
+var _mound: MeshInstance3D
+var _boards: Array[MeshInstance3D] = []
+var _hole: MeshInstance3D
+var _chest: MeshInstance3D
+var _lid: MeshInstance3D
 var _dirt: CPUParticles3D
 var _spot: Spot
+var _throw: Tween
 
 
 func _ready() -> void:
 	add_to_group("treasures")
-	var marker := MeshMaker.new(5)
-	marker.use(Surface.DIRT, SOIL).ball(Vector3(0.0, -0.16, 0.0), Vector3(2.5, 0.62, 2.2), 20, 0.09)
-	for turn: float in [PI / 4.0, -PI / 4.0]:
-		marker.place = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, turn * 0.05), Vector3(0.0, 0.17 + turn * 0.02, 0.0))
-		marker.use(Surface.WOOD, Color("a83228")).box(Vector3.ZERO, Vector3(1.9, 0.06, 0.26))
-	_marker = marker.add_to(self, "Marker")
+	var mound := MeshMaker.new(5)
+	mound.use(Surface.DIRT, SOIL).ball(Vector3(0.0, -0.16, 0.0), Vector3(2.5, 0.62, 2.2), 20, 0.09)
+	_mound = mound.add_to(self, "Mound")
+	for i in 2:
+		var board := MeshMaker.new(6 + i)
+		board.use(Surface.WOOD, Color("a83228")).box(Vector3.ZERO, Vector3(1.9, 0.06, 0.26))
+		_boards.append(board.add_to(self, "Board%d" % (i + 1)))
+	_cross_boards()
+	_hole = _draw_hole()
+	_hole.hide()
+
+	var chest := MeshMaker.new()
+	Riches.chest_box(chest, true, scroll.level)
+	_chest = chest.add_to(self, "Chest")
+	_chest.hide()
+	var lid := MeshMaker.new()
+	Riches.chest_lid(lid, scroll.level)
+	_lid = lid.add_to(_chest, "Lid")
+	_lid.position = Riches.HINGE
 
 	var clod := MeshMaker.new(2)
-	clod.use(Surface.DIRT, SOIL).ball(Vector3.ZERO, Vector3.ONE * 0.1, 7, 0.25)
+	clod.use(Surface.DIRT, SOIL).ball(Vector3.ZERO, Vector3.ONE * 0.11, 7, 0.25)
 	_dirt = CPUParticles3D.new()
 	_dirt.mesh = clod.build()
 	_dirt.emitting = false
@@ -43,6 +68,7 @@ func _ready() -> void:
 	_dirt.spread = 30.0
 	_dirt.initial_velocity_min = 2.5
 	_dirt.initial_velocity_max = 4.5
+	_dirt.scale_amount_min = 0.3
 	_dirt.position.y = 0.2
 	add_child(_dirt)
 
@@ -55,19 +81,137 @@ func _ready() -> void:
 	_put_up_skulls()
 
 
+func _exit_tree() -> void:
+	if _depth > 0.0:
+		_clear_grass(0.0)
+
+
 func _on_held(progress: float) -> void:
 	_dirt.emitting = progress > 0.0
-	_marker.position.y = -0.35 * progress
+	if progress > _depth:
+		_dig_to(progress)
 	if progress >= WAKES_THEM and not is_safe:
 		_dirt.emitting = false
 		_spot.enabled = false
 		disturbed.emit(self)
 
 
-## The guardians have gone back to sleep, so it all starts again.
+## The guardians have gone back to sleep, so it's all buried again.
 func rest_again() -> void:
 	is_safe = false
-	_marker.position.y = 0.0
+	_depth = 0.0
+	if _throw:
+		_throw.kill()
+	_cross_boards()
+	_clear_grass(0.0)
+	_mound.position.y = 0.0
+	_hole.hide()
+	_chest.hide()
+
+
+# --- Digging --------------------------------------------------------------------------
+
+## The boards go first, then the mound turns into a hole, and near the end you hit the chest.
+func _dig_to(depth: float) -> void:
+	if _depth == 0.0:
+		_throw_boards_aside()
+	_depth = depth
+	_mound.position.y = -0.5 * smoothstep(0.0, 0.35, depth)
+	var wide := lerpf(0.35, 1.0, depth)
+	_hole.show()
+	_hole.scale = Vector3(wide, lerpf(0.55, 1.0, depth), wide)
+	_clear_grass(1.55 * wide)
+	if depth > STRIKES_WOOD:
+		if not _chest.visible:
+			var you := _way_to_you()
+			_chest.rotation.y = atan2(you.x, you.z) # so you can see the gold
+			_chest.show()
+		_chest.position.y = remap(depth, STRIKES_WOOD, 1.0, -0.84, -0.5)
+
+
+func _open() -> void:
+	_spot.queue_free()
+	_dirt.emitting = false
+	_dig_to(1.0)
+	dug_up.emit(self)
+	var rise := create_tween()
+	rise.tween_property(_chest, "position:y", 0.02, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	rise.parallel().tween_property(_lid, "rotation:x", LID_OPEN, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK).set_delay(0.2)
+	rise.parallel().tween_callback(func() -> void: Burst.coins(get_parent(), position + Vector3.UP * 0.6, 10 * scroll.level)).set_delay(0.35)
+	rise.tween_interval(40.0)
+	rise.tween_property(self, "scale", Vector3.ONE * 0.01, 1.0)
+	rise.tween_callback(queue_free)
+
+
+## X marks the spot.
+func _cross_boards() -> void:
+	for i in 2:
+		var turn := PI / 4.0 if i == 0 else -PI / 4.0
+		_boards[i].transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, turn * 0.05), Vector3(0.0, 0.17 + turn * 0.02, 0.0))
+
+
+## One board to each side of you.
+func _throw_boards_aside() -> void:
+	var you := _way_to_you()
+	_throw = create_tween().set_parallel()
+	for i in 2:
+		var board := _boards[i]
+		var side := you.cross(Vector3.UP) * (1.0 if i == 0 else -1.0)
+		var from := board.transform
+		var to := _lying_at(side * 2.3 + you * randf_range(-0.4, 0.2), you.rotated(Vector3.UP, randf_range(-0.5, 0.5)))
+		_throw.tween_method(func(t: float) -> void:
+			board.transform = from.interpolate_with(to, t).translated(Vector3.UP * sin(t * PI) * 0.6), 0.0, 1.0, 0.55).set_delay(0.12 * i)
+
+
+## Where a board ends up when it's flat on the ground there, pointing along `way`.
+func _lying_at(spot: Vector3, way: Vector3) -> Transform3D:
+	var line := PhysicsRayQueryParameters3D.create(to_global(spot + Vector3.UP * 1.5), to_global(spot + Vector3.DOWN * 1.5), GROUND_LAYER)
+	var ground := get_world_3d().direct_space_state.intersect_ray(line)
+	var up := Vector3.UP
+	if ground:
+		spot = to_local(ground.position)
+		up = (global_basis.inverse() * (ground.normal as Vector3)).normalized()
+	var across := way.cross(up).normalized()
+	return Transform3D(Basis(up.cross(across), up, across), spot + up * 0.04)
+
+
+## The direction you're in, along the ground.
+func _way_to_you() -> Vector3:
+	var you := (get_viewport().get_camera_3d().global_position - global_position) * Vector3(1, 0, 1)
+	var way := (global_basis.inverse() * you) * Vector3(1, 0, 1)
+	return way.normalized() if way.length() > 0.01 else Vector3.BACK
+
+
+## Stops grass growing in the hole.
+func _clear_grass(size: float) -> void:
+	RenderingServer.global_shader_parameter_set("dug", Vector3(global_position.x, global_position.z, size))
+
+
+# --- What it looks like ---------------------------------------------------------------
+
+## A ring of loose soil around a dark pit.
+func _draw_hole() -> MeshInstance3D:
+	const SIDES := 30
+	var hole := MeshMaker.new(6)
+	var lumps := FastNoiseLite.new()
+	lumps.seed = scroll.level
+	lumps.frequency = 0.9
+	var rows: Array[PackedVector3Array] = []
+	for step in HEAP:
+		var row := PackedVector3Array()
+		for i in SIDES + 1:
+			var way := Vector3(cos(TAU * i / SIDES), 0.0, -sin(TAU * i / SIDES))
+			var bump := lumps.get_noise_3d(way.x, way.z, step.x * 1.4)
+			row.append(way * step.x * (1.0 + 0.16 * bump) + Vector3.UP * (step.y * (1.0 + 0.9 * bump) if step.y > 0.0 else step.y))
+		rows.append(row)
+	hole.use(Surface.DIRT, SOIL).shell(rows)
+	for i in 16: # clods that rolled down the side
+		var out := Vector2.from_angle(i * 2.4) * hole.random.randf_range(1.0, 1.75)
+		var high := 0.28 if out.length() < 1.4 else 0.05
+		hole.ball(Vector3(out.x, high, out.y), Vector3(0.2, 0.15, 0.17) * hole.random.randf_range(0.5, 1.1), 8, 0.3)
+	hole.use(Surface.DIRT, SOIL.darkened(0.5)).lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.98, 0.035), Vector2(0.62, 0.03)]), 22)
+	hole.use(Surface.DIRT, SOIL.darkened(0.72)).lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.62, 0.03), Vector2(0.0, 0.03)]), 22)
+	return hole.add_to(self, "Hole")
 
 
 func _put_up_skulls() -> void:
@@ -83,27 +227,3 @@ func _put_up_skulls() -> void:
 		Bones.eyes(stakes, 0.24, Threat.color(scroll.level))
 		stakes.place = Transform3D.IDENTITY
 	stakes.add_to(self, "Skulls")
-
-
-func _open() -> void:
-	_spot.queue_free()
-	_marker.hide()
-	_dirt.emitting = false
-	dug_up.emit(self)
-
-	var hole := MeshMaker.new(6)
-	hole.use(Surface.DIRT, SOIL).lathe(Vector3(0.0, -0.1, 0.0), PackedVector2Array([Vector2(1.75, 0.0), Vector2(1.45, 0.22), Vector2(1.2, 0.34), Vector2(1.02, 0.3), Vector2(0.85, 0.12)]), 22)
-	hole.use(Surface.DIRT, SOIL.darkened(0.55)).lathe(Vector3(0.0, 0.0, 0.0), PackedVector2Array([Vector2(0.9, 0.03), Vector2(0.0, 0.03)]), 22)
-	hole.add_to(self, "Hole")
-	var chest := MeshMaker.new()
-	Riches.chest(chest, 1.9, scroll.level)
-	var model := chest.add_to(self, "Chest")
-	model.position.y = -0.7
-	var you := to_local(get_viewport().get_camera_3d().global_position)
-	model.rotation.y = atan2(you.x, you.z) # so you can see the gold
-	var rise := create_tween()
-	rise.tween_property(model, "position:y", 0.02, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	rise.parallel().tween_callback(func() -> void: Burst.coins(get_parent(), position + Vector3.UP * 0.6, 10 * scroll.level)).set_delay(0.35)
-	rise.tween_interval(40.0)
-	rise.tween_property(self, "scale", Vector3.ONE * 0.01, 1.0)
-	rise.tween_callback(queue_free)

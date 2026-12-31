@@ -80,7 +80,7 @@ func bury_treasure(scrolls: Array[Scroll]) -> Scroll:
 	random.seed = randi()
 	var scroll := Scroll.new()
 	scroll.island = island.display_name
-	scroll.spot = island.random_spot(random, 1.0, 12.0, 2.5, 3.0)
+	scroll.spot = island.random_spot(random, 1.0, 12.0, 2.5, 2.8, 0.36) # level enough to fight on
 	scroll.level = Threat.pick()
 	return scroll
 

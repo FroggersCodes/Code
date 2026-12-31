@@ -11,6 +11,7 @@ uniform float reach = 40.0;
 uniform float hole = 0.0; // the patch in the middle covers this much
 uniform vec2 middle; // whoever is looking
 uniform vec3 grass = vec3(0.4, 0.6, 0.3);
+global uniform vec3 dug; // x, z and size of the hole you're digging
 
 varying vec3 tint;
 varying float tall; // 0 at the roots, 1 at the tips
@@ -34,6 +35,7 @@ void vertex() {
 	} else {
 		grow *= 1.0 - smoothstep(0.7 * reach, 0.98 * reach, away);
 	}
+	grow *= step(dug.z, distance(spot, dug.xy));
 	float patchy = 0.65 + 0.35 * sin(spot.x * 0.37 + 1.7 * sin(spot.y * 0.21)) * sin(spot.y * 0.29 + 1.3 * sin(spot.x * 0.17));
 
 	vec3 blade = mat3(MODEL_MATRIX) * VERTEX;

@@ -110,6 +110,10 @@ limits/opengl/max_lights_per_object=16
 
 [shader_globals]
 
+dug={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 ground_light={
 "type": "vec3",
 "value": Vector3(0.27, 0.24, 0.18)
