@@ -67,9 +67,8 @@ func _initialize() -> void:
 		var lean := Basis(Vector3.RIGHT, 0.42) * Basis(Vector3.UP, [0.62, 0.7, 0.85][heaps.keys().find(title)])
 		await _photograph(title, model.part(), lean)
 	var hand := MeshMaker.new() # for when you're not holding anything
-	hand.grain = Hands.SKIN_GRAIN
 	hand.place.basis = Basis(Vector3.RIGHT, PI) # fingers up
-	BodyMaker.draw_hand(hand, Hands.SKIN, 1.0, false, 14)
+	hand.graft(preload("res://people/hands/open.res"))
 	await _photograph("hand", hand.part(), Basis(Vector3.BACK, deg_to_rad(-12.0)) * Basis(Vector3.UP, deg_to_rad(78.0)))
 	quit()
 

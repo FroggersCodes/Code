@@ -9,7 +9,7 @@ const float LAMPS = 1.5;
 
 varying vec3 _paint; // its colour, as real light
 varying vec3 _shade; // how it looks with no direct light on it
-varying vec4 _finish; // how rough, how metallic, how much light comes through, and corners
+varying vec4 _finish; // how rough, how metallic, how much light comes through (-1 is for skin), and corners
 varying float _hazy; // how much of it is hidden by haze
 varying vec3 _shown; // how it looks on screen so far
 
@@ -48,8 +48,10 @@ void light() {
 	float rough = _finish.x;
 	float metal = _finish.y;
 	float facing = dot(NORMAL, LIGHT);
-	vec3 direct = _paint * (1.0 - metal * 0.9) * max(facing, 0.0) * color;
-	direct += _paint * (0.25 + _paint) * max(-facing, 0.0) * _finish.z * color; // leaves and sails glow
+	// Light soaks into skin and comes out redder, so shadows on it have soft warm edges.
+	vec3 soak = max(-_finish.z, 0.0) * vec3(0.3, 0.09, 0.05);
+	vec3 direct = _paint * (1.0 - metal * 0.9) * max((facing + soak) / (1.0 + soak), 0.0) * color;
+	direct += _paint * (0.25 + _paint) * max(-facing, 0.0) * max(_finish.z, 0.0) * color; // leaves and sails glow
 	// Highlights get smaller and brighter as things get smoother.
 	float power = exp2(11.0 * (1.0 - rough) + 1.0);
 	float glint = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), power) * (power + 8.0) * 0.04;

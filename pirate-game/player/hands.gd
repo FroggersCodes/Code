@@ -12,11 +12,21 @@ signal ready_to_fire # you've finished reloading
 const Item := Outfit.Item
 const SMALL := 0.34
 const SKIN := Color("c08f6c")
-const SKIN_GRAIN := 0.45
+## Hands that fit each thing, from people/make_hands.gd.
+const FISTS: Dictionary[Item, ArrayMesh] = {
+	Item.CUTLASS: preload("res://people/hands/sword.res"), Item.DEAD_MANS_BLADE: preload("res://people/hands/sword.res"),
+	Item.TORCH: preload("res://people/hands/torch.res"), Item.SHOVEL: preload("res://people/hands/shovel.res"),
+	Item.AXE: preload("res://people/hands/axe.res"), Item.PISTOL: preload("res://people/hands/pistol.res"),
+	Item.BLUNDERBUSS: preload("res://people/hands/blunderbuss.res"),
+}
+const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
+	Item.SHOVEL: preload("res://people/hands/left_pole.res"), Item.BLUNDERBUSS: preload("res://people/hands/left_barrel.res"),
+}
+const ROD_FIST := preload("res://people/hands/left_rod.res")
 const SLEEVE := Color("d8ccb2")
 ## Your arms come from down here, off the bottom of the screen.
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
-const TWO_HANDED: Array[Item] = [Item.SHOVEL, Item.BLUNDERBUSS]
+const MOST_BENT := deg_to_rad(52.0) # how far a wrist can go
 const STRIKE := 0.4 # how far through a swing it hits
 const RECOVERED := 0.62 # how far through a swing you can start the next one
 
@@ -49,8 +59,11 @@ var _trail: Array[Array] = [] # where a blade has just been: its base, its tip a
 
 var _hand := Node3D.new()
 var _model := MeshInstance3D.new()
-var _left := MeshInstance3D.new()
 var _rod := MeshInstance3D.new()
+var _left_pose := Transform3D.IDENTITY # where the thing in your left hand is
+# For each side: the skin of the hand and wrist, the bones that bend it, and the sleeve.
+var _fists: Array[MeshInstance3D] = [MeshInstance3D.new(), MeshInstance3D.new()]
+var _bones: Array[Skeleton3D] = [Skeleton3D.new(), Skeleton3D.new()]
 var _arms: Array[MeshInstance3D] = [MeshInstance3D.new(), MeshInstance3D.new()]
 var _dirt := MeshInstance3D.new()
 var _streak := MeshInstance3D.new()
@@ -66,18 +79,19 @@ func _ready() -> void:
 	add_child(_hand)
 	_hand.add_child(_model)
 	for side in 2:
+		for bone: String in ["Hand", "Arm", "Finger"]:
+			_bones[side].add_bone(bone)
+		add_child(_bones[side])
+		_bones[side].add_child(_fists[side])
+		_fists[side].skeleton = NodePath("..")
+		_fists[side].extra_cull_margin = 3.0 # the bones move it a long way from where it was made
 		_arms[side].mesh = _draw_arm(side == 1)
 		add_child(_arms[side])
-	var left := MeshMaker.new()
-	left.grain = SKIN_GRAIN
-	BodyMaker.draw_hand(left, SKIN, -1.0, true, 12)
-	_left.mesh = left.build()
-	add_child(_left)
 	var rod := MeshMaker.new()
-	rod.use(Surface.WOOD, ItemMaker.ASH).spar(Vector3(0.028, -0.082, -0.05), Vector3(0.028, -0.082, 0.36), 0.0055, 0.0055, 8)
-	rod.use(Surface.POLISHED, ItemMaker.BRASS).spar(Vector3(0.028, -0.082, 0.36), Vector3(0.028, -0.082, 0.385), 0.009, 0.009, 10)
+	rod.use(Surface.WOOD, ItemMaker.ASH).spar(Vector3(0.0, 0.0, -0.05), Vector3(0.0, 0.0, 0.36), 0.0055, 0.0055, 8)
+	rod.use(Surface.POLISHED, ItemMaker.BRASS).spar(Vector3(0.0, 0.0, 0.36), Vector3(0.0, 0.0, 0.385), 0.009, 0.009, 10)
 	_rod.mesh = rod.build()
-	_left.add_child(_rod)
+	add_child(_rod)
 	var clod := MeshMaker.new(4)
 	clod.use(Surface.DIRT, Treasure.SOIL).ball(Vector3.ZERO, Vector3(0.17, 0.06, 0.21), 12, 0.16)
 	_dirt.mesh = clod.build()
@@ -92,7 +106,7 @@ func _ready() -> void:
 	_streak.mesh = ImmediateMesh.new()
 	_streak.material_override = preload("res://player/streak.tres")
 	add_child(_streak)
-	for part: MeshInstance3D in [_model, _left, _rod, _arms[0], _arms[1], _dirt, _streak]:
+	for part: MeshInstance3D in [_model, _fists[0], _fists[1], _rod, _arms[0], _arms[1], _dirt, _streak]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = 2 # so the torch can leave them out
 	for part: GeometryInstance3D in _flame.find_children("*", "GeometryInstance3D", true, false):
@@ -316,28 +330,24 @@ func _reload_pose() -> Transform3D:
 func _move_left_hand(delta: float) -> void:
 	var done := 1.0 - reloading / reload_seconds
 	_ram = move_toward(_ram, 1.0 if reloading > 0.0 and done > 0.12 and done < 0.84 else 0.0, delta * 5.0)
-	_left.visible = _shown in TWO_HANDED or _ram > 0.0
-	_arms[0].visible = _left.visible
+	var is_out := _shown in LEFT_FISTS or _ram > 0.0
+	_bones[0].visible = is_out
+	_arms[0].visible = is_out
 	_rod.visible = _ram > 0.6
-	if not _left.visible:
+	if not is_out:
 		return
-	var place := Transform3D(_grip(Vector3.ZERO, Vector3.UP, Vector3.FORWARD).basis, ELBOWS[0] + Vector3(0.1, -0.1, -0.3))
-	if _shown in TWO_HANDED:
+	_fists[0].mesh = ROD_FIST if _ram > 0.6 or _shown not in LEFT_FISTS else LEFT_FISTS[_shown]
+	_left_pose = _grip(ELBOWS[0] + Vector3(0.1, -0.1, -0.3), Vector3.UP, Vector3.FORWARD)
+	if _shown in LEFT_FISTS:
 		var spot := ItemMaker.LEFT_HAND[_shown]
 		var turn := Vector3(-1.0, -0.15, -0.1) if _shown == Item.SHOVEL else Vector3(1.0, 0.0, -0.25)
-		place = _pose * _hold(Vector3(spot.x, spot.z, -spot.y), Vector3.FORWARD if _shown == Item.SHOVEL else Vector3.DOWN, turn)
+		_left_pose = _pose * _grip(Vector3(spot.x, spot.z, -spot.y), Vector3.FORWARD if _shown == Item.SHOVEL else Vector3.DOWN, turn)
 	if _ram > 0.0:
 		var tip: Vector3 = ItemMaker.MUZZLES[_shown] if _shown in ItemMaker.MUZZLES else Vector3.ZERO
 		var out := 0.05 + 0.17 * (0.5 + 0.5 * cos(done * TAU * 4.0))
-		var ramming := _pose * _hold(Vector3(tip.x, tip.z - out, -tip.y), Vector3.DOWN, Vector3(1.0, 0.0, 0.5))
-		place = place.interpolate_with(ramming, smoothstep(0.0, 1.0, _ram))
-	_left.transform = place
-
-
-## Puts your left wrist where your hand can hold a bar that goes through `spot`.
-static func _hold(spot: Vector3, point: Vector3, edge: Vector3) -> Transform3D:
-	var turn := _grip(Vector3.ZERO, point, edge).basis
-	return Transform3D(turn, spot - turn * (Figure.GRIP * Vector3(-1, 1, 1)))
+		var ramming := _pose * _grip(Vector3(tip.x, tip.z - out, -tip.y), Vector3.DOWN, Vector3(1.0, 0.0, 0.5))
+		_left_pose = _left_pose.interpolate_with(ramming, smoothstep(0.0, 1.0, _ram))
+	_rod.transform = _left_pose
 
 
 static func _sample(steps: Array, time: float) -> Transform3D:
@@ -361,24 +371,21 @@ func _take_out(item: Item) -> void:
 	if not _models.has(item):
 		_models[item] = _draw_held(item)
 	_model.mesh = _models[item]
+	_fists[1].mesh = FISTS[item]
 	_steady = _rest()
 	_flame.visible = item == Item.TORCH
 
 
 static func _draw_held(item: Item) -> ArrayMesh:
 	var model := MeshMaker.new()
-	model.grain = SKIN_GRAIN
-	model.place = Transform3D(Basis.IDENTITY, -Figure.GRIP)
-	BodyMaker.draw_hand(model, SKIN, 1.0, true, 12)
-	model.grain = 1.0
-	model.place = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO)
+	model.place.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if item == Item.SHOVEL:
 		model.place.basis *= Basis(Vector3.UP, PI) # so you hold it from underneath
 	ItemMaker.draw(model, item)
 	return model.build()
 
 
-## An arm that starts at the wrist and goes up +Y, off the edge of the screen.
+## A sleeve that starts at the wrist and goes up +Y, off the edge of the screen.
 static func _draw_arm(is_right: bool) -> ArrayMesh:
 	var model := MeshMaker.new(7 if is_right else 8)
 	var tube := func(rings: Array[Vector3], folds: float) -> void:
@@ -386,9 +393,6 @@ static func _draw_arm(is_right: bool) -> ArrayMesh:
 		for i in range(rings.size() - 1, -1, -1):
 			rows.append(BodyMaker.ring(Vector3(0.0, rings[i].x, 0.0), Vector2(rings[i].y, rings[i].z), 18, 2.0, folds))
 		model.shell(rows)
-	model.grain = SKIN_GRAIN
-	model.use(Surface.SKIN, SKIN).ball(Vector3(0.0, 0.002, 0.0), Vector3(0.046, 0.05, 0.059), 14)
-	tube.call([Vector3(0.0, 0.0235, 0.03), Vector3(0.04, 0.0245, 0.031), Vector3(0.09, 0.029, 0.034)] as Array[Vector3], 0.0)
 	model.grain = 0.5
 	model.use(Surface.LEATHER, Color("5a3d27")) # a leather guard with straps
 	tube.call([Vector3(0.064, 0.026, 0.031), Vector3(0.063, 0.0335, 0.0385), Vector3(0.068, 0.0355, 0.0405), Vector3(0.075, 0.0335, 0.0385), Vector3(0.13, 0.0385, 0.043), Vector3(0.19, 0.0435, 0.0475), Vector3(0.196, 0.0455, 0.0495), Vector3(0.202, 0.0435, 0.0475), Vector3(0.203, 0.036, 0.04)] as Array[Vector3], 0.0)
@@ -399,18 +403,29 @@ static func _draw_arm(is_right: bool) -> ArrayMesh:
 		model.use(Surface.POLISHED, ItemMaker.BRASS).box(Vector3((0.7 if is_right else -0.7) * wide, y, 0.8 * wide), Vector3(0.012, 0.018, 0.012), 0.002)
 	model.grain = 0.35
 	model.use(Surface.CLOTH, SLEEVE)
-	tube.call([Vector3(0.186, 0.038, 0.042), Vector3(0.192, 0.049, 0.053), Vector3(0.215, 0.0585, 0.062), Vector3(0.26, 0.063, 0.066), Vector3(0.32, 0.062, 0.066), Vector3(0.4, 0.064, 0.068), Vector3(0.5, 0.063, 0.067), Vector3(0.65, 0.066, 0.07), Vector3(1.0, 0.075, 0.08)] as Array[Vector3], 0.05)
+	tube.call([Vector3(0.186, 0.038, 0.042), Vector3(0.192, 0.049, 0.053), Vector3(0.215, 0.0585, 0.062), Vector3(0.26, 0.063, 0.066), Vector3(0.32, 0.062, 0.066), Vector3(0.4, 0.064, 0.068), Vector3(0.5, 0.063, 0.067), Vector3(0.65, 0.066, 0.07), Vector3(1.0, 0.075, 0.08), Vector3(1.8, 0.095, 0.1)] as Array[Vector3], 0.05)
 	return model.build()
 
 
+## Puts a hand round what it's holding, and joins it to an arm that comes from your elbow.
 func _place_arm(side: int) -> void:
 	if not _arms[side].visible:
 		return
-	var hand := _pose * Transform3D(Basis.IDENTITY, -Figure.GRIP) if side == 1 else _left.transform
-	var wrist := hand.origin
-	var along := (ELBOWS[side] - wrist).normalized()
-	var flat := hand.basis.z.slide(along).normalized() # turns with the hand
-	_arms[side].transform = Transform3D(Basis(along.cross(flat), along, flat), wrist)
+	var fist := _fists[side].mesh
+	var hold: Transform3D = fist.get_meta("hold")
+	var hinge: Transform3D = fist.get_meta("hinge")
+	var hand := (_pose if side == 1 else _left_pose) * hold
+	var up := hand.basis.y
+	var to_elbow := (ELBOWS[side] - hand.origin).normalized()
+	var bent := up.angle_to(to_elbow)
+	if bent > MOST_BENT:
+		to_elbow = up.slerp(to_elbow, MOST_BENT / bent)
+	var arm := Transform3D(Basis(Quaternion(up, to_elbow)) * hand.basis, hand.origin)
+	_arms[side].transform = arm
+	_bones[side].set_bone_pose(0, hand)
+	_bones[side].set_bone_pose(1, arm)
+	var squeeze := Basis(Vector3.RIGHT, -0.3 * smoothstep(0.55, 1.0, _kick) if side == 1 else 0.0)
+	_bones[side].set_bone_pose(2, hand * hinge * Transform3D(squeeze, Vector3.ZERO) * hinge.affine_inverse())
 
 
 func _update_torch() -> void:

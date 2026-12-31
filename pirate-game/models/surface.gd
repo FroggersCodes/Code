@@ -11,6 +11,7 @@ enum {
 	WINDOW, GEM, # these two have no picture: the shader makes them
 	PAINTED, # planks under a coat of paint
 	FEATHERS, # rows of them, made by the shader from the picture of hair
+	HORN, # smooth and a bit shiny, like fingernails
 }
 
 ## How many metres each picture covers, along the grain and across it.
@@ -19,7 +20,7 @@ const SIZES: Array[Vector2] = [
 	Vector2(2.0, 2.4), Vector2(2.0, 2.0), Vector2(2.4, 2.4), Vector2(0.8, 0.8), Vector2(0.7, 0.7), Vector2(0.5, 0.5),
 	Vector2(2.0, 1.6), Vector2(1.3, 1.0), Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(1.0, 1.0), Vector2(0.5, 0.5),
 	Vector2(3.0, 3.0), Vector2(2.2, 2.2), Vector2(2.6, 2.6), Vector2(2.2, 2.2), Vector2(0.4, 0.3), Vector2(1.6, 1.2),
-	Vector2(2.0, 2.0), Vector2(2.0, 2.0), Vector2(3.2, 1.7), Vector2(0.4, 0.4),
+	Vector2(2.0, 2.0), Vector2(2.0, 2.0), Vector2(3.2, 1.7), Vector2(0.4, 0.4), Vector2(0.5, 0.5),
 ]
 
 ## These have a right way up, so their pictures stay level on walls. The rest follow the grain.

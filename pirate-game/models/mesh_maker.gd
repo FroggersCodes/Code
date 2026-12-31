@@ -518,6 +518,55 @@ func leaf(from: Vector3, reach: Vector3, face: Vector3, width: float, lit := Vec
 			PackedVector2Array([Vector2(0, 0), Vector2(0.42, 1), Vector2(1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(0.42, -1)]))
 
 
+# --- Sculpted things ------------------------------------------------------------------
+
+## A net of points with its own normals and colours. `corners` is which three points make up
+## each triangle.
+func net(points: PackedVector3Array, normals: PackedVector3Array, corners: PackedInt32Array, colors: PackedColorArray) -> void:
+	var tile := Surface.SIZES[_surface] * grain
+	var all_points := PackedVector3Array()
+	var all_normals := PackedVector3Array()
+	var all_colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	for i in corners.size():
+		if i % 3 == 0: # its picture comes from whichever side it faces the most
+			var out := (normals[corners[i]] + normals[corners[i + 1]] + normals[corners[i + 2]]).abs()
+			var axis := out.max_axis_index()
+			for j in 3:
+				var point := points[corners[i + j]]
+				uvs.append(Vector2(point[(axis + 1) % 3], point[(axis + 2) % 3]) / tile)
+		all_points.append(points[corners[i]])
+		all_normals.append(normals[corners[i]])
+		all_colors.append(colors[corners[i]])
+	var extras := PackedFloat32Array()
+	extras.resize(all_points.size())
+	extras.fill(_surface)
+	_append(place, all_points, all_normals, uvs, all_colors, extras)
+
+
+## Adds a finished mesh, painted `color`. It has to be saved in this project's own format.
+func graft(mesh: ArrayMesh, color := Color.WHITE) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var from_points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var from_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var from_uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var from_colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var from_extras: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var extras := PackedFloat32Array()
+	for i in corners:
+		points.append(from_points[i])
+		normals.append(from_normals[i])
+		uvs.append(from_uvs[i])
+		colors.append(from_colors[i] * color)
+		extras.append(from_extras[i])
+	_append(place, points, normals, uvs, colors, extras)
+
+
 # --- Shared parts ---------------------------------------------------------------------
 
 func randf_step() -> float:

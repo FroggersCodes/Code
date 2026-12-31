@@ -13,10 +13,12 @@ uniform vec3 coat = vec3(1.0); // the colour of PAINTED parts, so ships can shar
 const int ROCK = 4;
 const int IRON = 10;
 const int POLISHED = 11;
+const int SKIN = 14;
 const int WINDOW = 24;
 const int GEM = 25;
 const int PAINTED = 26;
 const int FEATHERS = 27;
+const int HORN = 28;
 
 varying flat int kind;
 varying float glowing;
@@ -89,7 +91,7 @@ void fragment() {
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
 	} else {
-		float picture = kind == PAINTED ? 2.0 : kind == FEATHERS ? 22.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks and 22 is hair
+		float picture = kind == PAINTED ? 2.0 : kind == FEATHERS ? 22.0 : kind == HORN ? 14.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks, 22 is hair and 14 is skin
 		look = texture(surfaces, vec3(UV, picture)).rgb;
 		vec3 bump = texture(bumps, vec3(UV, picture)).rgb;
 		rough = bump.z;
@@ -110,6 +112,13 @@ void fragment() {
 			look = mix(vec3(0.47), look, 0.5);
 			bump.xy = mix(vec2(0.5), bump.xy, 0.7);
 			rough = mix(0.4, rough, 0.35);
+		}
+		if (kind == SKIN) {
+			bump.xy = mix(vec2(0.5), bump.xy, 0.6);
+			rough += 0.07;
+		} else if (kind == HORN) {
+			bump.xy = mix(vec2(0.5), bump.xy, 0.15);
+			rough = 0.38;
 		}
 		normal = bend(normal, VERTEX, UV, bump.xy * 2.0 - 1.0);
 	}
@@ -136,7 +145,7 @@ void fragment() {
 
 	NORMAL = normal;
 	_paint = paint;
-	_finish = vec4(rough, metal, 0.0, COLOR.a);
+	_finish = vec4(rough, metal, kind == SKIN || kind == HORN ? -1.0 : 0.0, COLOR.a);
 	_shade = shade(paint, up, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, rough, metal, COLOR.a) + lit;
 	SHOW;
 }
