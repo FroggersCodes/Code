@@ -37,6 +37,7 @@ var _held := 0.0 # seconds you've held E
 @onready var ocean: Ocean = $Ocean
 @onready var world: World = $World
 @onready var grass: Grass = $Grass
+@onready var graphics: Graphics = $Graphics
 @onready var ship: Ship = $Ship
 @onready var gangplank: MeshInstance3D = $Gangplank
 @onready var flotsam: Flotsam = $Flotsam
@@ -126,6 +127,8 @@ func _ready() -> void:
 		shop.closed.connect(_resume_playing)
 	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
 	pause_menu.respawn_pressed.connect(open_spawn_menu)
+	graphics.struggling.connect(func() -> void:
+		hud.say("The game's running slowly. Press Esc to turn the graphics down.", Hud.PLAIN, 8.0))
 	open_spawn_menu()
 
 
@@ -246,6 +249,7 @@ func _process(delta: float) -> void:
 		wildlife.update(player, ship, ocean, delta)
 		_update_action(delta)
 		_update_hud()
+		graphics.watch()
 		if ship.hull <= 0.0:
 			_go_down()
 	weather.curse = move_toward(weather.curse, ambush.threat.curse if ambush.is_on() else 0.0, delta * 0.4)

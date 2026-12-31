@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://ui/pause_menu.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
 
+[sub_resource type="ButtonGroup" id="graphics"]
+
 [node name="PauseMenu" type="Control"]
 process_mode = 3
 visible = false
@@ -23,15 +25,15 @@ anchor_bottom = 1.0
 color = Color(0.02, 0.06, 0.08, 0.45)
 
 [node name="Panel" type="PanelContainer" parent="."]
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(640, 0)
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_right = 210.0
+offset_left = -320.0
+offset_right = 320.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -44,33 +46,196 @@ theme_override_font_sizes/font_size = 32
 text = "Paused"
 horizontal_alignment = 1
 
-[node name="Volumes" type="GridContainer" parent="Panel/Rows"]
+[node name="Settings" type="GridContainer" parent="Panel/Rows"]
 layout_mode = 2
-theme_override_constants/h_separation = 16
+theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 8
 columns = 2
 
-[node name="SoundName" type="Label" parent="Panel/Rows/Volumes"]
+[node name="SoundName" type="Label" parent="Panel/Rows/Settings"]
 layout_mode = 2
 text = "Sound"
 
-[node name="Sound" type="HSlider" parent="Panel/Rows/Volumes"]
+[node name="Sound" type="HSlider" parent="Panel/Rows/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 80.0
 
-[node name="MusicName" type="Label" parent="Panel/Rows/Volumes"]
+[node name="MusicName" type="Label" parent="Panel/Rows/Settings"]
 layout_mode = 2
 text = "Music"
 
-[node name="Music" type="HSlider" parent="Panel/Rows/Volumes"]
+[node name="Music" type="HSlider" parent="Panel/Rows/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 80.0
+
+[node name="GraphicsName" type="Label" parent="Panel/Rows/Settings"]
+layout_mode = 2
+text = "Graphics"
+
+[node name="Graphics" type="HBoxContainer" parent="Panel/Rows/Settings"]
+layout_mode = 2
+
+[node name="Low" type="Button" parent="Panel/Rows/Settings/Graphics"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("graphics")
+text = "Low"
+
+[node name="Medium" type="Button" parent="Panel/Rows/Settings/Graphics"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("graphics")
+text = "Medium"
+
+[node name="High" type="Button" parent="Panel/Rows/Settings/Graphics"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("graphics")
+text = "High"
+
+[node name="Line" type="HSeparator" parent="Panel/Rows"]
+layout_mode = 2
+
+[node name="Controls" type="GridContainer" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 2
+columns = 4
+
+[node name="WalkKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "W A S D"
+
+[node name="Walk" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Walk or steer"
+
+[node name="HitKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Left click"
+
+[node name="Hit" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Swing or fire"
+
+[node name="RunKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Shift"
+
+[node name="Run" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Run"
+
+[node name="BlockKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Right click"
+
+[node name="Block" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Block"
+
+[node name="JumpKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Space"
+
+[node name="Jump" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Jump"
+
+[node name="ChooseKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Hold Q"
+
+[node name="Choose" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Choose an item"
+
+[node name="UseKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "E"
+
+[node name="Use" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Use things, hold to dig"
+
+[node name="SwapKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "Tap Q"
+
+[node name="Swap" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Swap to the last one"
+
+[node name="MapKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "M"
+
+[node name="Map" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Map"
+
+[node name="MendKey" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+theme_override_font_sizes/font_size = 18
+text = "R"
+
+[node name="Mend" type="Label" parent="Panel/Rows/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Mend your ship"
+
+[node name="Line2" type="HSeparator" parent="Panel/Rows"]
+layout_mode = 2
 
 [node name="Buttons" type="HBoxContainer" parent="Panel/Rows"]
 layout_mode = 2

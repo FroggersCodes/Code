@@ -16,6 +16,16 @@ const RUMOURS: Array[String] = [
 	"Wind behind you, all sails out. Wind against you, be patient.",
 	"Port Ember buys cursed skulls. I don't ask what for.",
 	"My cousin bought a galleon. Now she can't find anywhere to park it.",
+	"Count the skulls on your scroll before you dig. One's easy. Five will finish you.",
+	"Five skulls on a scroll? I've only ever seen the one. The man who bought it didn't come back.",
+	"Start digging and the dead climb out to stop you. Keep your sword handy.",
+	"Wait for a skeleton to swing, then block at the last moment. Knocks them right off balance.",
+	"Black sails mean skeletons. Don't wave.",
+	"Those old guns on Parrot Key still have cannonballs next to them. Help yourself.",
+	"Take an axe to a tree and you'll never pay for planks again.",
+	"Torn sails? There's always some cloth washed up on a beach somewhere.",
+	"The smith sells pistols now. Good for people who don't like getting close.",
+	"Take a torch if you're going out after dark. I tripped over a chicken last night.",
 ]
 const HELLOS: Array[String] = ["Fair winds, captain.", "Nice ship.", "Ahoy!", "Back already?", "Hello there."]
 const STORMY: Array[String] = ["Get inside, you'll be soaked!", "I hate thunder.", "Lovely weather for ducks."]

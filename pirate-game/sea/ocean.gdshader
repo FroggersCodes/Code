@@ -66,6 +66,8 @@ void fragment() {
 	vec2 tilt = (texture(ripples, p / 9.0 + push * 0.045).rg + texture(ripples, p.yx / 5.3 - push * 0.06).gr - 1.0) * 0.55;
 	tilt += (texture(ripples, p / 43.0 - push * 0.012).rg + texture(ripples, p.yx / 71.0 + push * 0.009).gr - 1.0) * 0.6;
 	tilt *= mix(0.45, 1.0, open) * (0.42 + 0.3 * min(length(wind), 2.0) + 0.25 * wave_scale);
+	// Further away one pixel covers lots of ripples, and together they look smoother.
+	tilt *= mix(1.0, 0.4, smoothstep(12.0, 180.0, away * min(wave_scale, 2.0)));
 	vec3 normal = normalize(vec3(-slope.x + tilt.x * 0.5, 1.0, -slope.y + tilt.y * 0.5));
 
 	// Foam: whitecaps when it's rough, and rings around beaches, rocks, ships and their wakes.
@@ -139,7 +141,9 @@ void fragment() {
 
 	vec3 froth = vec3(0.86, 0.92, 0.93);
 	_paint = mix(water * 0.12, froth, mask);
-	_finish = vec4(mix(0.17 + 0.1 * smoothstep(20.0, 300.0, away), 0.95, mask), 0.0, 0.0, 1.0);
+	// The sun glitters on calm water, but not when it's hidden by storm clouds.
+	float dull = 0.1 * smoothstep(20.0, 300.0, away) + 0.4 * smoothstep(0.7, 1.2, wave_scale);
+	_finish = vec4(mix(0.17 + dull, 0.95, mask), 0.0, 0.0, 1.0);
 	_shade = mix(mix(inside, sky, mirror), froth * mix(ground_light, sky_light, 0.9), mask);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	SHOW;

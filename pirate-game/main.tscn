@@ -50,6 +50,7 @@
 [ext_resource type="Script" path="res://combat/ambush.gd" id="48"]
 [ext_resource type="Script" path="res://ship/carpenter.gd" id="49"]
 [ext_resource type="PackedScene" path="res://loot/canvas.tscn" id="50"]
+[ext_resource type="Script" path="res://ui/graphics.gd" id="51"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -64,8 +65,13 @@ script = ExtResource("3")
 
 [node name="World" parent="." instance=ExtResource("8")]
 
-[node name="Grass" type="MultiMeshInstance3D" parent="."]
+[node name="Grass" type="Node3D" parent="."]
 script = ExtResource("35")
+
+[node name="Graphics" type="Node" parent="." node_paths=PackedStringArray("sun", "grass")]
+script = ExtResource("51")
+sun = NodePath("../Weather/Sun")
+grass = NodePath("../Grass")
 
 [node name="Ship" parent="." instance=ExtResource("5")]
 crew = 1
@@ -189,8 +195,9 @@ visible = false
 [node name="Shipyard" parent="UI" instance=ExtResource("10")]
 visible = false
 
-[node name="PauseMenu" parent="UI" instance=ExtResource("12")]
+[node name="PauseMenu" parent="UI" node_paths=PackedStringArray("graphics") instance=ExtResource("12")]
 visible = false
+graphics = NodePath("../../Graphics")
 
 [node name="MapScreen" parent="UI" instance=ExtResource("20")]
 visible = false

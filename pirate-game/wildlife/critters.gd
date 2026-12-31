@@ -19,6 +19,7 @@ const FLEE: Dictionary[Kind, float] = {Kind.CRAB: 3.4, Kind.CHICKEN: 3.8}
 const SHY: Dictionary[Kind, float] = {Kind.CRAB: 4.0, Kind.CHICKEN: 2.4} # how close you can get
 const ROAM: Dictionary[Kind, float] = {Kind.CRAB: 7.0, Kind.CHICKEN: 8.0}
 const NEAR := 75.0
+const SHADOWS := 30.0 # nobody notices a chicken's shadow from further away than this
 const HENS: Array[Color] = [Color.WHITE, Color(0.72, 0.49, 0.33), Color(0.5, 0.33, 0.24), Color(0.3, 0.27, 0.27)]
 
 var kind := Kind.CRAB
@@ -75,11 +76,15 @@ func update(player: Player, delta: float) -> void:
 	if feet.length() > island.radius * 1.4 + NEAR:
 		return
 	var you := Vector2(feet.x, feet.z)
+	var closest := NEAR
 	for i in _all.size():
 		var critter := _all[i]
-		if critter.spot.distance_squared_to(you) < NEAR * NEAR:
+		var away := critter.spot.distance_to(you)
+		if away < NEAR:
 			_move(critter, you, delta)
 			_show(i)
+		closest = minf(closest, away)
+	cast_shadow = SHADOW_CASTING_SETTING_ON if closest < SHADOWS else SHADOW_CASTING_SETTING_OFF
 
 
 ## The place closest to `ear` where there's one of these.

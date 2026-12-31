@@ -37,6 +37,9 @@ var bones_by := Callable()
 var grain := 1.0
 ## Which way the grain runs. Leave it at zero to follow the longest side.
 var along := Vector3.ZERO
+## For big things like villages: sorts what you add into areas this many metres across. Get them
+## with pieces() instead of part(), and the ones that are out of sight don't get drawn.
+var area := 0.0
 var random := RandomNumberGenerator.new()
 
 var _surface := Surface.PLAIN
@@ -48,6 +51,7 @@ var _colors := PackedColorArray()
 var _extras := PackedFloat32Array() # surface, sway and glow, packed into one number for every corner
 var _bones := PackedInt32Array() # four of these for every corner, if the model has joints
 var _weights := PackedFloat32Array()
+var _areas: Dictionary[Vector2i, MeshMaker] = {}
 
 
 func _init(random_seed := 1) -> void:
@@ -97,6 +101,16 @@ func part() -> MeshInstance3D:
 	return instance
 
 
+## A node for every area that has something in it.
+func pieces(material: Material = SOLID) -> Array[MeshInstance3D]:
+	var all: Array[MeshInstance3D] = []
+	for maker: MeshMaker in _areas.values():
+		var instance := MeshInstance3D.new()
+		instance.mesh = maker.build(null, material)
+		all.append(instance)
+	return all
+
+
 ## Builds the mesh and adds it to a node.
 func add_to(parent: Node3D, part_name: String) -> MeshInstance3D:
 	var instance := part()
@@ -108,21 +122,12 @@ func add_to(parent: Node3D, part_name: String) -> MeshInstance3D:
 ## Adds a copy of another model, which is much quicker than drawing the same thing twice. Its
 ## colours get multiplied by `tint`.
 func stamp(other: MeshMaker, where := Transform3D.IDENTITY, tint := Color.WHITE) -> void:
-	where = place * where
-	_append(where, other._points, other._normals, other._uvs)
 	var colors := other._colors
 	if tint != Color.WHITE:
 		colors = colors.duplicate()
 		for i in colors.size():
 			colors[i] *= tint
-	var extras := other._extras
-	if where.basis.determinant() < 0.0:
-		colors = colors.duplicate()
-		colors.reverse()
-		extras = extras.duplicate()
-		extras.reverse()
-	_colors.append_array(colors)
-	_extras.append_array(extras)
+	_append(place * where, other._points, other._normals, other._uvs, colors, other._extras)
 
 
 func corner_count() -> int:
@@ -635,17 +640,23 @@ func _add(points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVe
 	if paint_by.is_valid():
 		for i in points.size():
 			paint[i] *= paint_by.call(points[i])
-	_append(place, points, normals, uvs)
-	if place.basis.determinant() < 0.0:
-		paint.reverse()
-	_colors.append_array(paint)
-	var extra := PackedFloat32Array()
-	extra.resize(points.size())
-	extra.fill(_surface | int(clampf(sway, 0.0, 1.0) * 255.0) << 5 | int(clampf(glow, 0.0, 1.0) * 255.0) << 13)
-	_extras.append_array(extra)
+	var extras := PackedFloat32Array()
+	extras.resize(points.size())
+	extras.fill(_surface | int(clampf(sway, 0.0, 1.0) * 255.0) << 5 | int(clampf(glow, 0.0, 1.0) * 255.0) << 13)
+	_append(place, points, normals, uvs, paint, extras)
 
 
-func _append(where: Transform3D, points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array) -> void:
+func _append(where: Transform3D, points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array,
+		colors: PackedColorArray, extras: PackedFloat32Array) -> void:
+	if points.is_empty():
+		return
+	if area > 0.0:
+		var spot := where * points[0]
+		var key := Vector2i(floori(spot.x / area), floori(spot.z / area))
+		if key not in _areas:
+			_areas[key] = MeshMaker.new()
+		_areas[key]._append(where, points, normals, uvs, colors, extras)
+		return
 	if where != Transform3D.IDENTITY:
 		points = where * points
 		normals = Transform3D(where.basis.inverse().transposed(), Vector3.ZERO) * normals
@@ -654,9 +665,15 @@ func _append(where: Transform3D, points: PackedVector3Array, normals: PackedVect
 			normals.reverse()
 			uvs = uvs.duplicate()
 			uvs.reverse()
+			colors = colors.duplicate()
+			colors.reverse()
+			extras = extras.duplicate()
+			extras.reverse()
 	_points.append_array(points)
 	_normals.append_array(normals)
 	_uvs.append_array(uvs)
+	_colors.append_array(colors)
+	_extras.append_array(extras)
 	if bones_by.is_valid():
 		for point in points:
 			var pull: Vector3 = bones_by.call(point)

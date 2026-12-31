@@ -33,8 +33,8 @@ static var darkness := 0.0
 @export_group("Sea")
 @export var sea := Color("0d6076")
 @export var sea_crest := Color("3ba39f")
-@export var storm_sea := Color("0f3038")
-@export var storm_crest := Color("41706c")
+@export var storm_sea := Color("2f5f66")
+@export var storm_crest := Color("6f9c94")
 @export var calm_waves := 0.55
 @export var storm_waves := 1.35
 

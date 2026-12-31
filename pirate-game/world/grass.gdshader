@@ -8,6 +8,7 @@ uniform sampler2D turf : filter_linear, repeat_disable; // height of the ground,
 uniform float turf_width = 100.0;
 uniform mat4 to_island;
 uniform float reach = 40.0;
+uniform float hole = 0.0; // the patch in the middle covers this much
 uniform vec2 middle; // whoever is looking
 uniform vec3 grass = vec3(0.4, 0.6, 0.3);
 
@@ -26,8 +27,13 @@ void vertex() {
 
 	vec2 there = (to_island * vec4(spot.x, 0.0, spot.y, 1.0)).xz;
 	vec2 ground = textureLod(turf, there / turf_width + 0.5, 0.0).rg;
-	float away = distance(spot, middle) / reach;
-	float grow = smoothstep(0.05 + random * 0.35, 0.5 + random * 0.35, ground.g) * (1.0 - smoothstep(0.55 + random * 0.2, 0.98, away));
+	float away = distance(spot, middle);
+	float grow = smoothstep(0.05 + random * 0.35, 0.5 + random * 0.35, ground.g);
+	if (hole > 0.0) {
+		grow *= smoothstep(hole * 0.7, hole * 0.98, away) * (1.0 - smoothstep((0.55 + random * 0.2) * reach, 0.98 * reach, away));
+	} else {
+		grow *= 1.0 - smoothstep(0.7 * reach, 0.98 * reach, away);
+	}
 	float patchy = 0.65 + 0.35 * sin(spot.x * 0.37 + 1.7 * sin(spot.y * 0.21)) * sin(spot.y * 0.29 + 1.3 * sin(spot.x * 0.17));
 
 	vec3 blade = mat3(MODEL_MATRIX) * VERTEX;

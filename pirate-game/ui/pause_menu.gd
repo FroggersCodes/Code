@@ -1,12 +1,15 @@
 class_name PauseMenu
 extends Control
-## Esc or P stops the game and gives you the mouse back. You can set the volume here too.
+## Esc or P stops the game and gives you the mouse back. You can set the volume and the graphics
+## here too.
 
 signal respawn_pressed
 signal volume_moved(bus: String)
 
-## Your volumes are kept here, away from your progress.
+## Your settings are kept here, away from your progress.
 const SETTINGS := "user://settings.cfg"
+
+@export var graphics: Graphics
 
 ## Only true while playing, so you can't pause the menus.
 var allowed := false
@@ -31,6 +34,15 @@ func _ready() -> void:
 		sliders[bus].value = settings.get_value("volume", bus, 80.0)
 		sliders[bus].value_changed.emit(sliders[bus].value)
 	visibility_changed.connect(settings.save.bind(SETTINGS)) # for when you use the arrow keys
+	var levels: Array[Button] = [%Low, %Medium, %High]
+	for i in levels.size():
+		levels[i].pressed.connect(func() -> void:
+			graphics.use(i)
+			settings.set_value("graphics", "level", i)
+			settings.save(SETTINGS))
+	var level := clampi(settings.get_value("graphics", "level", Graphics.Level.HIGH), 0, 2)
+	levels[level].button_pressed = true
+	graphics.use(level)
 
 
 func pause() -> void:

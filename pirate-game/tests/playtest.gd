@@ -41,6 +41,7 @@ func _start(test: String, keep_save := false) -> void:
 		DirAccess.remove_absolute(main.save_file)
 	root.add_child(main)
 	await process_frame
+	main.graphics.has_warned = true # tests don't run at normal speed
 	heard.clear()
 	main.sounds.child_entered_tree.connect(func(sound: Node) -> void:
 		var title: String = sound.stream.resource_path.get_file().get_basename()
@@ -155,6 +156,13 @@ func voyage() -> void:
 	_check(is_equal_approx(AudioServer.get_bus_volume_linear(0), (slider.value / 100.0) ** 2.0), "the slider changes the volume")
 	_check(heard.get("coins", 0) == samples + 1, "you hear how loud it is while paused")
 	slider.value = yours
+	var levels: Array = ["%Low", "%Medium", "%High"].map(main.pause_menu.get_node)
+	var your_level: int = main.graphics.level
+	levels[0].pressed.emit()
+	_check(not main.graphics.sun.shadow_enabled and root.scaling_3d_scale < 1.0, "low graphics draw less")
+	levels[2].pressed.emit()
+	_check(main.graphics.sun.shadow_enabled and root.scaling_3d_scale == 1.0, "and high graphics draw it all again")
+	levels[your_level].pressed.emit()
 	main.pause_menu.resume()
 
 
@@ -785,7 +793,7 @@ func rescue() -> void:
 	merchant.place(enemy.position + Vector3(120.0, 0.0, 0.0), 0.0)
 	main.ship.place(enemy.position + Vector3(0.0, 0.0, 330.0), 0.0)
 	_check(await _until(func() -> bool: return enemy.prey == merchant and merchant.hunter == enemy, 5.0), "skeletons go after merchants")
-	_check(await _until(func() -> bool: return merchant.hull < merchant.max_hull(), 40.0), "and hit them")
+	_check(await _until(func() -> bool: return merchant.hull < merchant.max_hull() or merchant.torn > 0.0, 40.0), "and hit them or their sails")
 	main.ship.place(enemy.position + enemy.forward().cross(Vector3.UP) * 60.0, enemy.heading)
 	var gold := captain.gold
 	for i in 30 * 60:

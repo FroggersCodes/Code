@@ -7,6 +7,8 @@ extends Node3D
 const CELL := 3.0 # metres between grid points
 const DEEP := -12.0 # height of the seabed away from islands
 const BEACH_SLOPE := 0.13
+const PLANT_AREA := 44.0 # trees this close together are drawn in one go
+const DETAILED_SHADOWS := 70.0
 const GROUND := preload("res://world/ground.tres")
 
 @export_tool_button("Rebuild", "Reload") var rebuild_button := rebuild
@@ -486,29 +488,56 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 			_grow(kind, variant, spots[variant], random)
 
 
-## Draws one kind of plant in many places at once. Simpler ones take over from far away.
+## Draws one kind of plant in many places at once. From far away that's all of them together, in
+## a simpler version. Up close they're grouped by area, so the ones behind you don't get drawn.
 func _grow(kind: Plants.Kind, variant: int, spots: Array, random: RandomNumberGenerator) -> void:
+	var is_small := kind == Plants.Kind.BUSH or kind == Plants.Kind.FERN
+	var is_tree := not is_small and kind != Plants.Kind.BOULDER
+	var width := PLANT_AREA if is_tree else 70.0 if kind == Plants.Kind.BUSH else 1000.0
 	var tints: Array[Color] = []
+	var areas: Dictionary[Vector2i, Array] = {}
 	for i in spots.size():
-		tints.append(Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.94, 0.78), random.randf()) * random.randf_range(0.84, 1.0))
-	var small := kind == Plants.Kind.BUSH or kind == Plants.Kind.FERN
-	var change := radius + (45.0 if small else 90.0)
-	for far: bool in [false, true]:
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.use_colors = true
-		many.mesh = Plants.mesh(kind, variant, far)
-		many.instance_count = spots.size()
-		for i in spots.size():
-			many.set_instance_transform(i, spots[i])
-			many.set_instance_color(i, Color(tints[i], 1.0))
-		var plants := MultiMeshInstance3D.new()
-		plants.multimesh = many
-		if far:
-			plants.visibility_range_begin = change
-			plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if small:
-				plants.visibility_range_end = 420.0 if kind == Plants.Kind.BUSH else 200.0
-		else:
-			plants.visibility_range_end = change
-		add_part(plants, "Plants")
+		tints.append(Color(Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.94, 0.78), random.randf()) * random.randf_range(0.84, 1.0), 1.0))
+		var spot: Vector3 = spots[i].origin
+		var key := Vector2i(roundi(spot.x / width), roundi(spot.z / width))
+		if key not in areas:
+			areas[key] = []
+		areas[key].append(i)
+	var detailed := Plants.mesh(kind, variant, false)
+	var simple := Plants.mesh(kind, variant, true)
+	var far := _plant_out(simple, spots, tints, range(spots.size()), 0.0, 420.0 if kind == Plants.Kind.BUSH else 200.0 if is_small else 0.0)
+	far.visibility_range_begin = radius + (45.0 if is_small else 90.0)
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for key in areas:
+		var near: Array[MultiMeshInstance3D] = []
+		if kind == Plants.Kind.FERN or kind == Plants.Kind.BOULDER:
+			near.append(_plant_out(detailed, spots, tints, areas[key]))
+		else: # a shadow doesn't need every leaf, unless it's right next to you
+			near.append(_plant_out(detailed, spots, tints, areas[key], 0.0, DETAILED_SHADOWS))
+			near.append(_plant_out(detailed, spots, tints, areas[key], DETAILED_SHADOWS))
+			near[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if is_tree:
+			near.append(_plant_out(simple, spots, tints, areas[key], DETAILED_SHADOWS))
+			near[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if kind == Plants.Kind.FERN:
+			near[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for plants in near:
+			plants.visibility_parent = plants.get_path_to(far) # only there when you're too close for the far ones
+
+
+## Plants some of them, to be seen between two distances. 0 means there's no limit.
+func _plant_out(mesh: Mesh, spots: Array, tints: Array[Color], which: Array, from := 0.0, to := 0.0) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = mesh
+	many.instance_count = which.size()
+	for i in which.size():
+		many.set_instance_transform(i, spots[which[i]])
+		many.set_instance_color(i, tints[which[i]])
+	var plants := MultiMeshInstance3D.new()
+	plants.multimesh = many
+	plants.visibility_range_begin = from
+	plants.visibility_range_end = to
+	add_part(plants, "Plants")
+	return plants

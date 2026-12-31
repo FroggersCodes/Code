@@ -170,18 +170,21 @@ func build_on(on_island: Island) -> void:
 	_model = MeshMaker.new(island.shape_seed)
 	_leaves = MeshMaker.new(island.shape_seed)
 	_details = MeshMaker.new(island.shape_seed)
+	for maker: MeshMaker in [_model, _leaves, _details]:
+		maker.area = 36.0
 	var shore := island.shore(Vector2.DOWN) # Vector2.DOWN is +Z seen from above
 	pier_start = shore - 13.0
 	pier_end = shore + PIER_REACH
 	_lay_out()
 	_join_up()
-	var body := MeshInstance3D.new()
-	body.mesh = _leaves.build(_model.build(), MeshMaker.LEAVES)
-	island.add_part(body, "Buildings")
-	var details := _details.part()
-	details.visibility_range_end = 170.0
-	details.visibility_range_end_margin = 10.0
-	island.add_part(details, "Details")
+	for piece in _model.pieces():
+		island.add_part(piece, "Buildings")
+	for piece in _leaves.pieces(MeshMaker.LEAVES):
+		island.add_part(piece, "Greenery")
+	for piece in _details.pieces():
+		piece.visibility_range_end = 130.0
+		piece.visibility_range_end_margin = 10.0
+		island.add_part(piece, "Details")
 
 
 ## Moves the brushes to a spot on the ground, with the front facing another spot.

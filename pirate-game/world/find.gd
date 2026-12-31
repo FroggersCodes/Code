@@ -49,10 +49,11 @@ func _ready() -> void:
 		Look.DRIFTWOOD: Stores.driftwood(model)
 		Look.SAIL: Stores.washed_up_sail(model)
 	_contents = model.add_to(self, "Contents")
+	_contents.visibility_range_end = 160.0
 	if look == Look.SHOT: # this stays when the cannonballs are gone
 		var frame := MeshMaker.new()
 		Stores.rack(frame)
-		frame.add_to(self, "Rack")
+		frame.add_to(self, "Rack").visibility_range_end = 160.0
 	if supply:
 		_contents.add_child(Glint.make(Vector3.UP * 0.85))
 	spot = Spot.make(_prompts[look], Vector3.UP * 0.4, wanted.emit.bind(self), 3.0)

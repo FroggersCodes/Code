@@ -9,7 +9,7 @@ const HIGHEST := 5
 @export var title := ""
 ## How often a scroll leads to one of these, compared with the other levels.
 @export var chance := 1.0
-## What the map seller says when he hands it over.
+## What the map seller says when you buy one.
 @export_multiline var whisper := ""
 @export var waves: Array[Wave] = []
 ## How many of them can attack at the same time.
