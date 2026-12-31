@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
+		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
 
 var main: Node
 var failures := 0
@@ -286,6 +286,169 @@ func gear() -> void:
 	_check(main.captain.gear.size() == 6 and main.fighter.gear.title == "Blunderbuss", "your weapons are there when you come back")
 
 
+## Everything a ship uses up: buys some, fires it, mends the ship with it and chops down more.
+func supplies() -> void:
+	var village: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(village)
+	await _wait(5)
+	var captain: Captain = main.captain
+	var has := func() -> Array: return Captain.SUPPLIES.map(func(supply: Supply) -> int: return main.captain.supplies.get(supply, -1))
+	_check(has.call() == [16, 3, 2], "you start with a few of each")
+	await _go_to(village, village.trader_spot * Vector3(0, 0, 2.3))
+	await _press_for("Talk to the trader")
+	var press := func(row: int, button: int) -> void:
+		main.market.get_node("%Supplies").get_child(row).find_children("*", "Button", true, false)[button].pressed.emit()
+	press.call(0, 0)
+	_check(has.call() == [22, 3, 2] and captain.gold == 24, "the trader sells 6 cannonballs for 6 gold")
+	press.call(0, 0)
+	_check(has.call() == [24, 3, 2] and captain.gold == 22, "you only pay for what fits")
+	press.call(1, 1)
+	press.call(2, 1)
+	_check(has.call() == [24, 6, 4] and captain.gold == 22 - 9 - 8, "you can fill up")
+	_check(captain.hold_used() == 0, "they don't use up the hold")
+	main.market.leave()
+
+	main.spawn_at(village) # back on the pier
+	await _wait(5)
+	await _get_to_wheel()
+	var ship: Ship = main.ship
+	ship.anchored = false
+	ship.place(Vector3(-250.0, 0.0, -20.0), 0.0) # open sea
+	var shots := [0]
+	main.battle.fired.connect(func(where: Vector3) -> void: shots[0] += int(where.distance_to(ship.position) < 15.0))
+	main.player.yaw = -90.0
+	await _wait(3)
+	await _tap("fire")
+	await _wait(30)
+	_check(captain.supplies[Captain.CANNONBALLS] == 22 and shots[0] == 2, "two cannons fire two balls")
+	captain.supplies[Captain.CANNONBALLS] = 1
+	_check(await _until(func() -> bool: return main.gunner._loading[1.0] <= 0.0, 6.0), "they load again")
+	await _tap("fire")
+	await _wait(30)
+	_check(captain.supplies[Captain.CANNONBALLS] == 0 and shots[0] == 3, "only one can fire the last ball")
+	await _until(func() -> bool: return main.gunner._loading[1.0] <= 0.0, 6.0)
+	await _tap("fire")
+	await _wait(30)
+	_check(shots[0] == 3 and heard.has("click"), "nothing fires when you've run out")
+
+	var fast := ship.top_speed()
+	for i in 2:
+		ship.tear()
+	_check(is_equal_approx(ship.top_speed(), fast * 0.88), "torn sails slow you down")
+	ship.hurt(30.0, main.skeletons._ships[0])
+	await _wait(3)
+	_check(main.hud.get_node("%Mend").visible, "the screen says you can mend it")
+	await _tap("repair")
+	await _wait(5)
+	_check(main.carpenter.is_busy and ship.people[0].pose == Person.Pose.HAMMER, "R gets somebody hammering")
+	_check(main.gunner.is_distracted, "the cannons load more slowly while they do")
+	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they finish")
+	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.people[0].pose == Person.Pose.STAND, "the ship is good as new")
+	_check(has.call() == [0, 3, 2], "it took 3 wood and 2 sailcloth (%s)" % [has.call()])
+	captain.supplies[Captain.WOOD] = 1
+	ship.hurt(40.0, main.skeletons._ships[0])
+	await _tap("repair")
+	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they stop when the wood runs out")
+	_check(is_equal_approx(ship.hull, ship.max_hull() - 22.0) and captain.supplies[Captain.WOOD] == 0, "one piece mends 12, and half of the last one was left")
+	ship.torn = 3.0
+	await _tap("repair")
+	await _wait(30)
+	await _tap("repair")
+	_check(not main.carpenter.is_busy and ship.torn < 3.0 and captain.supplies[Captain.SAILCLOTH] == 1, "R again stops them")
+
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	enemy.set_process(false)
+	main.set_process(false)
+	ship.torn = 0.0
+	ship.sails = 1.0
+	var hull := ship.hull
+	enemy.position = ship.position + Vector3(50.0, 0.0, 0.0)
+	enemy.rotation = Vector3.ZERO
+	main.battle.broadside(enemy, -1.0, ship.position + Vector3.UP * ship.type.mast_height * 0.5, Vector3.ZERO, 8.0, 0.0)
+	for i in 60:
+		main.battle.update([ship, enemy] as Array[Ship], main.world, main.ocean, 1.0 / 30.0)
+		await process_frame
+	_check(ship.torn > 0.0 and ship.hull == hull, "a high shot goes through the sails (%d holes, hull %d of %d)" % [ship.torn, ship.hull, hull])
+	enemy.set_process(true)
+	main.set_process(true)
+	enemy.place(enemy.patrol.position, 0.0)
+
+	for full: bool in [false, true]:
+		captain.supplies[Captain.WOOD] = captain.most(Captain.WOOD) if full else 0
+		var planks: Loot = load("res://loot/planks.tscn").instantiate()
+		main.flotsam.drop(planks, ship.position + ship.forward() * 40.0)
+		await _sail_to(planks.position, 4.0, 20.0)
+		await _wait(20)
+		_check((is_instance_valid(planks) and planks in main.flotsam.loot) == full and captain.supplies[Captain.WOOD] == (6 if full else 2), "you can %s floating wood" % ("only leave" if full else "pick up"))
+	for supply in Captain.SUPPLIES:
+		captain.supplies[supply] = 0
+	main._tie_up(village)
+	_check(has.call() == [8, 2, 1], "a village never leaves you with nothing")
+
+	captain.gear.append(load("res://combat/gear/axe.tres"))
+	captain.supplies[Captain.WOOD] = 0
+	var island := village.island
+	var tree := Vector2.ZERO
+	for spot in island._trees: # one with level ground around it
+		if island.steepness(spot.x, spot.y) < 0.15 and island.ground(spot.x, spot.y) > 1.5:
+			tree = spot
+			break
+	main.player.go_ashore(island.to_global(island.on_ground(tree.x + 1.3, tree.y)) + Vector3.UP * 0.5, 0.0)
+	await _wait(15)
+	await _choose(3)
+	for i in 8:
+		_face(island.to_global(island.on_ground(tree.x, tree.y)))
+		await _tap("fire")
+		await _wait(40)
+	_check(captain.supplies[Captain.WOOD] == 2, "an axe gets 2 wood from a tree, and no more (%d)" % captain.supplies[Captain.WOOD])
+	_check_heard(["cannon", "reload", "hammer", "rip", "chop", "pickup"])
+
+	captain.supplies.clear() # like a save from before there were any
+	main._save()
+	main.free()
+	await _start("supplies", true)
+	captain = main.captain
+	_check(has.call() == [16, 3, 2], "an older save gets some too")
+
+
+## Walks up to every pile of supplies on the islands and picks it up.
+func gathering() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var found := {}
+	for find: Find in get_nodes_in_group("finds"):
+		if not find.supply:
+			continue
+		var island: Island = main.world.nearest_island(find.global_position)
+		var place := "the %s on %s" % [find.supply.many, island.display_name]
+		var start := find.global_position + (island.position - find.global_position).normalized() * Vector3(5.0, 0.0, 5.0)
+		if find.get_parent() is Wreck: # from the other side, because the ship is in the way
+			start = find.to_global(Vector3(-3.0, 0.0, -3.0))
+		main.player.go_ashore(Vector3(start.x, maxf(island.height_at(start), 0.0) + 0.6, start.z), 0.0)
+		for supply in Captain.SUPPLIES:
+			captain.supplies[supply] = 0
+		await _wait(15)
+		_check(await _walk_to(find.global_position, 8.0, 1.8), "you can get to %s" % place)
+		_check(main.discoveries.compass_marks().any(func(mark: Dictionary) -> bool: return mark.kind == Compass.Kind.SUPPLY), "the compass shows %s" % place)
+		_check(await _press_for(find._prompts[find.look]), "you can take %s" % place)
+		_check(captain.supplies[find.supply] == find.supply_count and find.is_taken and heard.has(find.supply.sound), "you get %s" % place)
+		found[find.supply] = found.get(find.supply, 0) + 1
+	print("  %s" % ", ".join(found.keys().map(func(supply: Supply) -> String: return "%d piles of %s" % [found[supply], supply.many])))
+	_check(found.size() == 3, "there's some of everything out there")
+
+	var pile: Find = get_nodes_in_group("finds").filter(func(find: Find) -> bool: return find.look == Find.Look.SHOT)[0]
+	pile._put(true)
+	pile.minutes_until_back = 0.05
+	captain.supplies[Captain.CANNONBALLS] = captain.most(Captain.CANNONBALLS)
+	pile.wanted.emit(pile)
+	_check(not pile.is_taken, "you leave them there if you've no room")
+	captain.supplies[Captain.CANNONBALLS] = captain.most(Captain.CANNONBALLS) - 5
+	pile.wanted.emit(pile)
+	_check(pile.is_taken and captain.room_for(Captain.CANNONBALLS) == 0, "you take as many as fit")
+	_check(await _until(func() -> bool: return not pile.is_taken, 5.0), "there are more after a while")
+
+
 ## Follows a scroll, beats the skeletons and digs up the treasure, on every island that can have one.
 func treasure() -> void:
 	main.spawn_menu.spawned.emit(main.villages()[0])
@@ -404,8 +567,9 @@ func guardians() -> void:
 	fighter.take(fighter.everything[4])
 	_check(fighter.gear.title == "Flintlock pistol", "the pistol is number 5")
 	await _wait(30)
-	_face(one.position)
-	await _wait(2)
+	_aim_at(one)
+	await _wait(1)
+	_aim_at(one)
 	_tap("fire")
 	await _wait(3)
 	_check(one.health <= 155.0, "a ball hurts a skeleton (%.0f health left)" % one.health)
@@ -497,8 +661,10 @@ func sights() -> void:
 	var captain: Captain = main.captain
 	captain.upgrades.hold = 3
 	for find: Find in get_nodes_in_group("finds"):
-		var place: String = (find.get_parent() as Sight).island.display_name
+		if find.supply: # those have a test of their own
+			continue
 		var sight: Sight = find.get_parent()
+		var place := sight.island.display_name
 		var route: Array[Vector3] = [find.global_position]
 		var start := find.global_position + Vector3(0.0, 1.0, 4.0)
 		if sight is Temple:
@@ -522,7 +688,7 @@ func sights() -> void:
 		_check(arrived, "you can get to the %s on %s" % [thing, place])
 		var before := captain.gold + captain.hold_used()
 		_check(await _press_for(find._prompts[find.look]), "you can pick up the %s on %s" % [thing, place])
-		_check(captain.gold + captain.hold_used() > before and not find.visible, "the %s on %s is worth something" % [thing, place])
+		_check(captain.gold + captain.hold_used() > before and find.is_taken, "the %s on %s is worth something" % [thing, place])
 		captain.cargo.clear()
 	var camp: Camp = get_first_node_in_group("camps")
 	main.player.go_ashore(camp.to_global(camp.castaway_spot * Vector3(0.0, 0.6, 2.0)), 0.0)
@@ -543,6 +709,7 @@ func battle() -> void:
 	await _set_sail()
 	var captain: Captain = main.captain
 	captain.upgrades.hull = 1 # a fair fight, not a new player's first one
+	captain.supplies[Captain.CANNONBALLS] = 200
 	main._refit()
 	var enemy: SkeletonShip = main.skeletons._ships[0]
 	main.ship.place(enemy.position + Vector3(150.0, 0.0, 0.0), 0.0)
@@ -556,7 +723,8 @@ func battle() -> void:
 		frames += 1
 		await process_frame
 	_release_keys()
-	print("  sank it in %d seconds: %d hits on them, %d on us, hull left %d" % [frames / 30, hits[0], hits[1], main.ship.hull])
+	print("  sank it in %d seconds with %d cannonballs: %d hits on them, %d on us, hull left %d and %d holes in the sails" % [
+			frames / 30, 200 - captain.supplies[Captain.CANNONBALLS], hits[0], hits[1], main.ship.hull, main.ship.torn])
 	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink a skeleton ship")
 	_check(hits[1] > 0, "they fight back")
 	var wreckage: Vector3 = enemy.position
@@ -567,6 +735,7 @@ func battle() -> void:
 			await _wait(20)
 	_check(captain.gold >= gold + enemy.patrol.gold_min, "it drops a chest worth grabbing (+%d gold)" % (captain.gold - gold))
 	_check(captain.cargo.has(main.skeletons.skull), "it drops a cursed skull")
+	_check(captain.supplies[Captain.WOOD] > Captain.WOOD.to_start, "and planks you can use")
 	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
 	main.skeletons._waiting[enemy.patrol] = 0.0
 	await _wait(3)
@@ -609,6 +778,7 @@ func rescue() -> void:
 	await _set_sail()
 	var captain: Captain = main.captain
 	captain.upgrades.hull = 2
+	captain.supplies[Captain.CANNONBALLS] = 200
 	main._refit()
 	var enemy: SkeletonShip = main.skeletons._ships[0]
 	var merchant: MerchantShip = main.merchants._ships[0]
@@ -916,6 +1086,13 @@ func _face(goal: Vector3) -> void:
 	main.player.yaw = rad_to_deg(atan2(-to.x, -to.z)) - (rad_to_deg(main.ship.heading) if main.player.is_aboard() else 0.0)
 
 
+## Looks right at the middle of a skeleton, up or down the hill.
+func _aim_at(guardian: Guardian) -> void:
+	_face(guardian.position)
+	var to: Vector3 = guardian.position + Vector3.UP * 1.1 - main.player.camera.global_position
+	main.player.pitch = rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
+
+
 ## Steers for a place at full sail, going around islands and rocks.
 func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 	_hold("move_forward", true)
@@ -989,7 +1166,7 @@ func _hold(action: String, pressed: bool) -> void:
 
 
 func _release_keys() -> void:
-	for action: String in ["move_forward", "move_back", "move_left", "move_right", "jump", "run", "use", "fire", "block", "items"]:
+	for action: String in ["move_forward", "move_back", "move_left", "move_right", "jump", "run", "use", "fire", "block", "items", "repair"]:
 		Input.action_release(action)
 
 

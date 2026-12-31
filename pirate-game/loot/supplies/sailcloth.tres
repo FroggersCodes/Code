@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Supply" format=3]
+
+[ext_resource type="Script" path="res://loot/supply.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/sailcloth.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Sailcloth"
+one = "sailcloth"
+many = "sailcloth"
+icon = ExtResource("2")
+note = "Mends torn sails"
+sound = "canvas"
+price = 4
+pack = 1
+room = 0.5
+to_start = 2
+least = 1

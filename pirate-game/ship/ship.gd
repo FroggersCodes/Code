@@ -5,6 +5,7 @@ extends Node3D
 ## skeletons' are all this. steer() takes plain numbers, so you or the computer can use it.
 
 signal rebuilt
+signal hammered(where: Vector3) # one of the crew is nailing something down
 
 enum Crew { NONE, SAILORS, SKELETONS }
 
@@ -13,6 +14,8 @@ const RUDDER_SPEED := 2.2
 const ACCELERATION := 1.9
 const SLOWDOWN := 1.5
 const ANCHOR := 4.0
+const MOST_TORN := 5.0
+const SLOWED := 0.06 # how much of its speed a ship loses with every hole in its sails
 const WAKE_SECONDS := 5.0
 const WAKE_POINTS := 16
 
@@ -48,6 +51,7 @@ var sail_level := 0
 var gun_level := 0
 
 var hull := 100.0 # health left
+var torn := 0.0 # holes in the sails
 var sails := 0.0 # 0 is rolled up, 1 is full
 var rudder := 0.0 # -1 is hard left, 1 is hard right
 var speed := 0.0 # metres per second
@@ -100,7 +104,7 @@ func max_hull() -> float:
 
 
 func top_speed() -> float:
-	return type.top_speed * (1.0 + 0.08 * sail_level)
+	return type.top_speed * (1.0 + 0.08 * sail_level) * (1.0 - SLOWED * torn)
 
 
 ## Cannons on each side.
@@ -114,12 +118,19 @@ func hurt(amount: float, by: Ship = null) -> void:
 		hit_by.append(by)
 
 
+## Puts another hole in the sails.
+func tear() -> void:
+	torn = minf(torn + 1.0, MOST_TORN)
+
+
 ## The crew steps aside when you walk up to them. `feet` is where you are on deck.
 func make_way(feet: Vector3, delta: float) -> void:
 	for i in people.size():
 		if i >= model.crew_spots.size() or people[i].pose == Person.Pose.STEER:
 			continue
 		var wanted := model.crew_spots[i]
+		if people[i].pose == Person.Pose.HAMMER:
+			wanted = model.at_the_rail(wanted)
 		var away := (wanted - feet) * Vector3(1, 0, 1)
 		if away.length() < 0.85:
 			wanted = feet + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * 0.85
@@ -128,10 +139,27 @@ func make_way(feet: Vector3, delta: float) -> void:
 		people[i].position = people[i].position.lerp(wanted, 1.0 - exp(-7.0 * delta))
 
 
+## Gets one of the crew nailing on planks, or lets them rest again.
+func put_to_work(is_nailing: bool) -> void:
+	if people.is_empty() or is_nailing == (people[0].pose == Person.Pose.HAMMER):
+		return
+	people[0].pose = Person.Pose.HAMMER if is_nailing else Person.Pose.STAND
+	people[0].holding = Person.Item.HAMMER if is_nailing else Person.Item.NONE
+
+
 ## True if something at this point would hit the hull.
 func is_hit_by(point: Vector3) -> bool:
 	var top := type.deck_height + ShipModel.RAIL_HEIGHT + type.stern_deck_height * 0.5
 	return point.y > position.y - 1.5 and point.y < position.y + top and distance_to(point) < type.beam * 0.5 + 0.35
+
+
+## True if something at this point would go through a sail.
+func is_sail_at(point: Vector3) -> bool:
+	if sails < 0.3 or absf(point.x - position.x) > type.length or absf(point.z - position.z) > type.length:
+		return false
+	var spot := to_local(point)
+	return (absf(spot.x) < type.beam * 0.6 and absf(spot.z) < type.length * 0.3
+			and spot.y > type.deck_height + type.stern_deck_height + 1.5 and spot.y < type.mast_height * 0.85)
 
 
 ## Stops two ships sailing through each other. Returns how hard they hit.
@@ -161,6 +189,7 @@ func place(where: Vector3, new_heading: float) -> void:
 	_course = new_heading
 	_turn = 0.0
 	hull = max_hull()
+	torn = 0.0
 	sails = 0.0
 	rudder = 0.0
 	speed = 0.0
@@ -211,6 +240,7 @@ func float_on(ocean: Ocean, delta: float) -> void:
 	rotation = Vector3(_pitch, heading, _roll)
 
 	model.set_sails(sails)
+	model.set_holes(torn)
 	model.set_wheel(rudder)
 	lantern.visible = Weather.darkness > 0.02
 	lantern.light_energy = 1.7 * Weather.darkness
@@ -318,4 +348,5 @@ func _add_crew() -> void:
 		helmsman.rank = 4
 		people.append(helmsman)
 	for person in people:
+		person.struck.connect(func() -> void: hammered.emit(person.global_position + Vector3.UP))
 		add_child(person)

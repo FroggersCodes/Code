@@ -25,6 +25,7 @@ var _type: ShipType
 var _shape: ShipShape
 var _sails: Array[Sail] = []
 var _out := 1.0 # how far out the sails are
+var _holes := 0.0
 var _square := ShaderMaterial.new() # the cloth of the square sails
 var _jib := ShaderMaterial.new() # and of the three-cornered ones, which fill sideways
 var _wheel: MeshInstance3D
@@ -65,6 +66,7 @@ func build(type: ShipType, hull_color: Color, cloth: Color, guns: int, style := 
 	_wheel.position = _wheel_spot()
 	_square = _canvas(style, cloth)
 	_jib = _canvas(style, cloth)
+	_holes = 0.0
 	for cut in design.cuts:
 		var sail := Sail.new(cut, _square if cut.roll else _jib)
 		add_child(sail)
@@ -116,6 +118,16 @@ func set_sails(amount: float) -> void:
 		sail.set_out(amount)
 
 
+## How many cannonballs have been through each sail. In between whole numbers, the last hole
+## is partly mended.
+func set_holes(amount: float) -> void:
+	if amount == _holes:
+		return
+	_holes = amount
+	_square.set_shader_parameter("holes", amount)
+	_jib.set_shader_parameter("holes", amount * 0.6)
+
+
 ## Turns the wheel. -1 is hard left, 1 is hard right.
 func set_wheel(amount: float) -> void:
 	if _wheel:
@@ -162,6 +174,12 @@ func keep_on_deck(point: Vector3, radius: float) -> Vector3:
 	var room := _shape.half_width(_along(point.z)) - ShipShape.RAIL_WIDTH - radius
 	point.x = clampf(point.x, -room, room)
 	return point
+
+
+## The place to stand at the side of the ship, right next to a spot on deck.
+func at_the_rail(point: Vector3) -> Vector3:
+	var spot := keep_on_deck(Vector3(signf(point.x) * _type.beam, point.y, point.z), 0.42)
+	return Vector3(spot.x, floor_at(spot), spot.z)
 
 
 ## True if a point is over the deck rather than over the sea.

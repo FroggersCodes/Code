@@ -5,7 +5,7 @@ extends Node3D
 
 signal wanted(find: Find) # you pressed E
 
-enum Look { CHEST, CRATE, BOTTLE, CLAM, IDOL, GEM }
+enum Look { CHEST, CRATE, BOTTLE, CLAM, IDOL, GEM, SHOT, DRIFTWOOD, SAIL }
 
 @export var look := Look.CRATE
 @export_group("What's inside")
@@ -13,14 +13,21 @@ enum Look { CHEST, CRATE, BOTTLE, CLAM, IDOL, GEM }
 @export var gold_min := 0
 @export var gold_max := 0
 @export var has_scroll := false
+## Something for your ship, and how many.
+@export var supply: Supply
+@export var supply_count := 1
 @export_group("")
 @export var minutes_until_back := 10.0
 
 var spot: Spot
+var is_taken := false
+
+var _contents: MeshInstance3D
 
 var _prompts: Dictionary[Look, String] = {
 	Look.CHEST: "Open the chest", Look.CRATE: "Search the crate", Look.BOTTLE: "Read the message in the bottle",
 	Look.CLAM: "Open the clam", Look.IDOL: "Take the idol", Look.GEM: "Dig out the ruby",
+	Look.SHOT: "Take the cannonballs", Look.DRIFTWOOD: "Gather the driftwood", Look.SAIL: "Cut some cloth from the sail",
 }
 
 
@@ -38,14 +45,29 @@ func _ready() -> void:
 		Look.CLAM: Riches.clam(model)
 		Look.IDOL: Riches.idol(model)
 		Look.GEM: Riches.crystals(model)
-	model.add_to(self, "Model")
+		Look.SHOT: Stores.shot(model)
+		Look.DRIFTWOOD: Stores.driftwood(model)
+		Look.SAIL: Stores.washed_up_sail(model)
+	_contents = model.add_to(self, "Contents")
+	if look == Look.SHOT: # this stays when the cannonballs are gone
+		var frame := MeshMaker.new()
+		Stores.rack(frame)
+		frame.add_to(self, "Rack")
+	if supply:
+		_contents.add_child(Glint.make(Vector3.UP * 0.85))
 	spot = Spot.make(_prompts[look], Vector3.UP * 0.4, wanted.emit.bind(self), 3.0)
 	add_child(spot)
 
 
 ## Takes it away for a while.
 func vanish() -> void:
-	hide()
+	_put(false)
 	if minutes_until_back > 0.0:
-		get_tree().create_timer(minutes_until_back * 60.0, false).timeout.connect(show)
+		get_tree().create_timer(minutes_until_back * 60.0, false).timeout.connect(_put.bind(true))
+
+
+func _put(is_here: bool) -> void:
+	is_taken = not is_here
+	_contents.visible = is_here
+	spot.enabled = is_here
 

@@ -25,10 +25,17 @@
 [ext_resource type="Script" path="res://world/sights/skull.gd" id="sight_skull"]
 [ext_resource type="Resource" path="res://ship/brig.tres" id="brig"]
 [ext_resource type="Script" path="res://world/find.gd" id="find"]
+[ext_resource type="Resource" path="res://loot/supplies/cannonballs.tres" id="cannonballs"]
+[ext_resource type="Resource" path="res://loot/supplies/wood.tres" id="wood"]
+[ext_resource type="Resource" path="res://loot/supplies/sailcloth.tres" id="sailcloth"]
+[ext_resource type="Script" path="res://world/sights/battery.gd" id="sight_battery"]
+[ext_resource type="Script" path="res://world/sights/landing.gd" id="sight_landing"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1")
 rock_scene = ExtResource("4")
+driftwood = ExtResource("wood")
+sailcloth = ExtResource("sailcloth")
 
 [node name="Saltwick" type="Node3D" parent="."]
 transform = Transform3D(-0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, -0.5, -560, 0, 330)
@@ -135,6 +142,13 @@ clearing = 12.0
 level = 13.0
 idol = ExtResource("idol")
 
+[node name="Battery" type="Node3D" parent="ParrotKey"]
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, 8, 0, -55)
+script = ExtResource("sight_battery")
+clearing = 6.5
+level = 5.5
+shot = ExtResource("cannonballs")
+
 [node name="BrokenKeel" type="Node3D" parent="."]
 transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -330, 0, -290)
 script = ExtResource("2")
@@ -151,6 +165,7 @@ script = ExtResource("sight_wreck")
 clearing = 6.0
 type = ExtResource("brig")
 inside = ExtResource("rum")
+shot = ExtResource("cannonballs")
 
 [node name="MountCinder" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 470, 0, -330)
@@ -173,6 +188,13 @@ script = ExtResource("sight_volcano")
 clearing = 18.0
 ruby = ExtResource("ruby")
 
+[node name="Battery" type="Node3D" parent="MountCinder"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 77, 0, 44)
+script = ExtResource("sight_battery")
+clearing = 6.5
+level = 5.5
+shot = ExtResource("cannonballs")
+
 [node name="WhisperingStones" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -180, 0, 640)
 script = ExtResource("2")
@@ -191,6 +213,13 @@ script = ExtResource("sight_stones")
 clearing = 13.0
 level = 13.0
 
+[node name="Battery" type="Node3D" parent="WhisperingStones"]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 44, 0, 8)
+script = ExtResource("sight_battery")
+clearing = 6.5
+level = 5.5
+shot = ExtResource("cannonballs")
+
 [node name="CrabCay" type="Node3D" parent="."]
 transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, 330, 0, 700)
 script = ExtResource("2")
@@ -207,6 +236,13 @@ transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -38, 0
 script = ExtResource("sight_camp")
 clearing = 8.0
 level = 7.0
+
+[node name="Landing" type="Node3D" parent="CrabCay"]
+transform = Transform3D(-0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.258819, 63, 0, 27)
+script = ExtResource("sight_landing")
+clearing = 5.5
+on_maps = false
+shot = ExtResource("cannonballs")
 
 [node name="PearlLagoon" type="Node3D" parent="."]
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -800, 0, -420)
@@ -226,6 +262,13 @@ clearing = 0.0
 clams = 5
 pearl = ExtResource("pearl")
 on_maps = false
+
+[node name="Landing" type="Node3D" parent="PearlLagoon"]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 40, 0, 34)
+script = ExtResource("sight_landing")
+clearing = 5.5
+on_maps = false
+shot = ExtResource("cannonballs")
 
 [node name="SkullRock" type="Node3D" parent="."]
 transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 760, 0, -700)
@@ -247,3 +290,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -36, 0, 37)
 script = ExtResource("sight_skull")
 clearing = 13.0
 level = 12.0
+
+[node name="Battery" type="Node3D" parent="SkullRock"]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 56, 0, 20)
+script = ExtResource("sight_battery")
+clearing = 6.5
+level = 5.5
+shot = ExtResource("cannonballs")

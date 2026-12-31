@@ -5,9 +5,11 @@ extends Control
 
 const PAPER := Color("f7edd6")
 const DARK := Color(0.045, 0.105, 0.135, 0.7)
+const EMPTY := Color("ff7a5c")
 
 var _loaded := 0.0
 var _on_target := false
+var _balls := -1
 var _hit := 0.0 # above 0 just after you've hit someone
 
 
@@ -23,12 +25,14 @@ func mark_hit() -> void:
 	queue_redraw()
 
 
-## `loaded` goes from 0 to 1. 0 hides the ring.
-func show_aim(loaded: float, on_target: bool) -> void:
-	if is_equal_approx(loaded, _loaded) and on_target == _on_target:
+## `loaded` goes from 0 to 1, and 0 hides the ring. `balls` is how many you've got left to fire.
+## Leave it at -1 if you never run out.
+func show_aim(loaded: float, on_target := false, balls := -1) -> void:
+	if is_equal_approx(loaded, _loaded) and on_target == _on_target and balls == _balls:
 		return
 	_loaded = loaded
 	_on_target = on_target
+	_balls = balls
 	queue_redraw()
 
 
@@ -43,8 +47,15 @@ func _draw() -> void:
 			draw_line(middle + out * 7.5, middle + out * 14.5, Color(PAPER, _hit), 2.0)
 	if _loaded <= 0.0:
 		return
-	var ready := _loaded >= 1.0
+	var ready := _loaded >= 1.0 and _balls != 0
 	var color := Color("ffcc54") if ready and _on_target else Color(PAPER, 0.85 if ready else 0.5)
+	if _balls >= 0:
+		var font := get_theme_default_font()
+		var text := str(_balls)
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var at := middle + Vector2(-wide * 0.5, 50.0)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, DARK)
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER if _balls > 0 else EMPTY)
 	draw_arc(middle, 19.0, 0.0, TAU, 48, DARK, 6.0, true)
 	draw_arc(middle, 19.0, -PI * 0.5, -PI * 0.5 + TAU * _loaded, 48, color, 3.0, true)
 	if ready:

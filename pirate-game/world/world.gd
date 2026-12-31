@@ -10,6 +10,9 @@ const SEABED_CELL := 4.0
 @export var rock_scene: PackedScene
 @export var rock_count := 70
 @export var rock_seed := 4
+@export_group("Washed up on beaches")
+@export var driftwood: Supply
+@export var sailcloth: Supply
 
 var islands: Array[Island] = []
 var rocks: Array[Rock] = []
@@ -23,6 +26,8 @@ func _ready() -> void:
 			islands.append(child)
 	if not Engine.is_editor_hint():
 		_scatter_rocks()
+		for island in islands:
+			_wash_up(island)
 	_draw_seabed()
 
 
@@ -134,6 +139,38 @@ func _scatter_rocks() -> void:
 		rock.position = spot
 		add_child(rock)
 		rocks.append(rock)
+
+
+## Leaves wood and cloth on the beaches for you to find.
+func _wash_up(island: Island) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = island.shape_seed + 90
+	var spots: Array[Vector3] = []
+	for i in 2 if island.harbor else 4:
+		var best := Vector3.INF
+		var furthest := 0.0 # from the others, so they're spread round the island
+		for attempt in 6:
+			var spot := island.random_spot(random, 0.35, 1.5, 2.0, 2.4)
+			if spot.y > 1.5: # there was nowhere
+				continue
+			var gap := 1000.0
+			for other in spots:
+				gap = minf(gap, spot.distance_to(other))
+			if gap > furthest:
+				furthest = gap
+				best = spot
+		if best == Vector3.INF:
+			continue
+		spots.append(best)
+		var find := Find.new()
+		find.look = Find.Look.SAIL if i == 1 else Find.Look.DRIFTWOOD
+		find.supply = sailcloth if i == 1 else driftwood
+		find.supply_count = 1 if i == 1 else 2
+		find.minutes_until_back = 6.0
+		find.transform = island.lying_at(best.x, best.z, random.randf() * TAU)
+		island.add_child(find)
+	for spot in spots: # so no treasure gets buried underneath
+		island.keep_clear(spot.x, spot.z, 2.0)
 
 
 func _is_open_water(spot: Vector3, size: float) -> bool:

@@ -44,13 +44,13 @@ func _empty(rows: Container) -> void:
 
 
 ## A line with a name, a note and one or more buttons. It can start with a dot or a picture.
-func _add_row(rows: Container, title: String, note: String, buttons: Array[Button], dot := Color.TRANSPARENT, picture: Texture2D = null) -> void:
+func _add_row(rows: Container, title: String, note: String, buttons: Array[Button], dot := Color.TRANSPARENT, picture: Texture2D = null, picture_size := 56.0) -> void:
 	var row := HBoxContainer.new()
 	if picture:
 		var frame := TextureRect.new()
 		frame.texture = picture
 		frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		frame.custom_minimum_size = Vector2(56, 56)
+		frame.custom_minimum_size = Vector2.ONE * picture_size
 		row.add_child(frame)
 	if dot.a > 0.0:
 		var icon := Panel.new()

@@ -214,6 +214,16 @@ func _solid_floor(middle: Vector3, size: Vector3) -> void:
 	island.add_solid(box, _model.place * Transform3D(Basis.IDENTITY, middle))
 
 
+## Sets out cannonballs, wood and sailcloth beside the stall you've just made, this far from
+## the middle of it.
+func _supplies_beside(away: float) -> void:
+	var stall := _model.place
+	_model.place = stall * Transform3D(Basis.IDENTITY, Vector3(away, 0.0, 0.0))
+	Stores.display(_model)
+	_solid(Vector3(0.0, 0.4, 0.0), Vector3(2.0, 0.9, 2.2))
+	_model.place = stall
+
+
 func _solid_pole(foot: Vector3, radius: float, high: float) -> void:
 	_walls.append([_model.place * Transform3D(Basis.IDENTITY, foot), Vector3(radius, high, radius)])
 	var pole := CylinderShape3D.new()

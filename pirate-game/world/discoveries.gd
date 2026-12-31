@@ -5,11 +5,14 @@ extends Node3D
 
 signal disturbed(treasure: Treasure) # you've woken what's guarding it
 signal found_treasure
-signal picked_up
+signal picked_up(find: Find)
 signal burnt # you touched the lava
 signal changed # your gold, cargo or scrolls are different now
 
 const GIFT_SECONDS := 240.0
+const CHOPS := 3 # swings of an axe for each piece of wood
+const WOOD_IN_A_TREE := 2
+const SPOT_SUPPLIES_FROM := 70.0 # metres
 const CASTAWAY_LINES: Array[String] = [
 	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
 	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
@@ -27,6 +30,7 @@ var _player: Player
 var _hud: Hud
 var _captain: Captain
 var _treasures: Array[Treasure] = []
+var _chopped: Dictionary[Vector2i, int] = {} # how many swings each tree has had
 var _next_line := 0
 
 
@@ -70,7 +74,7 @@ func refresh() -> void:
 		var island := _world.island_named(scroll.island)
 		var treasure := Treasure.new()
 		treasure.scroll = scroll
-		treasure.transform = _resting_on(island, scroll.spot)
+		treasure.transform = island.global_transform * island.lying_at(scroll.spot.x, scroll.spot.z)
 		treasure.disturbed.connect(disturbed.emit)
 		treasure.dug_up.connect(_on_dug_up)
 		_treasures.append(treasure)
@@ -87,15 +91,11 @@ func compass_marks() -> Array[Dictionary]:
 		elif World.flat_distance(_player.global_position, island.position) > island.radius * 1.4:
 			marks.append({"at": island.position, "kind": Compass.Kind.TREASURE, "label": island.display_name})
 		# In between, you're on the island and need to read the scroll.
+	if not _player.is_aboard():
+		for find: Find in get_tree().get_nodes_in_group("finds"):
+			if find.supply and not find.is_taken and World.flat_distance(_player.global_position, find.global_position) < SPOT_SUPPLIES_FROM:
+				marks.append({"at": find.global_position, "kind": Compass.Kind.SUPPLY, "label": find.supply.title})
 	return marks
-
-
-func _resting_on(island: Island, spot: Vector3) -> Transform3D:
-	var up := Vector3(
-			island.ground(spot.x - 1.0, spot.z) - island.ground(spot.x + 1.0, spot.z), 2.0,
-			island.ground(spot.x, spot.z - 1.0) - island.ground(spot.x, spot.z + 1.0)).normalized()
-	var tilt := Basis(Quaternion(Vector3.UP, up))
-	return island.global_transform * Transform3D(tilt, island.on_ground(spot.x, spot.z))
 
 
 func _on_dug_up(treasure: Treasure) -> void:
@@ -131,13 +131,40 @@ func _on_find_wanted(find: Find) -> void:
 			_hud.say("Your hold is full. Sell something first.", Hud.BAD)
 			return
 		_hud.say("+1 %s" % find.good.display_name, Hud.GOOD)
+	if find.supply:
+		var taken := _captain.stock(find.supply, find.supply_count)
+		if taken == 0:
+			_hud.say("There's no room on your ship for more %s." % find.supply.many, Hud.BAD)
+			return
+		_hud.say("+%s" % find.supply.count(taken), Hud.GOOD)
 	if find.gold_max > 0:
 		var found := randi_range(find.gold_min, find.gold_max)
 		_captain.gold += found
 		_hud.say("+%d gold" % found, Hud.GOLD)
 	find.vanish()
-	picked_up.emit()
+	picked_up.emit(find)
 	changed.emit()
+
+
+## You hit something with an axe. If it was a tree, some of it is yours.
+func chop(where: Vector3) -> void:
+	var island := _world.nearest_island(where)
+	var tree := island.tree_at(where)
+	if tree < 0:
+		return
+	var key := Vector2i(_world.islands.find(island), tree)
+	if _captain.room_for(Captain.WOOD) == 0:
+		_hud.say("There's no room on your ship for more wood.", Hud.BAD)
+		return
+	var swings: int = _chopped.get(key, 0) + 1
+	if swings > CHOPS * WOOD_IN_A_TREE:
+		_hud.say("That's all the wood you'll get from this one.", Hud.PLAIN)
+		return
+	_chopped[key] = swings
+	if swings % CHOPS == 0:
+		_captain.stock(Captain.WOOD, 1)
+		_hud.say("+1 wood", Hud.GOOD)
+		changed.emit()
 
 
 ## Gives you a free scroll. Returns false if you're already carrying as many as you can.

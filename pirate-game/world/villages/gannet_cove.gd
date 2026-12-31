@@ -147,7 +147,7 @@ func _add_shops() -> void:
 	trader_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.45))
 	for i in 3:
 		Buildings.pumpkin(_model, Vector3(-2.7 + 0.25 * (i % 2), 0.0, -0.6 + i * 0.7), 0.8 + 0.15 * i)
-		Buildings.sack(_model, Vector3(2.6, 0.0, -0.7 + i * 0.6))
+	_supplies_beside(3.15)
 	_shop(trader_spot)
 
 	_stand(10.0, 69.0, 0.0, 67.0)

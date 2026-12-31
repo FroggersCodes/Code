@@ -4,8 +4,8 @@ extends Node3D
 ## into them.
 
 signal taken(loot: Loot)
-## You sailed into a crate, but there's nowhere to put it.
-signal no_room
+## You sailed into something, but there's nowhere to put it.
+signal no_room(loot: Loot)
 
 const NEAR := 190.0 # new things appear this far away or more
 const FAR := 260.0
@@ -51,7 +51,7 @@ func spotted(from: Vector3) -> Loot:
 	return null
 
 
-func update(ship: Ship, ocean: Ocean, hold_is_full: bool, delta: float) -> void:
+func update(ship: Ship, ocean: Ocean, captain: Captain, delta: float) -> void:
 	_forget_far_things(ship)
 	for scene in stock:
 		_top_up(scene, stock[scene], ship)
@@ -61,8 +61,8 @@ func update(ship: Ship, ocean: Ocean, hold_is_full: bool, delta: float) -> void:
 	for item: Loot in loot.duplicate():
 		item.float_on(ocean, delta)
 		if ship.distance_to(item.position) < ship.type.beam * 0.5 + REACH:
-			if item.good and hold_is_full:
-				no_room.emit()
+			if item.good and captain.hold_is_full() or item.supply and captain.room_for(item.supply) == 0:
+				no_room.emit(item)
 				continue
 			loot.erase(item)
 			item.fly_to(ship.position + Vector3.UP * (ship.type.deck_height + 1.0) + ship.velocity() * 0.45)

@@ -12,6 +12,8 @@ const OUT_OF_SIGHT := 400.0 # how far away you have to be for a new ship to turn
 @export var chest_scene: PackedScene
 @export var crate_scene: PackedScene
 @export var skull: Good
+## Bits of ship you can use to mend your own. Bigger ships leave more.
+@export var wreckage: Array[PackedScene] = []
 
 var _ships: Array[SkeletonShip] = []
 var _weather: Weather
@@ -99,3 +101,5 @@ func _spill(ship: SkeletonShip, flotsam: Flotsam) -> void:
 		var crate: Loot = crate_scene.instantiate()
 		crate.goods = [skull]
 		flotsam.drop(crate, ship.position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4 + 1.0) * 9.0)
+	for i in wreckage.size() * ship.type.masts:
+		flotsam.drop(wreckage[i % wreckage.size()].instantiate(), ship.position + Vector3.RIGHT.rotated(Vector3.UP, i * 1.7 + 3.0) * 13.0)

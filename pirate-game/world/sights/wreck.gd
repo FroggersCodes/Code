@@ -5,6 +5,8 @@ extends Sight
 
 @export var type: ShipType
 @export var inside: Good
+@export var shot: Supply
+@export var shot_count := 10
 
 const TILT := Basis(Vector3(0.0, 0.0, 1.0), 0.3)
 
@@ -45,6 +47,10 @@ func _build() -> void:
 		var spot := Vector3(-type.beam * 0.5 - 4.0 - i * 3.0, 0.0, -6.0 + i * 13.0)
 		spot.y = _ground(spot.x, spot.z)
 		_hide_find(Find.Look.CRATE, spot, i * 1.3).good = inside
+	var pile := _hide_find(Find.Look.SHOT, Vector3(-type.beam * 0.5 - 3.6, 0.0, -2.0), 0.4)
+	pile.position.y = _ground(pile.position.x, pile.position.z)
+	pile.supply = shot
+	pile.supply_count = shot_count
 	for i in 9: # broken planks and barrels in the sand
 		var spot := Vector3(_model.random.randf_range(-11.0, 11.0), 0.0, _model.random.randf_range(-16.0, 16.0))
 		if absf(spot.x) < type.beam * 0.7:

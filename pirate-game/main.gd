@@ -25,6 +25,7 @@ var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _knows_swords := false
+var _knows_mending := false
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
 var _sail_input := 0.0 # what your crew's doing with the sails
@@ -42,6 +43,7 @@ var _held := 0.0 # seconds you've held E
 @onready var discoveries: Discoveries = $Discoveries
 @onready var battle: Battle = $Battle
 @onready var gunner: Gunner = $Gunner
+@onready var carpenter: Carpenter = $Carpenter
 @onready var fighter: Fighter = $Fighter
 @onready var ambush: Ambush = $Ambush
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
@@ -69,6 +71,8 @@ func _ready() -> void:
 	ocean.surround(world)
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)
+	gunner.set_up(captain)
+	carpenter.set_up(ship, captain)
 	fighter.set_up(player, captain, hud)
 	item_wheel.set_up(fighter.everything, captain)
 	ambush.set_up(player, fighter, hud, world)
@@ -92,12 +96,20 @@ func _ready() -> void:
 	item_wheel.picked.connect(fighter.take)
 	item_wheel.swapped.connect(fighter.swap)
 	flotsam.taken.connect(_on_loot_taken)
-	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
+	flotsam.no_room.connect(func(loot: Loot) -> void:
+		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
 	discoveries.disturbed.connect(ambush.begin)
 	ambush.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
 	battle.hit.connect(_on_ship_hit)
+	battle.ripped.connect(_on_sail_ripped)
+	gunner.ran_low.connect(func(left: int) -> void:
+		hud.say("Only %s left." % Captain.CANNONBALLS.count(left) if left > 0 else "That was the last cannonball.", Hud.BAD, 3.0))
+	gunner.ran_out.connect(func() -> void:
+		hud.say("You're out of cannonballs. Traders sell them, and some islands have old guns.", Hud.BAD, 4.0))
+	carpenter.finished.connect(func(report: String) -> void: hud.say(report, Hud.PLAIN, 3.0))
+	fighter.chopped.connect(discoveries.chop)
 	weather.storm_coming.connect(func() -> void: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
@@ -131,7 +143,10 @@ func _connect_sounds() -> void:
 	battle.fired.connect(func(where: Vector3) -> void: sounds.play_at("cannon", where))
 	battle.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 1.0, 0.8))
 	battle.hit.connect(func(_target: Ship, where: Vector3, _shooter: Ship) -> void: sounds.play_at("wood", where))
+	battle.ripped.connect(func(_target: Ship, where: Vector3) -> void: sounds.play_at("rip", where))
 	gunner.loaded.connect(func() -> void: sounds.play("reload"))
+	gunner.ran_out.connect(func() -> void: sounds.play("click", 1.0, 0.6))
+	ship.hammered.connect(func(where: Vector3) -> void: sounds.play_at("hammer", where))
 	pause_menu.volume_moved.connect(sounds.sample)
 	skeletons.noticed_you.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("horn", enemy.position))
 	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position))
@@ -139,7 +154,7 @@ func _connect_sounds() -> void:
 	wildlife.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 0.5, 1.3))
 	wildlife.blew.connect(func(where: Vector3) -> void: sounds.play_at("whale", where))
 	flotsam.taken.connect(func(_loot: Loot) -> void: sounds.play("pickup"))
-	discoveries.picked_up.connect(func() -> void: sounds.play("pickup"))
+	discoveries.picked_up.connect(func(find: Find) -> void: sounds.play(find.supply.sound if find.supply else "pickup"))
 	discoveries.found_treasure.connect(func() -> void: sounds.play("treasure"))
 	discoveries.burnt.connect(func() -> void: sounds.play("sizzle"))
 	player.splashed.connect(func() -> void: sounds.play("splash"))
@@ -150,6 +165,7 @@ func _connect_sounds() -> void:
 	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
 	fighter.shot.connect(func(gun: Gear) -> void: sounds.play("blast" if gun.balls > 1 else "pistol"))
 	fighter.thudded.connect(func(where: Vector3) -> void: sounds.play_at("thud", where))
+	fighter.chopped.connect(func(where: Vector3) -> void: sounds.play_at("chop", where))
 	fighter.cracked.connect(func(where: Vector3) -> void: sounds.play_at("crack", where))
 	fighter.parried.connect(func(where: Vector3) -> void: sounds.play_at("clash", where))
 	fighter.hurt.connect(func() -> void: sounds.play("hurt"))
@@ -220,6 +236,8 @@ func _process(delta: float) -> void:
 		player.update(delta)
 		if player.is_aboard():
 			ship.make_way(ship.to_local(player.global_position), delta)
+		carpenter.update(player.is_aboard() and not player.frozen, delta)
+		gunner.is_distracted = carpenter.is_busy
 		gunner.update(player, ship, skeletons.ships(), battle, hud, delta)
 		fighter.update(_spot != null and _spot.shovel, delta)
 		ambush.update(delta)
@@ -290,6 +308,8 @@ func _tie_up(village: Village) -> void:
 	captain.home = village.island.display_name
 	ship.place(village.berth(ship.type), village.berth_heading())
 	ship.anchored = true
+	carpenter.stop()
+	captain.top_up()
 	sounds.play("bell")
 	_save()
 	player.go_ashore(village.arrival(ship.type), rad_to_deg(village.island.global_rotation.y))
@@ -381,7 +401,7 @@ func _sail(delta: float) -> void:
 			_rock_cooldown = 1.0
 			damage_ship(ceilf(impact * rock_damage * 0.6), clampf(impact / 8.0, 0.2, 1.2))
 			hud.say("\"Watch where you're going!\"", Hud.PLAIN)
-	flotsam.update(ship, ocean, captain.hold_is_full(), delta)
+	flotsam.update(ship, ocean, captain, delta)
 	_keep_a_lookout(delta)
 
 
@@ -414,8 +434,22 @@ func _feel_a_hit(jolt: float) -> void:
 func _on_ship_hit(target: Ship, _where: Vector3, shooter: Ship) -> void:
 	if target == ship:
 		_feel_a_hit(0.4)
+		_explain_mending()
 	elif target is MerchantShip and shooter == ship:
 		hud.say("Hold your fire! That's a merchant ship.", Hud.BAD, 3.0)
+
+
+func _on_sail_ripped(target: Ship, _where: Vector3) -> void:
+	if target == ship:
+		hud.say("They've torn your sails! You're slower now.", Hud.BAD, 3.0)
+		_explain_mending()
+
+
+## The first time your ship gets hurt.
+func _explain_mending() -> void:
+	if not _knows_mending and carpenter.is_needed():
+		_knows_mending = true
+		hud.explain("Press R to have your crew mend the ship. Wood patches the hull and cloth mends the sails,\nbut the cannons load at half speed while they're busy.", 12.0)
 
 
 func _on_noticed(_enemy: SkeletonShip) -> void:
@@ -464,6 +498,7 @@ func _hint(text: String) -> void:
 
 func _go_down() -> void:
 	state = State.SINKING
+	carpenter.stop()
 	sounds.play("sinking")
 	battle.clear()
 	hud.hide()
@@ -661,6 +696,7 @@ func _resume_playing() -> void:
 
 func _update_hud() -> void:
 	hud.show_ship(ship, player.is_aboard())
+	hud.show_mending(carpenter)
 	hud.show_wind(weather.wind, ship, weather.tailwind(ship))
 	hud.show_captain(captain)
 	hud.show_enemy(skeletons.hunter(ship) if player.is_aboard() else null)
@@ -692,9 +728,8 @@ func _bearing() -> float:
 
 
 func _on_loot_taken(loot: Loot) -> void:
-	if loot.repair > 0.0:
-		ship.hull = minf(ship.hull + loot.repair, ship.max_hull())
-		hud.say("+%d hull" % int(loot.repair), Hud.GOOD)
+	if loot.supply:
+		hud.say("+%s" % loot.supply.count(captain.stock(loot.supply, loot.supply_count)), Hud.GOOD)
 	if loot.gold_max > 0:
 		var found := randi_range(loot.gold_min, loot.gold_max)
 		captain.gold += found

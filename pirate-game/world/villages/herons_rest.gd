@@ -162,6 +162,7 @@ func _add_shops() -> void:
 	trader_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.45))
 	_basket(Vector3(2.4, 0.0, 0.2))
 	_basket(Vector3(2.5, 0.0, -0.6))
+	_supplies_beside(-3.15)
 	_shop(trader_spot)
 
 	_stand_at(Vector3(7.2, PIER_HEIGHT, MARKET_Z), Vector3(0.0, PIER_HEIGHT, MARKET_Z))

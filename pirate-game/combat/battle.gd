@@ -5,6 +5,7 @@ extends Node3D
 signal fired(where: Vector3)
 signal splashed(where: Vector3)
 signal hit(ship: Ship, where: Vector3, shooter: Ship)
+signal ripped(ship: Ship, where: Vector3) # a ball went through a sail
 
 const SPEED := 62.0 # metres per second
 const GRAVITY := 9.8
@@ -27,6 +28,7 @@ class Ball:
 	var velocity := Vector3.ZERO
 	var shooter: Ship
 	var damage := 0.0
+	var through: Array[Ship] = [] # whose sails it's been through
 
 
 var _shots: Array[Shot] = []
@@ -40,12 +42,13 @@ func _ready() -> void:
 	_ball_mesh = shape.build()
 
 
-## Fires every cannon on one side of a ship: 1 is the right side, -1 the left. The crew aims
-## ahead of a moving target. `spread` is how badly they aim, in radians.
-func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector3, damage: float, spread: float) -> void:
+## Fires the cannons on one side of a ship: 1 is the right side, -1 the left. The crew aims
+## ahead of a moving target. `spread` is how badly they aim, in radians. If there are fewer
+## balls than cannons, some of them don't fire.
+func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector3, damage: float, spread: float, balls := 99) -> void:
 	var order := range(ship.model.muzzles.size())
 	order.shuffle()
-	for i in order.size():
+	for i in mini(order.size(), balls):
 		var shot := Shot.new()
 		shot.ship = ship
 		shot.muzzle = ship.model.muzzles[order[i]] * Vector3(side, 1.0, 1.0)
@@ -121,6 +124,11 @@ func _has_landed(ball: Ball, ships: Array[Ship], world: World, ocean: Ocean) -> 
 			ship.hurt(ball.damage, ball.shooter)
 			hit.emit(ship, where, ball.shooter)
 			return true
+		if ship != ball.shooter and ship not in ball.through and ship.is_sail_at(where):
+			ball.through.append(ship) # and it carries on out of the other side
+			ship.tear()
+			Burst.scraps(self, where, ball.velocity.normalized(), ship.sail_color)
+			ripped.emit(ship, where)
 	if where.y > 40.0:
 		return false
 	for rock in world.rocks:

@@ -21,6 +21,7 @@ const MIX: Dictionary[String, Vector2] = {
 	"pistol": Vector2(0.6, 12.0), "blast": Vector2(0.75, 0.0), "anvil": Vector2(0.35, 5.0),
 	"clash": Vector2(0.45, 5.0), "crack": Vector2(0.55, 5.0), "bones": Vector2(0.6, 6.0),
 	"rattle": Vector2(0.45, 6.0), "hurt": Vector2(0.7, 0.0), "rumble": Vector2(0.9, 25.0), "toll": Vector2(0.5, 40.0),
+	"rip": Vector2(0.7, 14.0), "chop": Vector2(0.6, 5.0), "balls": Vector2(0.45, 0.0), "lumber": Vector2(0.55, 0.0), "canvas": Vector2(0.4, 0.0),
 }
 ## These play all the time, louder or quieter depending on what's going on.
 const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune"]

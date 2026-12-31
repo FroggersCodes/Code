@@ -52,6 +52,7 @@ var _hill_noise := FastNoiseLite.new()
 var _clear: Array[Vector3] = [] # x, z, radius of places where nothing should grow
 var _body: StaticBody3D
 var _trunks := PackedVector2Array() # where trees and boulders are
+var _trees: Array[Vector2] = [] # the ones you can chop
 var _shade := PackedVector3Array() # x, z and size of the shade under them
 var _ways: Array[PackedFloat32Array] = [] # paths: x and z at each end, and how wide
 var _planted: Dictionary[Plants.Kind, Array] = {} # plants that somebody asked for: x, z and size
@@ -72,6 +73,7 @@ func rebuild() -> void:
 	_make_heights()
 	_clear.clear()
 	_trunks.clear()
+	_trees.clear()
 	_shade.clear()
 	_ways.clear()
 	_planted.clear()
@@ -160,6 +162,22 @@ func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, r
 			continue
 		return Vector3(spot.x, height, spot.y)
 	return on_ground(0.0, 0.0)
+
+
+## Where to put something so that it lies flat on the ground, measured from the middle of the
+## island.
+func lying_at(x: float, z: float, turned := 0.0) -> Transform3D:
+	var up := Vector3(ground(x - 1.0, z) - ground(x + 1.0, z), 2.0, ground(x, z - 1.0) - ground(x, z + 1.0)).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, turned), on_ground(x, z))
+
+
+## The tree you'd hit here, or -1. The point is in the world.
+func tree_at(point: Vector3) -> int:
+	var spot := to_local(point)
+	for i in _trees.size():
+		if _trees[i].distance_to(Vector2(spot.x, spot.z)) < 0.75:
+			return i
+	return -1
 
 
 ## False on steep ground and where there's a tree or a boulder.
@@ -459,6 +477,8 @@ func _scatter(random: RandomNumberGenerator, kind: Plants.Kind, count: int, lowe
 			trunk.height = 4.0 if kind != Plants.Kind.BOULDER else 1.4 * size
 			add_solid(trunk, Transform3D(Basis.IDENTITY, spot + Vector3.UP * trunk.height * 0.4))
 			_trunks.append(Vector2(spot.x, spot.z))
+			if kind != Plants.Kind.BOULDER:
+				_trees.append(Vector2(spot.x, spot.z))
 		if kind != Plants.Kind.FERN and kind != Plants.Kind.DEAD_TREE:
 			add_shade(spot.x, spot.z, 3.6 if kind == Plants.Kind.TREE else 2.4)
 	for variant in Plants.VARIANTS:

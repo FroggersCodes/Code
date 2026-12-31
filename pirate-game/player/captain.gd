@@ -8,6 +8,10 @@ const MAX_SCROLLS := 3
 const EASY := 2 # threat levels up to this are easy
 const UPGRADE_PRICES: Array[int] = [75, 160, 300] # one for each level
 const HOLD_PER_LEVEL := 4
+const CANNONBALLS: Supply = preload("res://loot/supplies/cannonballs.tres")
+const WOOD: Supply = preload("res://loot/supplies/wood.tres")
+const SAILCLOTH: Supply = preload("res://loot/supplies/sailcloth.tres")
+const SUPPLIES: Array[Supply] = [CANNONBALLS, WOOD, SAILCLOTH]
 
 @export var gold := 30
 @export var home := "" # the village you last tied up at
@@ -29,6 +33,7 @@ const HOLD_PER_LEVEL := 4
 
 @export_group("Carrying")
 @export var cargo: Dictionary[Good, int] = {}
+@export var supplies: Dictionary[Supply, int] = {}
 @export var scrolls: Array[Scroll] = []
 ## The threat levels of easy scrolls you've sold back.
 @export var owed: Array[int] = []
@@ -46,6 +51,9 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 	for item in first_gear: # older saves don't have any
 		if item not in captain.gear:
 			captain.gear.append(item)
+	for supply in SUPPLIES: # or any of these
+		if supply not in captain.supplies:
+			captain.supplies[supply] = supply.to_start
 	return captain
 
 
@@ -86,6 +94,43 @@ func sell(good: Good, count: int, price: int) -> void:
 	cargo[good] -= count
 	if cargo[good] <= 0:
 		cargo.erase(good)
+
+
+# --- Supplies -------------------------------------------------------------------------
+
+## How many your ship can carry. A bigger hold has more room for these too.
+func most(supply: Supply) -> int:
+	return roundi(hold_size() * supply.room)
+
+
+func room_for(supply: Supply) -> int:
+	return maxi(most(supply) - supplies[supply], 0)
+
+
+## Takes as many as fit, and returns how many that was.
+func stock(supply: Supply, how_many: int) -> int:
+	how_many = mini(how_many, room_for(supply))
+	supplies[supply] += how_many
+	return how_many
+
+
+## Uses some up. Returns how many you really had.
+func use(supply: Supply, how_many := 1) -> int:
+	how_many = mini(how_many, supplies[supply])
+	supplies[supply] -= how_many
+	return how_many
+
+
+func buy_supply(supply: Supply, how_many: int) -> void:
+	gold -= stock(supply, how_many) * supply.price
+
+
+## A few of whatever you're nearly out of, so you're never stuck. Returns true if you got any.
+func top_up() -> bool:
+	var got := 0
+	for supply in SUPPLIES:
+		got += stock(supply, maxi(supply.least - supplies[supply], 0))
+	return got > 0
 
 
 # --- Scrolls --------------------------------------------------------------------------

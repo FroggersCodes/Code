@@ -5,6 +5,7 @@ extends Node3D
 signal swung
 signal shot(gear: Gear)
 signal thudded(where: Vector3) # you hit a wall, a tree or the ground
+signal chopped(where: Vector3) # you hit something with an axe
 signal cracked(where: Vector3) # you hit some bones
 signal parried(where: Vector3) # somebody stopped your swing
 signal changed # you're holding something else
@@ -113,8 +114,12 @@ func _land_swing() -> void:
 	if _hit_skeletons(eye, look) or _annoy_someone(eye, look):
 		return
 	var wall := _look_for(eye, eye + look * gear.reach)
-	if wall:
-		Burst.dust(self, wall.position, Color("8d7f69"), 0.25)
+	if not wall:
+		return
+	Burst.dust(self, wall.position, Color("8d7f69"), 0.25)
+	if gear.chops:
+		chopped.emit(wall.position)
+	else:
 		thudded.emit(wall.position)
 
 

@@ -70,7 +70,8 @@ void fragment() {
 
 	// Foam: whitecaps when it's rough, and rings around beaches, rocks, ships and their wakes.
 	float foam = smoothstep(0.25, 0.95, swell + tilt.x * 0.4) * clamp(wave_scale - 0.6, 0.0, 0.9);
-	float lap = depth + 0.24 * sin(wave_time * 0.9 + texture(ripples, p / 130.0).r * 14.0);
+	float wash = sin(wave_time * 0.9 + texture(ripples, p / 130.0).r * 14.0); // up and down the beach
+	float lap = depth + 0.24 * wash;
 	foam = max(foam, 1.1 - smoothstep(0.02, 0.8, lap));
 	foam = max(foam, 0.5 * (1.0 - smoothstep(0.0, 0.16, abs(fract(depth * 0.5 + wave_time * 0.1) - 0.5) * depth)) * step(depth, 1.7));
 	for (int i = 0; i < rock_count; i++) {
@@ -142,6 +143,7 @@ void fragment() {
 	_shade = mix(mix(inside, sky, mirror), froth * mix(ground_light, sky_light, 0.9), mask);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	SHOW;
-	// You can see the sand through shallow water.
+	// You can see the sand through shallow water, and it thins out to nothing up the beach.
 	ALPHA = clamp(max(mix(0.12, 1.0, 1.0 - exp(-depth * 0.55)), mask) + mirror * 0.8, 0.0, 1.0);
+	ALPHA *= smoothstep(0.03, 0.2, depth + (lace - 0.5) * 0.24 - 0.05 * wash);
 }

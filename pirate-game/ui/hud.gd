@@ -10,6 +10,7 @@ const PLAIN := Color("f7edd6")
 var _message_tween: Tween
 var _flash_tween: Tween
 var _help_tween: Tween
+var _counts: Dictionary[Supply, Label] = {}
 
 @onready var compass: Compass = %Compass
 @onready var reticle: Reticle = %Reticle
@@ -29,6 +30,21 @@ var _help_tween: Tween
 @onready var _offer_bar: ProgressBar = %OfferBar
 
 
+func _ready() -> void:
+	for supply in Captain.SUPPLIES:
+		var picture := TextureRect.new()
+		picture.texture = supply.icon
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.custom_minimum_size = Vector2(30, 30)
+		%Supplies.add_child(picture)
+		var count := Label.new()
+		count.add_theme_color_override("font_outline_color", Color(0.045, 0.105, 0.135, 0.85))
+		count.add_theme_constant_override("outline_size", 7)
+		count.custom_minimum_size.x = 28.0
+		%Supplies.add_child(count)
+		_counts[supply] = count
+
+
 func begin() -> void:
 	show()
 	_message.modulate.a = 0.0
@@ -45,6 +61,15 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 	_hull_bar.self_modulate = GOOD if share > 0.35 else BAD
 	_hull_text.text = "Hull %d / %d" % [ceili(ship.hull), roundi(ship.max_hull())]
 	_sail_text.text = "Sails %d%%" % roundi(ship.sails * 100.0)
+	if ship.torn > 0.0:
+		_sail_text.text += ", torn"
+	_sail_text.add_theme_color_override("font_color", PLAIN if ship.torn < 1.0 else BAD)
+
+
+## Says that R mends the ship. Only when it needs it.
+func show_mending(carpenter: Carpenter) -> void:
+	%Mend.visible = carpenter.is_busy or carpenter.is_needed() and carpenter.can_mend()
+	%MendText.text = "Mending..." if carpenter.is_busy else "Mend the ship"
 
 
 func show_wind(wind: Vector2, ship: Ship, tailwind: float) -> void:
@@ -91,6 +116,10 @@ func show_health(health: float, show_it: bool) -> void:
 func show_captain(captain: Captain) -> void:
 	_gold_text.text = "%d gold" % captain.gold
 	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]
+	for supply in _counts:
+		var left := captain.supplies[supply]
+		_counts[supply].text = str(left)
+		_counts[supply].add_theme_color_override("font_color", PLAIN if left > 0 else BAD)
 
 
 ## Shows what's in your hands, in the corner. Null for nothing.

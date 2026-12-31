@@ -316,6 +316,7 @@ func _add_shops() -> void:
 	for i in 4:
 		Buildings.barrel(_model, Vector3(-2.7, 0.9 * float(i == 3), -0.9 + (i % 3) * 0.72 + 0.36 * float(i == 3)))
 	_solid(Vector3(-2.7, 0.6, -0.2), Vector3(0.7, 1.4, 2.2))
+	_supplies_beside(3.15)
 	_shop(trader_spot)
 
 	_stand(11.0, 63.6, 11.0, 90.0)

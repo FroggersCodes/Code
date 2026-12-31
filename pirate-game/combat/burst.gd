@@ -69,6 +69,24 @@ static func splinters(parent: Node3D, where: Vector3, out: Vector3) -> void:
 	dust(parent, where, Color("6f6455"))
 
 
+## Bits of torn sail.
+static func scraps(parent: Node3D, where: Vector3, direction: Vector3, color: Color) -> void:
+	var burst := _make(14, 2.6, _shape("scrap" + color.to_html(), func(shape: MeshMaker) -> void:
+		shape.use(Surface.SAIL, color.darkened(0.1)).box(Vector3.ZERO, Vector3(0.3, 0.22, 0.012), 0.0)), MeshMaker.SOLID)
+	burst.direction = direction
+	burst.spread = 50.0
+	burst.initial_velocity_min = 1.5
+	burst.initial_velocity_max = 8.0
+	burst.damping_min = 3.0
+	burst.damping_max = 5.0
+	burst.gravity = Vector3.DOWN * 3.0
+	burst.angular_velocity_min = -260.0
+	burst.angular_velocity_max = 260.0
+	burst.particle_flag_rotate_y = true
+	burst.scale_amount_min = 0.35
+	burst._play(parent, where)
+
+
 ## A cloud of dust or dirt.
 static func dust(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> void:
 	var burst := _make(14, 1.4, Smoke.square(), Smoke.PUFF)

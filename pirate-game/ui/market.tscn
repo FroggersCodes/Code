@@ -15,13 +15,13 @@ theme = ExtResource("2")
 script = ExtResource("1")
 
 [node name="Panel" type="PanelContainer" parent="."]
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(470, 0)
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 36.0
-offset_right = 456.0
+offset_right = 506.0
 grow_vertical = 2
 
 [node name="Rows" type="VBoxContainer" parent="Panel"]
@@ -52,9 +52,15 @@ theme_override_font_sizes/font_size = 16
 text = ""
 autowrap_mode = 2
 
-[node name="Goods" type="VBoxContainer" parent="Panel/Rows"]
+[node name="GoodsFrame" type="ScrollContainer" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Goods" type="VBoxContainer" parent="Panel/Rows/GoodsFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="Nothing" type="Label" parent="Panel/Rows"]
@@ -72,6 +78,15 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "Sell everything"
 
+[node name="ForShip" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.33, 1)
+text = "For your ship"
+
+[node name="Supplies" type="VBoxContainer" parent="Panel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
 
 [node name="Leave" type="Button" parent="Panel/Rows"]
 unique_name_in_owner = true

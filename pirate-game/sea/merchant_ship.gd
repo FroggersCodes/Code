@@ -52,6 +52,7 @@ func think(player_ship: Ship, chased_by: Ship, world: World, battle: Battle, del
 	if away < 16.0:
 		_waiting = randf_range(30.0, 70.0)
 		hull = max_hull()
+		torn = 0.0
 		var next := get_tree().get_nodes_in_group("villages").filter(func(village: Village) -> bool:
 			return village != to_village and village != from_village)
 		from_village = to_village

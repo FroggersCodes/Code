@@ -14,7 +14,7 @@ const HASTE := 0.86 # a little slower than your ship, so you can get away
 
 @export var sight := 230.0
 @export var reload := 6.5
-@export var damage := 7.0
+@export var damage := 8.0
 @export var spread := 0.036
 
 var mood := Mood.PATROL
@@ -96,7 +96,15 @@ func _fight(away: float, world: World, battle: Battle, delta: float) -> void:
 	var off_beam := absf(asin(clampf(lead.dot(forward()), -1.0, 1.0)))
 	if _loading <= 0.0 and off_beam < ARC:
 		_loading = reload * randf_range(0.9, 1.25)
-		battle.broadside(self, signf(right.dot(to)), prey.position + Vector3.UP * prey.type.deck_height * 0.7, prey.velocity(), damage, spread)
+		battle.broadside(self, signf(right.dot(to)), prey.position + Vector3.UP * _pick_height(), prey.velocity(), damage, spread)
+
+
+## They mostly go for the hull. If you're getting away, they go for your sails to slow you down.
+func _pick_height() -> float:
+	var running := prey.velocity().dot((prey.position - position).normalized()) > 3.0
+	if prey.sails > 0.4 and prey.torn < 3.0 and randf() < (0.5 if running else 0.2):
+		return prey.type.mast_height * 0.5
+	return prey.type.deck_height * 0.7
 
 
 func _sail_for(goal: Vector3, how_fast: float, world: World, delta: float) -> void:

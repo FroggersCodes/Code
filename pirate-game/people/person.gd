@@ -21,7 +21,10 @@ const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7} # how many different ones the
 @export var pose := Pose.STAND
 ## Only for skeletons: 1 is a deckhand and 5 is a captain.
 @export_range(1, 5) var rank := 1
-@export var holding := Item.NONE
+@export var holding := Item.NONE:
+	set(value):
+		_is_dressed = _is_dressed and value == holding
+		holding = value
 ## Metres per second, so the legs move at the right rate.
 var pace := 1.3
 ## Turns their head towards this place while `is_watching` is true.
@@ -39,6 +42,7 @@ var kick := 0.0
 var figure := Figure.new()
 
 var _skin := MeshInstance3D.new()
+var _is_dressed := false # false while what they should look like is still being drawn
 var _random := RandomNumberGenerator.new()
 var _time := 0.0
 var _stride := 0.0
@@ -151,7 +155,7 @@ func _process(delta: float) -> void:
 		_away = camera.global_position.distance_to(global_position)
 		if _random.randf() < 0.3:
 			_glance = _random.randf_range(-0.7, 0.7)
-		if _skin.mesh == null and _away < SEE:
+		if not _is_dressed and _away < SEE:
 			_get_dressed()
 	if _away > MOVE or _skin.mesh == null:
 		return
@@ -168,6 +172,7 @@ func _get_dressed() -> void:
 	if _meshes.has(key):
 		_skin.mesh = _meshes[key]
 		_skin.skeleton = NodePath("..")
+		_is_dressed = true
 		return
 	prepare(kind, look_seed, rank, holding, _away)
 	_next_look = 0.05

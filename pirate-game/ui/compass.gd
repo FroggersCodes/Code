@@ -2,7 +2,7 @@ class_name Compass
 extends Control
 ## The strip at the top that shows which way you're facing and where things are.
 
-enum Kind { VILLAGE, TREASURE, SHIP, SKELETON, LOOT }
+enum Kind { VILLAGE, TREASURE, SHIP, SKELETON, LOOT, SUPPLY }
 
 const VIEW := 130.0 # degrees shown across the strip
 const PAPER := Color("f7edd6")
@@ -12,6 +12,7 @@ const COLORS: Dictionary[Kind, Color] = {
 	Kind.SHIP: Color("8fd8ff"),
 	Kind.SKELETON: Color("5dffb0"),
 	Kind.LOOT: Color("e8c08a"),
+	Kind.SUPPLY: Color("e8c08a"),
 }
 const POINTS: Array[String] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -52,7 +53,9 @@ func _draw() -> void:
 		if mark.label != "" and absf(mark.offset) < 0.16 and (facing.is_empty() or absf(mark.offset) < absf(facing.offset)):
 			facing = mark
 	if not facing.is_empty():
-		var text := "%s  %d m" % [facing.label, roundi(facing.away / 10.0) * 10]
+		var text: String = facing.label
+		if facing.away >= 5.0:
+			text += "  %d m" % (roundi(facing.away / 10.0) * 10)
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		var where := Vector2(clampf(_x(facing.offset) - width * 0.5, 0.0, size.x - width), 76.0)
 		draw_style_box(get_theme_stylebox("panel", "Compass"), Rect2(where - Vector2(9.0, 17.0), Vector2(width + 18.0, 24.0)))
@@ -86,6 +89,10 @@ func _draw_mark(kind: Kind, at: Vector2) -> void:
 			draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), color)
 			draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), dark, 1.5)
 			draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), dark, false, 1.5)
+		Kind.SUPPLY: # a little stack
+			for ball: Vector2 in [Vector2(-3.6, 3.0), Vector2(3.6, 3.0), Vector2(0.0, -3.2)]:
+				draw_circle(at + ball, 4.4, dark)
+				draw_circle(at + ball, 3.3, color)
 		Kind.SKELETON:
 			draw_circle(at + Vector2(0, -2), 6.5, color)
 			draw_rect(Rect2(at + Vector2(-3.5, 2), Vector2(7, 5)), color)

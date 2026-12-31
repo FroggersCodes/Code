@@ -51,6 +51,19 @@ func _initialize() -> void:
 		var lean := 28.0 if item in ItemMaker.MUZZLES else -45.0
 		var turn := 28.0 if item == Outfit.Item.SHOVEL else -78.0
 		await _photograph(title, part, Basis(Vector3.BACK, deg_to_rad(lean)) * Basis(Vector3.UP, deg_to_rad(turn)))
+	var heaps: Dictionary[String, Callable] = {
+		"cannonballs": Stores.shot.bind(3),
+		"wood": Stores.planks,
+		"sailcloth": func(model: MeshMaker) -> void:
+			for i in 3:
+				model.place = Transform3D(Basis.IDENTITY, Vector3(0.05 * i, 0.27 * float(i == 2), [-0.16, 0.16, 0.0][i]))
+				Stores.bolt(model, 0.85),
+	}
+	for title in heaps:
+		var model := MeshMaker.new()
+		heaps[title].call(model)
+		var lean := Basis(Vector3.RIGHT, 0.42) * Basis(Vector3.UP, [0.62, 0.7, 0.85][heaps.keys().find(title)])
+		await _photograph(title, model.part(), lean)
 	var hand := MeshMaker.new() # for when you're not holding anything
 	hand.grain = Hands.SKIN_GRAIN
 	hand.place.basis = Basis(Vector3.RIGHT, PI) # fingers up

@@ -48,6 +48,8 @@
 [ext_resource type="PackedScene" path="res://ui/armory.tscn" id="46"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="47"]
 [ext_resource type="Script" path="res://combat/ambush.gd" id="48"]
+[ext_resource type="Script" path="res://ship/carpenter.gd" id="49"]
+[ext_resource type="PackedScene" path="res://loot/canvas.tscn" id="50"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -75,7 +77,8 @@ script = ExtResource("4")
 stock = Dictionary[PackedScene, int]({
 ExtResource("6"): 2,
 ExtResource("15"): 4,
-ExtResource("7"): 3
+ExtResource("7"): 3,
+ExtResource("50"): 1
 })
 bottle_scene = ExtResource("16")
 
@@ -87,6 +90,9 @@ script = ExtResource("21")
 
 [node name="Gunner" type="Node" parent="."]
 script = ExtResource("22")
+
+[node name="Carpenter" type="Node" parent="."]
+script = ExtResource("49")
 
 [node name="Fighter" type="Node3D" parent="."]
 script = ExtResource("44")
@@ -101,6 +107,7 @@ ship_scene = ExtResource("25")
 chest_scene = ExtResource("6")
 crate_scene = ExtResource("15")
 skull = ExtResource("27")
+wreckage = Array[PackedScene]([ExtResource("7"), ExtResource("50")])
 
 [node name="WestPatrol" type="Marker3D" parent="SkeletonFleet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -560, 0, -90)

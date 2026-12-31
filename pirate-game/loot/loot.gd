@@ -4,7 +4,7 @@ extends Node3D
 ## Something floating in the sea that's worth grabbing. To invent new loot, duplicate one of
 ## the scenes in this folder and change these numbers in the Inspector.
 
-enum Look { CHEST, CRATE, BOTTLE, PLANKS }
+enum Look { CHEST, CRATE, BOTTLE, PLANKS, CANVAS }
 
 @export var look := Look.CHEST:
 	set(value):
@@ -13,8 +13,9 @@ enum Look { CHEST, CRATE, BOTTLE, PLANKS }
 			_draw()
 @export var gold_min := 0
 @export var gold_max := 0
-## Hull repaired when you pick it up.
-@export var repair := 0.0
+## Something your ship can use, and how many.
+@export var supply: Supply
+@export var supply_count := 1
 ## One of these goes in your hold.
 @export var goods: Array[Good] = []
 ## A message in a bottle, with a treasure map inside.
@@ -70,6 +71,11 @@ func _draw() -> void:
 			Riches.bottle(model)
 		Look.PLANKS:
 			_draw_planks(model)
+		Look.CANVAS:
+			model.use(Surface.WOOD, Color("8f7652")).spar(Vector3(-1.3, 0.0, -0.1), Vector3(1.35, 0.04, 0.05), 0.09, 0.07)
+			for i in 2:
+				model.place = Transform3D(Basis.from_euler(Vector3(0.0, 0.12 - 0.3 * i, 0.03)), Vector3(0.12 * i, 0.0, -0.26 + 0.52 * i))
+				Stores.bolt(model, 1.5)
 	model.place = Transform3D.IDENTITY
 	_body = model.add_to(self, "Body")
 

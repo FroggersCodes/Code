@@ -24,6 +24,7 @@ func _initialize() -> void:
 		"sizzle": _sizzle, "click": _click, "hammer": _hammer,
 		"swing": _swing, "equip": _equip, "thud": _thud, "pistol": _pistol, "blast": _blast, "anvil": _anvil,
 		"clash": _clash, "crack": _crack, "bones": _bones, "rattle": _rattle, "hurt": _hurt, "rumble": _rumble, "toll": _toll,
+		"rip": _rip, "chop": _chop, "balls": _balls, "lumber": _lumber, "canvas": _canvas,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
 	}
 	var only := OS.get_cmdline_user_args()
@@ -454,6 +455,61 @@ func _toll() -> PackedFloat32Array:
 	var bell := _knock([98.0, 196.6, 233.4, 294.0, 391.0, 523.0], [4.5, 3.6, 2.8, 2.0, 1.4, 0.8], 3.4)
 	_mix(bell, _fade(_even(_muffle(_hiss(0.1), 1200.0)), 0.001, 0.012), 0.0, 0.3)
 	return bell
+
+
+# --- Supplies -------------------------------------------------------------------------
+
+## A cannonball going through a sail. Cloth tears one thread at a time, faster and faster.
+func _rip() -> PackedFloat32Array:
+	var tear := _silence(0.75)
+	_mix(tear, _fade(_even(_muffle(_hiss(0.2), 700.0)), 0.002, 0.035), 0.0, 1.0) # the ball
+	var when := 0.02
+	while when < 0.5:
+		var along := when / 0.5
+		_mix(tear, _fade(_even(_thin(_muffle(_hiss(0.02), 5200.0), lerpf(900.0, 1900.0, along))), 0.0008, 0.0035), when, lerpf(0.9, 0.4, along) * _random.randf_range(0.5, 1.0))
+		when += _random.randf_range(0.004, 0.011)
+	_mix(tear, _sails(), 0.2, 0.3)
+	return tear
+
+
+## An axe in a tree.
+func _chop() -> PackedFloat32Array:
+	var cut := _knock([170.0, 330.0, 610.0, 1040.0], [0.11, 0.08, 0.05, 0.03], 0.35)
+	_mix(cut, _fade(_even(_muffle(_hiss(0.12), 3800.0)), 0.0005, 0.011), 0.0, 0.75)
+	for i in 4: # chips
+		var hz := _random.randf_range(1100.0, 2600.0)
+		_mix(cut, _knock([hz], [0.03], 0.06), _random.randf_range(0.05, 0.2), _random.randf_range(0.05, 0.16))
+	return cut
+
+
+## Iron balls knocking together.
+func _balls() -> PackedFloat32Array:
+	var pile := _silence(1.1)
+	for i in 6:
+		var hz := _random.randf_range(690.0, 900.0)
+		var when := 0.1 * i + _random.randf() * 0.05
+		_mix(pile, _knock([hz, hz * 2.31, hz * 3.94], [0.16, 0.1, 0.05], 0.3), when, _random.randf_range(0.5, 1.0) * lerpf(1.0, 0.6, i / 5.0))
+		_mix(pile, _knock([105.0], [0.12], 0.2), when, 0.7)
+	return pile
+
+
+## Planks being picked up.
+func _lumber() -> PackedFloat32Array:
+	var stack := _silence(0.9)
+	for i in 5:
+		var hz := _random.randf_range(210.0, 380.0)
+		_mix(stack, _knock([hz, hz * 2.4, hz * 4.7], [0.13, 0.08, 0.04], 0.3), 0.11 * i + _random.randf() * 0.05, _random.randf_range(0.45, 1.0))
+	_mix(stack, _fade(_even(_thin(_muffle(_hiss(0.4), 1800.0), 300.0)), 0.08, 0.09), 0.05, 0.22)
+	return stack
+
+
+## Heavy cloth being gathered up.
+func _canvas() -> PackedFloat32Array:
+	var cloth := _silence(0.8)
+	for sweep: Array in [[0.0, 0.8], [0.22, 1.0], [0.46, 0.6]]:
+		_mix(cloth, _fade(_even(_thin(_muffle(_hiss(0.3), 1500.0), 220.0)), 0.07, 0.05), sweep[0], sweep[1])
+		_mix(cloth, _fade(_even(_thin(_muffle(_hiss(0.2), 5200.0), 1800.0)), 0.05, 0.03), sweep[0] + 0.02, sweep[1] * 0.22)
+	return cloth
 
 
 # --- Animals --------------------------------------------------------------------------

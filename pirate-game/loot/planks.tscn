@@ -1,8 +1,10 @@
 [gd_scene format=3 uid="uid://d332agc8hsalw"]
 
 [ext_resource type="Script" path="res://loot/loot.gd" id="1"]
+[ext_resource type="Resource" path="res://loot/supplies/wood.tres" id="2"]
 
 [node name="Planks" type="Node3D"]
 script = ExtResource("1")
 look = 3
-repair = 20.0
+supply = ExtResource("2")
+supply_count = 2

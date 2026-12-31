@@ -170,9 +170,8 @@ func _add_shops() -> void:
 	_solid(Vector3(0.0, 0.5, 0.6), Vector3(3.8, 1.2, 0.95))
 	trader_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.45))
 	for i in 3:
-		Buildings.crate(_model, Vector3(2.75, 0.36, -0.9 + i * 0.85), 0.74, i * 0.3)
 		Buildings.sack(_model, Vector3(-2.6, 0.0, -0.8 + i * 0.55))
-	_solid(Vector3(2.75, 0.4, 0.0), Vector3(0.9, 0.9, 2.6))
+	_supplies_beside(3.15)
 	_shop_front(trader_spot)
 
 	_stand_at(_round_bay(13.5, STREET - 5.6), _round_bay(13.5, 90.0))

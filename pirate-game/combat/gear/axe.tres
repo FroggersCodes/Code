@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 title = "Boarding axe"
-note = "Slow, but it hits hard"
+note = "Hits hard, and cuts wood from trees"
 item = 5
 icon = ExtResource("2")
 price = 90
@@ -14,3 +14,4 @@ damage = 30.0
 reach = 2.7
 seconds = 1.1
 knock = 2.4
+chops = true

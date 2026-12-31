@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Supply" format=3]
+
+[ext_resource type="Script" path="res://loot/supply.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/wood.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Wood"
+one = "wood"
+many = "wood"
+icon = ExtResource("2")
+note = "Patches holes in the hull"
+sound = "lumber"
+price = 3
+pack = 2
+room = 0.75
+to_start = 3
+least = 2
