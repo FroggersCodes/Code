@@ -3,6 +3,8 @@ extends SceneTree
 ## again if you change a model in ItemMaker:
 ##   godot --path . --script textures/make_icons.gd
 
+@warning_ignore_start("integer_division")
+
 const FOLDER := "res://textures/items/"
 const SIDE := 256
 const GLOW := Color("fbe3b0")

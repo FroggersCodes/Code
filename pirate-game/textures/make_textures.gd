@@ -5,6 +5,8 @@ extends SceneTree
 ##   godot --path . --script textures/make_textures.gd            (all of them)
 ##   godot --path . --script textures/make_textures.gd -- clouds  (just one)
 
+@warning_ignore_start("integer_division")
+
 const FOLDER := "res://textures/"
 const SIDE := 1024
 const COLUMNS := 6

@@ -148,11 +148,6 @@ func flinch(from_side: float) -> void:
 	_jolt = Vector3(-0.05 * from_side, -0.05, 0.05)
 
 
-## True if a gun you're carrying is ready to fire. You only reload the one in your hands.
-func is_loaded(gun: Item) -> bool:
-	return reloading == 0.0 if gun == _shown else _put_away.get(gun, Vector2.ZERO).x == 0.0
-
-
 ## Where the end of the barrel is in the world.
 func muzzle() -> Vector3:
 	var tip: Vector3 = ItemMaker.MUZZLES.get(_shown, Vector3.ZERO)

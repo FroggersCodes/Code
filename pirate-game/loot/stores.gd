@@ -18,6 +18,7 @@ static func shot(model: MeshMaker, wide := 4) -> void:
 		var side := wide - layer
 		for i in side * side:
 			var x := i % side
+			@warning_ignore("integer_division")
 			var z := i / side
 			if layer < wide - 2 and x > 0 and z > 0 and x < side - 1 and z < side - 1:
 				continue # it's hidden by the ones on top

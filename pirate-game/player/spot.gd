@@ -5,6 +5,7 @@ extends Node3D
 ## its "used" signal.
 
 signal used
+@warning_ignore("unused_signal") # the game sends it
 signal held(progress: float) # while E is held down, from 0 to 1
 
 ## What the screen says after "E".

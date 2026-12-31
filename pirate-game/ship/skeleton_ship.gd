@@ -1,3 +1,4 @@
+@tool
 class_name SkeletonShip
 extends Ship
 ## A ship crewed by skeletons. It wanders around its patrol, and attacks you or a merchant

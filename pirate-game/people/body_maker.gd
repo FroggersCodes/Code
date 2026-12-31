@@ -313,10 +313,10 @@ static func _draw_waist(model: MeshMaker, look: Outfit) -> void:
 	if look.over in [Outfit.Over.ROBE, Outfit.Over.APRON]:
 		return # hidden
 	if look.sash.a > 0.0:
-		var rows: Array[PackedVector3Array] = []
+		var folds: Array[PackedVector3Array] = []
 		for at: Vector2 in [Vector2(1.075, 0.006), Vector2(1.065, 0.016), Vector2(1.03, 0.019), Vector2(0.995, 0.017), Vector2(0.98, 0.006)]:
-			rows.append(around(look, at.x, at.y, 18, 0.02))
-		model.use(Surface.CLOTH, look.sash).shell(rows)
+			folds.append(around(look, at.x, at.y, 18, 0.02))
+		model.use(Surface.CLOTH, look.sash).shell(folds)
 		var knot := around(look, 1.02, 0.022, 16)[6]
 		model.ball(knot, Vector3(0.055, 0.05, 0.04), 9)
 		for end: float in [0.0, 0.03]:

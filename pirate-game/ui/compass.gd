@@ -39,6 +39,7 @@ func _draw() -> void:
 		if x < 10.0 or x > size.x - 10.0:
 			continue
 		if degrees % 45 == 0:
+			@warning_ignore("integer_division")
 			var letter := POINTS[degrees / 45]
 			var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			draw_string(font, Vector2(x - width * 0.5, 23.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, PAPER)

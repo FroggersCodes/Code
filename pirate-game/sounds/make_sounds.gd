@@ -516,8 +516,8 @@ func _canvas() -> PackedFloat32Array:
 
 func _gull() -> PackedFloat32Array:
 	var cry := _silence(2.4)
-	for call: Array in [[0.0, 0.42, 1.0], [0.52, 0.3, 0.92], [0.88, 0.28, 0.9], [1.22, 0.26, 0.86], [1.55, 0.3, 0.8]]:
-		_mix(cry, _voice(call[1], [780.0 * call[2], 1320.0 * call[2], 1150.0 * call[2], 820.0 * call[2]], 62.0, 0.35), call[0], call[2])
+	for note: Array in [[0.0, 0.42, 1.0], [0.52, 0.3, 0.92], [0.88, 0.28, 0.9], [1.22, 0.26, 0.86], [1.55, 0.3, 0.8]]:
+		_mix(cry, _voice(note[1], [780.0 * note[2], 1320.0 * note[2], 1150.0 * note[2], 820.0 * note[2]], 62.0, 0.35), note[0], note[2])
 	return cry
 
 
@@ -530,8 +530,8 @@ func _parrot() -> PackedFloat32Array:
 
 func _cluck() -> PackedFloat32Array:
 	var hen := _silence(1.0)
-	for call: Array in [[0.0, 0.07, 1.0], [0.16, 0.07, 0.95], [0.31, 0.08, 1.05]]:
-		_mix(hen, _voice(call[1], [420.0 * call[2], 520.0 * call[2], 330.0], 0.0, 0.0), call[0], 0.8)
+	for note: Array in [[0.0, 0.07, 1.0], [0.16, 0.07, 0.95], [0.31, 0.08, 1.05]]:
+		_mix(hen, _voice(note[1], [420.0 * note[2], 520.0 * note[2], 330.0], 0.0, 0.0), note[0], 0.8)
 	_mix(hen, _voice(0.3, [420.0, 700.0, 820.0, 560.0], 45.0, 0.3), 0.5, 1.0)
 	return hen
 
@@ -791,5 +791,6 @@ func _save(title: String, sound: PackedFloat32Array) -> void:
 	if loops: # tells Godot where to jump back to
 		file.store_buffer("smpl".to_ascii_buffer())
 		file.store_32(60)
+		@warning_ignore("integer_division")
 		for number: int in [0, 0, 1000000000 / RATE, 60, 0, 0, 0, 1, 0, 0, 0, 0, sound.size() - 1, 0, 0]:
 			file.store_32(number)

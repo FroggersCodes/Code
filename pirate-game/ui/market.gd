@@ -40,6 +40,7 @@ func refresh() -> void:
 	for supply in Captain.SUPPLIES:
 		var room := captain.room_for(supply)
 		var few := mini(supply.pack, room)
+		@warning_ignore("integer_division")
 		var lots := mini(room, captain.gold / supply.price)
 		var buttons: Array[Button] = []
 		if room > 0:

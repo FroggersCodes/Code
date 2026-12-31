@@ -155,8 +155,8 @@ func _call_of_the_birds(delta: float) -> void:
 	if _next_bird > 0.0:
 		return
 	_next_bird = randf_range(3.0, 10.0)
-	var near := get_tree().get_nodes_in_group("flocks").filter(func(flock: Flock) -> bool:
-		return flock.global_position.distance_to(_ear) < 150.0)
+	var near := get_tree().get_nodes_in_group("flocks").filter(func(birds: Flock) -> bool:
+		return birds.global_position.distance_to(_ear) < 150.0)
 	if near.is_empty():
 		return
 	var flock: Flock = near.pick_random()

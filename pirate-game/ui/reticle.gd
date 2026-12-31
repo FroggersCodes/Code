@@ -47,8 +47,8 @@ func _draw() -> void:
 			draw_line(middle + out * 7.5, middle + out * 14.5, Color(PAPER, _hit), 2.0)
 	if _loaded <= 0.0:
 		return
-	var ready := _loaded >= 1.0 and _balls != 0
-	var color := Color("ffcc54") if ready and _on_target else Color(PAPER, 0.85 if ready else 0.5)
+	var is_ready := _loaded >= 1.0 and _balls != 0
+	var color := Color("ffcc54") if is_ready and _on_target else Color(PAPER, 0.85 if is_ready else 0.5)
 	if _balls >= 0:
 		var font := get_theme_default_font()
 		var text := str(_balls)
@@ -58,7 +58,7 @@ func _draw() -> void:
 		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER if _balls > 0 else EMPTY)
 	draw_arc(middle, 19.0, 0.0, TAU, 48, DARK, 6.0, true)
 	draw_arc(middle, 19.0, -PI * 0.5, -PI * 0.5 + TAU * _loaded, 48, color, 3.0, true)
-	if ready:
+	if is_ready:
 		for i in 4:
 			var out := Vector2.from_angle(TAU * i / 4.0)
 			draw_line(middle + out * 23.0, middle + out * 30.0, DARK, 5.0)

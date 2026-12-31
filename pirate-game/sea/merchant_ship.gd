@@ -1,3 +1,4 @@
+@tool
 class_name MerchantShip
 extends Ship
 ## A friendly ship carrying cargo from village to village. Its crew waves when you pass, and

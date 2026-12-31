@@ -168,8 +168,8 @@ func voyage() -> void:
 
 ## Sells cargo, deals in scrolls and upgrades the ship, then checks it was all saved.
 func trading() -> void:
-	var village: Village = main.villages()[0]
-	main.spawn_menu.spawned.emit(village)
+	var town: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(town)
 	await _wait(5)
 	var captain: Captain = main.captain
 	_check(captain.gold == 30 and captain.scrolls.is_empty(), "you start with 30 gold and no scrolls")
@@ -178,14 +178,14 @@ func trading() -> void:
 	for i in captain.hold_size():
 		_check(captain.stow(silk if i < 2 else rum), "there's room in the hold")
 	_check(not captain.stow(rum), "the hold can fill up")
-	await _go_to(village, village.trader_spot * Vector3(0, 0, 2.3))
+	await _go_to(town, town.trader_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the trader"), "you can talk to the trader")
-	_check(village.price_of(silk) == 39 and village.price_of(rum) == 12, "Saltwick pays extra for silk")
+	_check(town.price_of(silk) == 39 and town.price_of(rum) == 12, "Saltwick pays extra for silk")
 	main.market.get_node("%SellAll").pressed.emit()
 	_check(captain.gold == 30 + 2 * 39 + 6 * 12 and captain.cargo.is_empty(), "selling everything pays the right amount (%d)" % captain.gold)
 	main.market.leave()
 
-	await _go_to(village, village.map_spot * Vector3(0, 0, 2.3))
+	await _go_to(town, town.map_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the map seller"), "you can talk to the map seller")
 	var buy: Button = main.map_shop.get_node("%Buy")
 	var gold := captain.gold
@@ -209,7 +209,7 @@ func trading() -> void:
 	_check(not main.map_screen.visible and not paused, "M closes it again")
 
 	captain.gold = 1000
-	await _go_to(village, village.shipwright_spot * Vector3(0, 0, 2.0))
+	await _go_to(town, town.shipwright_spot * Vector3(0, 0, 2.0))
 	await _press_for("Talk to the shipwright")
 	var brig: ShipType = load("res://ship/brig.tres")
 	main.shipyard._take_ship(brig)
@@ -233,8 +233,8 @@ func trading() -> void:
 
 ## Chooses things from the wheel, buys some from the smith, then swings and shoots them.
 func gear() -> void:
-	var village: Village = main.villages()[0]
-	main.spawn_menu.spawned.emit(village)
+	var town: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(town)
 	await _wait(5)
 	var captain: Captain = main.captain
 	var hands: Hands = main.player.hands
@@ -255,7 +255,7 @@ func gear() -> void:
 	_check(Engine.time_scale == 1.0, "time goes back to normal")
 
 	captain.gold = 90 + 160 + 320 + 5
-	await _go_to(village, village.smith_spot * Vector3(0, 0, 2.3))
+	await _go_to(town, town.smith_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the smith"), "you can talk to the smith")
 	for button: Button in main.armory.get_node("%Wares").find_children("*", "Button", true, false):
 		if not button.disabled:
@@ -267,7 +267,7 @@ func gear() -> void:
 				break
 	_check(captain.gold == 5 and captain.gear.size() == 6, "the smith sells an axe, a pistol and a blunderbuss (%d gold left)" % captain.gold)
 	main.armory.leave()
-	_stand_in(village)
+	_stand_in(town)
 	await _wait(5)
 
 	var hits := [0]
@@ -302,13 +302,13 @@ func gear() -> void:
 
 ## Everything a ship uses up: buys some, fires it, mends the ship with it and chops down more.
 func supplies() -> void:
-	var village: Village = main.villages()[0]
-	main.spawn_menu.spawned.emit(village)
+	var town: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(town)
 	await _wait(5)
 	var captain: Captain = main.captain
 	var has := func() -> Array: return Captain.SUPPLIES.map(func(supply: Supply) -> int: return main.captain.supplies.get(supply, -1))
 	_check(has.call() == [16, 3, 2], "you start with a few of each")
-	await _go_to(village, village.trader_spot * Vector3(0, 0, 2.3))
+	await _go_to(town, town.trader_spot * Vector3(0, 0, 2.3))
 	await _press_for("Talk to the trader")
 	var press := func(row: int, button: int) -> void:
 		main.market.get_node("%Supplies").get_child(row).find_children("*", "Button", true, false)[button].pressed.emit()
@@ -322,7 +322,7 @@ func supplies() -> void:
 	_check(captain.hold_used() == 0, "they don't use up the hold")
 	main.market.leave()
 
-	main.spawn_at(village) # back on the pier
+	main.spawn_at(town) # back on the pier
 	await _wait(5)
 	await _get_to_wheel()
 	var ship: Ship = main.ship
@@ -396,12 +396,12 @@ func supplies() -> void:
 		_check((is_instance_valid(planks) and planks in main.flotsam.loot) == full and captain.supplies[Captain.WOOD] == (6 if full else 2), "you can %s floating wood" % ("only leave" if full else "pick up"))
 	for supply in Captain.SUPPLIES:
 		captain.supplies[supply] = 0
-	main._tie_up(village)
+	main._tie_up(town)
 	_check(has.call() == [8, 2, 1], "a village never leaves you with nothing")
 
 	captain.gear.append(load("res://combat/gear/axe.tres"))
 	captain.supplies[Captain.WOOD] = 0
-	var island := village.island
+	var island := town.island
 	var tree := Vector2.ZERO
 	for spot in island._trees: # one with level ground around it
 		if island.steepness(spot.x, spot.y) < 0.15 and island.ground(spot.x, spot.y) > 1.5:
@@ -739,7 +739,7 @@ func battle() -> void:
 		await process_frame
 	_release_keys()
 	print("  sank it in %d seconds with %d cannonballs: %d hits on them, %d on us, hull left %d and %d holes in the sails" % [
-			frames / 30, 200 - captain.supplies[Captain.CANNONBALLS], hits[0], hits[1], main.ship.hull, main.ship.torn])
+			frames / 30.0, 200 - captain.supplies[Captain.CANNONBALLS], hits[0], hits[1], main.ship.hull, main.ship.torn])
 	_check(enemy.mood == SkeletonShip.Mood.SINK, "you can sink a skeleton ship")
 	_check(hits[1] > 0, "they fight back")
 	var wreckage: Vector3 = enemy.position
@@ -1084,14 +1084,14 @@ func _walk_to_moving(goal: Callable, seconds: float, close: float) -> bool:
 
 
 ## Follows a village's paths to one of its places.
-func _go_to(village: Village, spot: Vector3) -> bool:
-	for step in village.route(village.to_local(main.player.global_position), spot):
-		if not await _walk_to(village.to_global(step), 25.0):
+func _go_to(town: Village, spot: Vector3) -> bool:
+	for step in town.route(town.to_local(main.player.global_position), spot):
+		if not await _walk_to(town.to_global(step), 25.0):
 			var bump: KinematicCollision3D = main.player.get_last_slide_collision()
-			print("  stuck at %s on the way to %s, against %s" % [village.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1), bump.get_collider() if bump else "nothing"])
+			print("  stuck at %s on the way to %s, against %s" % [town.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1), str(bump.get_collider()) if bump else "nothing"])
 			return false
 		if main.player.swimming:
-			print("  fell in at %s on the way to %s" % [village.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1)])
+			print("  fell in at %s on the way to %s" % [town.to_local(main.player.global_position).snappedf(0.1), step.snappedf(0.1)])
 			return false
 	return true
 

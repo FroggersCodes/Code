@@ -11,6 +11,8 @@ extends RefCounted
 ## Corners are bevelled and curves are shaded smoothly. The grain of the wood follows the
 ## longest side of each part.
 
+@warning_ignore_start("integer_division")
+
 const SOLID := preload("res://models/solid.tres")
 const LEAVES := preload("res://models/leaves.tres")
 
@@ -42,7 +44,7 @@ var along := Vector3.ZERO
 var area := 0.0
 var random := RandomNumberGenerator.new()
 
-var _surface := Surface.PLAIN
+var _surface: int = Surface.PLAIN
 var _color := Color.WHITE
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -128,10 +130,6 @@ func stamp(other: MeshMaker, where := Transform3D.IDENTITY, tint := Color.WHITE)
 		for i in colors.size():
 			colors[i] *= tint
 	_append(place * where, other._points, other._normals, other._uvs, colors, other._extras)
-
-
-func corner_count() -> int:
-	return _points.size()
 
 
 ## A shape you can bump into that fits this model exactly. Only for things that stay put.

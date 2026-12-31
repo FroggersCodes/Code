@@ -4,6 +4,8 @@ class_name Clay
 ## is from their surface, and is below 0 inside. That makes it easy to melt them together or
 ## carve them out of each other. Then sculpt() finds where the surface is.
 
+@warning_ignore_start("integer_division")
+
 
 ## Turns a shape into rows of points for MeshMaker.shell(). `solid` takes a point and returns
 ## how far away the surface is. It has to surround the middle and look the same on both sides.

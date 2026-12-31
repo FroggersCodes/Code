@@ -73,8 +73,8 @@ func _standing_stone(size: Vector3, look: int) -> void:
 		for side in SIDES + 1:
 			var around := Vector2.from_angle(-TAU * (side % SIDES) / SIDES)
 			var out := Vector2(signf(around.x) * pow(absf(around.x), 0.55) * size.x, signf(around.y) * pow(absf(around.y), 0.55) * size.z) * 0.5 * narrow
-			var look_at := Vector3(out.x, up * size.y, out.y)
-			var bump := 1.0 + lumps.get_noise_3dv(look_at) * 0.22 + lumps.get_noise_3dv(look_at * 3.1) * 0.07
+			var spot := Vector3(out.x, up * size.y, out.y)
+			var bump := 1.0 + lumps.get_noise_3dv(spot) * 0.22 + lumps.get_noise_3dv(spot * 3.1) * 0.07
 			row.append(Vector3(out.x * bump, up * size.y * (1.0 + slant * out.x / size.x * 0.3), out.y * lerpf(1.0, bump, 0.5)))
 		rows.append(row)
 	_model.use(Surface.ROCK, STONE.lerp(Color("85846f"), _model.random.randf())).shell(rows)

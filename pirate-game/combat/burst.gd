@@ -5,10 +5,10 @@ extends CPUParticles3D
 static var _shapes: Dictionary[String, Mesh] = {}
 
 
-## Gun smoke, blown along `direction`. `size` 1 is a cannon.
-static func smoke(parent: Node3D, where: Vector3, direction: Vector3, size := 1.0) -> void:
+## Gun smoke, blown along `way`. `size` 1 is a cannon.
+static func smoke(parent: Node3D, where: Vector3, way: Vector3, size := 1.0) -> void:
 	var burst := _make(18, 2.4 * sqrt(size), Smoke.square(), Smoke.PUFF)
-	burst.direction = direction
+	burst.direction = way
 	burst.spread = 16.0
 	burst.initial_velocity_min = 2.0 * size
 	burst.initial_velocity_max = 11.0 * sqrt(size)
@@ -70,10 +70,10 @@ static func splinters(parent: Node3D, where: Vector3, out: Vector3) -> void:
 
 
 ## Bits of torn sail.
-static func scraps(parent: Node3D, where: Vector3, direction: Vector3, color: Color) -> void:
-	var burst := _make(14, 2.6, _shape("scrap" + color.to_html(), func(shape: MeshMaker) -> void:
-		shape.use(Surface.SAIL, color.darkened(0.1)).box(Vector3.ZERO, Vector3(0.3, 0.22, 0.012), 0.0)), MeshMaker.SOLID)
-	burst.direction = direction
+static func scraps(parent: Node3D, where: Vector3, way: Vector3, cloth: Color) -> void:
+	var burst := _make(14, 2.6, _shape("scrap" + cloth.to_html(), func(shape: MeshMaker) -> void:
+		shape.use(Surface.SAIL, cloth.darkened(0.1)).box(Vector3.ZERO, Vector3(0.3, 0.22, 0.012), 0.0)), MeshMaker.SOLID)
+	burst.direction = way
 	burst.spread = 50.0
 	burst.initial_velocity_min = 1.5
 	burst.initial_velocity_max = 8.0
@@ -88,7 +88,7 @@ static func scraps(parent: Node3D, where: Vector3, direction: Vector3, color: Co
 
 
 ## A cloud of dust or dirt.
-static func dust(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> void:
+static func dust(parent: Node3D, where: Vector3, tint: Color, size := 1.0) -> void:
 	var burst := _make(14, 1.4, Smoke.square(), Smoke.PUFF)
 	burst.direction = Vector3.UP
 	burst.spread = 60.0
@@ -98,7 +98,7 @@ static func dust(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> v
 	burst.damping_max = 3.0
 	burst.gravity = Vector3.ZERO
 	burst._grow(0.5 * size, 2.6 * size)
-	burst._fade([Color(color, 0.85), Color(color, 0.0)], [0.0, 1.0])
+	burst._fade([Color(tint, 0.85), Color(tint, 0.0)], [0.0, 1.0])
 	burst._play(parent, where)
 
 
@@ -132,9 +132,9 @@ static func chips(parent: Node3D, where: Vector3, count := 8) -> void:
 
 
 ## Dirt thrown up from the ground.
-static func clods(parent: Node3D, where: Vector3, color: Color) -> void:
+static func clods(parent: Node3D, where: Vector3, dirt: Color) -> void:
 	var burst := _make(26, 1.1, _shape("clod", func(shape: MeshMaker) -> void:
-		shape.use(Surface.DIRT, color).ball(Vector3.ZERO, Vector3.ONE * 0.1, 7, 0.25)), MeshMaker.SOLID)
+		shape.use(Surface.DIRT, dirt).ball(Vector3.ZERO, Vector3.ONE * 0.1, 7, 0.25)), MeshMaker.SOLID)
 	burst.explosiveness = 0.55
 	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	burst.emission_sphere_radius = 0.35
@@ -145,7 +145,7 @@ static func clods(parent: Node3D, where: Vector3, color: Color) -> void:
 	burst.gravity = Vector3.DOWN * 11.0
 	burst.scale_amount_min = 0.35
 	burst._play(parent, where)
-	dust(parent, where, color, 0.5)
+	dust(parent, where, dirt, 0.5)
 
 
 ## Gold thrown up out of a chest.

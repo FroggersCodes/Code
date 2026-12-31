@@ -193,7 +193,3 @@ func tumble(delta: float, floor_at: Callable) -> void:
 		var here := _pieces[i] if parent < 0 else _pieces[parent].affine_inverse() * _pieces[i]
 		set_bone_pose_position(i, here.origin)
 		set_bone_pose_rotation(i, here.basis.get_rotation_quaternion())
-
-
-func is_in_pieces() -> bool:
-	return not _pieces.is_empty()

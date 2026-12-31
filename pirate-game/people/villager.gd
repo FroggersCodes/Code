@@ -105,9 +105,10 @@ func _go_somewhere() -> void:
 		var door: Vector3 = village.doors.pick_random()
 		_walk_to(door, door + (door - village.center))
 	else:
+		@warning_ignore("integer_division")
 		var i := randi_range(0, village.stops.size() / 2 - 1) * 2
-		var spot := village.stops[i] + Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
-		_walk_to(spot if village.is_open_way(village.stops[i], spot) else village.stops[i], village.stops[i + 1])
+		var near := village.stops[i] + Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
+		_walk_to(near if village.is_open_way(village.stops[i], near) else village.stops[i], village.stops[i + 1])
 
 
 func _walk_to(goal: Vector3, facing: Vector3) -> void:

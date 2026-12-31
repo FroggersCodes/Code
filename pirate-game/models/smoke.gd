@@ -11,7 +11,7 @@ var _rise := 1.0
 
 
 ## `size` is how wide a puff gets, in metres. `rise` is how fast it goes up.
-static func make(size: float, rise: float, seconds: float, puffs: int, color: Color) -> Smoke:
+static func make(size: float, rise: float, seconds: float, puffs: int, tint: Color) -> Smoke:
 	var smoke := Smoke.new()
 	smoke.mesh = square()
 	smoke.material_override = PUFF
@@ -35,7 +35,7 @@ static func make(size: float, rise: float, seconds: float, puffs: int, color: Co
 	smoke.scale_amount_curve.add_point(Vector2(1.0, 1.0))
 	smoke.color_ramp = Gradient.new()
 	smoke.color_ramp.offsets = PackedFloat32Array([0.0, 0.14, 1.0])
-	smoke.color_ramp.colors = PackedColorArray([Color(color, 0.0), Color(color, 0.62), Color(color.lightened(0.3), 0.0)])
+	smoke.color_ramp.colors = PackedColorArray([Color(tint, 0.0), Color(tint, 0.62), Color(tint.lightened(0.3), 0.0)])
 	return smoke
 
 

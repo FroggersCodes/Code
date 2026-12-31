@@ -53,13 +53,13 @@ static func guard(figure: Figure, stride: float, way: Vector2, speed: float, tim
 
 
 static func _stance(figure: Figure, stride: float, way: Vector2, speed: float) -> void:
-	var swing := clampf(speed * 0.14, 0.0, 0.5)
+	var stretch := clampf(speed * 0.14, 0.0, 0.5)
 	for i in 2:
 		var turn := stride + i * PI
-		var step := swing * sin(turn)
+		var step := stretch * sin(turn)
 		var leg := Joint.LEG_L if i == 0 else Joint.LEG_R
 		figure.bend(leg, (0.4 if i == 0 else 0.0) + step * way.y, 0.0, (-0.1 if i == 0 else 0.13) + step * way.x)
-		figure.bend(leg + 1, -0.42 - 1.6 * swing * maxf(cos(turn), 0.0))
+		figure.bend(leg + 1, -0.42 - 1.6 * stretch * maxf(cos(turn), 0.0))
 
 
 ## `done` goes from 0 to 2.

@@ -4,6 +4,8 @@ extends Village
 ## A farming village: thatched cottages beside a lane that winds up one big green hill, fields
 ## of wheat and pumpkins, a barn, and a windmill at the top.
 
+@warning_ignore_start("integer_division")
+
 const COB: Array[Color] = [Color("dcc69a"), Color("d3b382"), Color("e3d3b4"), Color("cda57c")]
 const PAINTS: Array[Color] = [Color("5d7f4a"), Color("9c4d30"), Color("c79a45"), Color("41707a")]
 const THATCH := Color("988560")

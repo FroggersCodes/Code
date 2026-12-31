@@ -70,7 +70,7 @@ func refresh() -> void:
 			_treasures.erase(treasure)
 			treasure.queue_free()
 	for scroll in _captain.scrolls:
-		if _treasures.any(func(treasure: Treasure) -> bool: return treasure.scroll == scroll):
+		if _treasures.any(func(marked: Treasure) -> bool: return marked.scroll == scroll):
 			continue
 		var island := _world.island_named(scroll.island)
 		var treasure := Treasure.new()

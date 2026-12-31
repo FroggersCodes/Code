@@ -137,8 +137,8 @@ func _add_shrouds(t: float, nest: Vector3, thick: float) -> void:
 			_details.use(Surface.IRON, HullMaker.IRON).spar(foot - Vector3.UP * 0.2, strap, 0.016, 0.016, 4)
 		var middle := t - 0.012 - (COUNT - 1) * 0.5 * gap
 		var shelf := _shape.side(middle, _shape.deck_y(middle) + 0.62)
-		var out := _shape.out(middle, _shape.deck_y(middle))
-		_solid.place = Transform3D(Basis(Vector3.UP, atan2(out.x * side, out.z)), shelf * Vector3(side, 1, 1))
+		var facing := _shape.out(middle, _shape.deck_y(middle))
+		_solid.place = Transform3D(Basis(Vector3.UP, atan2(facing.x * side, facing.z)), shelf * Vector3(side, 1, 1))
 		_solid.use(Surface.WOOD, _paint.dark).box(Vector3(0.0, 0.0, 0.1), Vector3(0.42 * COUNT + 0.2, 0.07, 0.26))
 		_solid.place = Transform3D.IDENTITY
 		var climb := nest.y - feet[0].y

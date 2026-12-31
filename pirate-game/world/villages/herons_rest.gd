@@ -239,6 +239,7 @@ func _string(from: Vector3, to: Vector3) -> void:
 	_model.use(Surface.ROPE, Buildings.ROPE).tube(rope, radii, 5)
 	for i: int in [2, 4, 6]:
 		_details.place = Transform3D(Basis.IDENTITY, rope[i])
+		@warning_ignore("integer_division")
 		_paper_lantern(PAINTS[(i / 2 + int(from.z)) % PAINTS.size()])
 	_details.place = Transform3D.IDENTITY
 

@@ -81,7 +81,7 @@ func update(eye: Vector3, clock_runs: bool, delta: float) -> void:
 		_run_storms(eye, delta)
 	_blow(delta)
 	lightning.update(delta)
-	_paint(eye, delta)
+	_paint(delta)
 
 
 func is_day() -> bool:
@@ -144,7 +144,7 @@ func _run_storms(eye: Vector3, delta: float) -> void:
 
 # --- Light and colour -----------------------------------------------------------------
 
-func _paint(eye: Vector3, delta: float) -> void:
+func _paint(delta: float) -> void:
 	var sun_direction := _path_across_the_sky(inverse_lerp(SUNRISE, SUNSET, hour))
 	var moon_hour := fposmod(hour - SUNSET, 24.0)
 	var moon_direction := _path_across_the_sky(moon_hour / (24.0 - SUNSET + SUNRISE))
@@ -226,13 +226,13 @@ static func _real(color: Color) -> Vector3:
 
 ## The amount of light that ends up as this colour on screen: film() in the shaders, backwards.
 static func _off_film(color: Color) -> Vector3:
-	var light := _real(color)
+	var amount := _real(color)
 	for i in 3:
-		var y := clampf(light[i], 0.0, 0.94)
+		var y := clampf(amount[i], 0.0, 0.94)
 		var a := 2.51 - 2.43 * y
 		var b := 0.59 * y - 0.03
-		light[i] = (b + sqrt(b * b + 4.0 * a * 0.14 * y)) / (2.0 * a) / 0.47
-	return light
+		amount[i] = (b + sqrt(b * b + 4.0 * a * 0.14 * y)) / (2.0 * a) / 0.47
+	return amount
 
 
 ## Rises in the east, passes over the south, and sets in the west. `share` goes from 0 to 1.

@@ -24,10 +24,6 @@ func set_up(captain: Captain) -> void:
 	_captain = captain
 
 
-func reset() -> void:
-	_loading = {-1.0: 0.0, 1.0: 0.0}
-
-
 func update(player: Player, ship: Ship, enemies: Array[Ship], battle: Battle, hud: Hud, delta: float) -> void:
 	for side in _loading:
 		if _loading[side] > 0.0:
