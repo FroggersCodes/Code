@@ -1272,6 +1272,7 @@ func _aim_at(guardian: Guardian) -> void:
 ## Steers for a place at full sail, going around islands and rocks.
 func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 	_hold("move_forward", true)
+	var backing_off := 0 # frames left of getting away from a beach
 	for i in int(seconds * 30.0):
 		var ship: Ship = main.player.ship
 		if World.flat_distance(ship.position, goal) < close:
@@ -1281,10 +1282,23 @@ func _sail_to(goal: Vector3, close: float, seconds: float) -> bool:
 		# Too close to turn that sharply? Sail on a bit before coming round.
 		if World.flat_distance(ship.position, next) < 45.0 and absf(ship.forward().signed_angle_to(next - ship.position, Vector3.DOWN)) > 0.8:
 			next = ship.position + ship.forward() * 50.0
+		if i > 90 and ship.speed < 0.5 and backing_off == 0:
+			backing_off = 300
+		if backing_off > 0:
+			backing_off -= 1
+			next = ship.position + (ship.position - _closest_island(ship.position).position).normalized() * 80.0
 		_steer(next)
 		await process_frame
 	_release_keys()
 	return false
+
+
+func _closest_island(from: Vector3) -> Island:
+	var closest: Island = main.world.islands[0]
+	for island: Island in main.world.islands:
+		if World.flat_distance(from, island.position) - island.radius < World.flat_distance(from, closest.position) - closest.radius:
+			closest = island
+	return closest
 
 
 func _steer(goal: Vector3) -> void:
