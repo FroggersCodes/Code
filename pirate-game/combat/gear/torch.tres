@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/torch.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Torch"
+note = "Lights the way, and skeletons burn"
+item = 3
+icon = ExtResource("2")
+damage = 6.0
+reach = 2.5
+seconds = 0.7
+knock = 0.6
+burns = true

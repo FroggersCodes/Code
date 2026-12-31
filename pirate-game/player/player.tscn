@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://da57ibhn14ecq"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1"]
+[ext_resource type="Script" path="res://player/hands.gd" id="2"]
 
 [sub_resource type="CapsuleShape3D" id="body"]
 radius = 0.35
@@ -18,9 +19,8 @@ shape = SubResource("body")
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 fov = 72.0
-near = 0.08
+near = 0.06
 far = 3000.0
 
-[node name="Shovel" type="MeshInstance3D" parent="Camera"]
-visible = false
-cast_shadow = 0
+[node name="Hands" type="Node3D" parent="Camera"]
+script = ExtResource("2")

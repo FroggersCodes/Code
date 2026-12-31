@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/pistol.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Flintlock pistol"
+note = "One good shot, then reload"
+item = 6
+icon = ExtResource("2")
+price = 160
+damage = 45.0
+knock = 2.0
+balls = 1
+spread = 0.5
+reload = 2.6

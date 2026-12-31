@@ -8,6 +8,8 @@ const MOORING_RANGE := 45.0
 const MOORING_SPEED := 6.5
 
 @export var first_ship: ShipType
+## What a new captain can hold.
+@export var first_gear: Array[Gear] = []
 ## Where your progress is kept.
 @export var save_file := "user://captain.tres"
 ## Hull lost when you hit a rock or a ship, for every metre per second you were going.
@@ -38,6 +40,7 @@ var _held := 0.0 # seconds you've held E
 @onready var discoveries: Discoveries = $Discoveries
 @onready var battle: Battle = $Battle
 @onready var gunner: Gunner = $Gunner
+@onready var fighter: Fighter = $Fighter
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
 @onready var merchants: Merchants = $Merchants
 @onready var folk: Folk = $Folk
@@ -46,20 +49,25 @@ var _held := 0.0 # seconds you've held E
 @onready var player: Player = $Player
 @onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: Hud = $UI/Hud
+@onready var item_wheel: ItemWheel = $UI/ItemWheel
 @onready var spawn_menu: SpawnMenu = $UI/SpawnMenu
 @onready var market: Market = $UI/Market
 @onready var map_shop: MapShop = $UI/MapShop
+@onready var armory: Armory = $UI/Armory
 @onready var shipyard: Shipyard = $UI/Shipyard
+@onready var shops: Array[Shop] = [market, map_shop, armory, shipyard]
 @onready var pause_menu: PauseMenu = $UI/PauseMenu
 @onready var map_screen: MapScreen = $UI/MapScreen
 @onready var curtain: ColorRect = $UI/Curtain
 
 
 func _ready() -> void:
-	captain = Captain.load_or_start(save_file, first_ship)
+	captain = Captain.load_or_start(save_file, first_ship, first_gear)
 	ocean.surround(world)
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)
+	fighter.set_up(player, captain, hud)
+	item_wheel.set_up(fighter.everything, captain)
 	discoveries.set_up(world, player, hud, captain)
 	skeletons.set_up(world, weather)
 	merchants.set_up(world, weather)
@@ -74,8 +82,11 @@ func _ready() -> void:
 	for village in villages():
 		_add_shop(village, village.trader_spot, "Talk to the trader", _open_market.bind(village))
 		_add_shop(village, village.map_spot, "Talk to the map seller", _open_map_shop)
+		_add_shop(village, village.smith_spot, "Talk to the smith", _open_armory)
 		_add_shop(village, village.shipwright_spot, "Talk to the shipwright", _open_shipyard.bind(village))
 
+	item_wheel.picked.connect(fighter.take)
+	item_wheel.swapped.connect(fighter.swap)
 	flotsam.taken.connect(_on_loot_taken)
 	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
@@ -91,7 +102,7 @@ func _ready() -> void:
 	spawn_menu.spawned.connect(spawn_at)
 	shipyard.ship_changed.connect(_refit)
 	map_shop.changed.connect(discoveries.refresh)
-	for shop: Shop in [market, map_shop, shipyard]:
+	for shop in shops:
 		shop.changed.connect(_save)
 		shop.closed.connect(_resume_playing)
 	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
@@ -127,9 +138,15 @@ func _connect_sounds() -> void:
 	player.splashed.connect(func() -> void: sounds.play("splash"))
 	player.dug.connect(func() -> void: sounds.play("dig"))
 	player.footstep.connect(_on_footstep)
+	item_wheel.moved.connect(func() -> void: sounds.play("click", 0.5, 1.4))
+	fighter.changed.connect(func() -> void: sounds.play("equip"))
+	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
+	fighter.shot.connect(func(gun: Gear) -> void: sounds.play("blast" if gun.balls > 1 else "pistol"))
+	fighter.thudded.connect(func(where: Vector3) -> void: sounds.play_at("thud", where))
 	for local: Local in folk.everyone():
-		if local.person.kind == Person.Kind.SHIPWRIGHT:
-			local.person.struck.connect(func() -> void: sounds.play_at("hammer", local.global_position + Vector3.UP))
+		if local.person.kind in [Person.Kind.SHIPWRIGHT, Person.Kind.SMITH]:
+			var title := "hammer" if local.person.kind == Person.Kind.SHIPWRIGHT else "anvil"
+			local.person.struck.connect(func() -> void: sounds.play_at(title, local.global_position + Vector3.UP))
 
 
 func _on_footstep() -> void:
@@ -193,6 +210,7 @@ func _process(delta: float) -> void:
 		if player.is_aboard():
 			ship.make_way(ship.to_local(player.global_position), delta)
 		gunner.update(player, ship, skeletons.ships(), battle, hud, delta)
+		fighter.update(_spot != null and _spot.shovel, delta)
 		discoveries.update(delta)
 		folk.update(player, delta)
 		wildlife.update(player, ship, ocean, delta)
@@ -200,6 +218,7 @@ func _process(delta: float) -> void:
 		_update_hud()
 		if ship.hull <= 0.0:
 			_go_down()
+	item_wheel.allowed = state == State.PLAYING and not player.frozen
 	if menu_camera.current:
 		_circle_ship(delta)
 	var hunter := skeletons.hunter(ship)
@@ -220,9 +239,10 @@ func _process(delta: float) -> void:
 func open_spawn_menu(news := "") -> void:
 	state = State.CHOOSING
 	hud.hide()
-	for shop: Shop in [market, map_shop, shipyard]:
+	for shop in shops:
 		shop.hide()
 	pause_menu.allowed = false
+	player.hide()
 	flotsam.clear()
 	menu_camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -238,13 +258,14 @@ func spawn_at(village: Village) -> void:
 	spawn_menu.hide()
 	state = State.PLAYING
 	_tie_up(village)
+	player.show()
 	player.frozen = false
 	player.camera.make_current()
 	pause_menu.allowed = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.begin()
 	hud.say(village.island.display_name, Hud.GOLD, 3.0)
-	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map.\nThe map seller in the village knows where treasure is buried.", 12.0)
+	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nThe map seller in the village knows where treasure is buried.", 16.0)
 
 
 ## Puts the ship in its berth and you on the pier next to it.
@@ -400,6 +421,7 @@ func _go_down() -> void:
 	sounds.play("sinking")
 	battle.clear()
 	hud.hide()
+	player.hide()
 	pause_menu.allowed = false
 	menu_camera.make_current()
 	_orbit = ship.heading + 2.4
@@ -438,7 +460,9 @@ func _update_action(delta: float) -> void:
 		before.held.emit(0.0) # you walked away
 	if _spot and _spot.hold > 0.0:
 		var spot := _spot
-		_held = _held + delta if Input.is_action_pressed("use") and before == spot else 0.0
+		# With a shovel in your hands, clicking digs as well.
+		var pressed := Input.is_action_pressed("use") or spot.shovel and fighter.is_holding(Outfit.Item.SHOVEL) and Input.is_action_pressed("fire")
+		_held = _held + delta if pressed and before == spot else 0.0
 		spot.held.emit(minf(_held / spot.hold, 1.0))
 		player.digging = spot.shovel and _held > 0.0
 		hud.offer(text, _held / spot.hold)
@@ -557,6 +581,11 @@ func _open_market(village: Village) -> void:
 func _open_map_shop() -> void:
 	_stop_for_a_shop()
 	map_shop.open(captain, world)
+
+
+func _open_armory() -> void:
+	_stop_for_a_shop()
+	armory.open(captain, fighter.everything)
 
 
 func _open_shipyard(village: Village) -> void:

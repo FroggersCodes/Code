@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "treasure", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
+		"voyage", "trading", "gear", "treasure", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
 
 var main: Node
 var failures := 0
@@ -215,6 +215,75 @@ func trading() -> void:
 	await _start("trading", true)
 	captain = main.captain
 	_check(captain.gold == 350 and captain.ship == brig and captain.upgrades.hull == 1 and captain.scrolls.size() == 2, "everything is there when you come back")
+
+
+## Chooses things from the wheel, buys some from the smith, then swings and shoots them.
+func gear() -> void:
+	var village: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(village)
+	await _wait(5)
+	var captain: Captain = main.captain
+	var hands: Hands = main.player.hands
+	_check(captain.gear.size() == 3 and captain.in_hand == null and not hands.visible, "you start with three things and empty hands")
+	var yaw: float = main.player.yaw
+	await _choose(0)
+	_check(captain.in_hand.title == "Cutlass" and hands.visible, "the wheel gets your cutlass out")
+	_check(main.player.yaw == yaw, "you don't look around while you're choosing")
+	await _choose(1)
+	_check(captain.in_hand.title == "Torch" and hands.has_torch() and hands._torch.is_visible_in_tree(), "the torch is lit")
+	await _tap("items")
+	await _wait(20)
+	_check(captain.in_hand.title == "Cutlass" and not hands._torch.visible, "a tap of Q swaps back")
+	await _choose(4)
+	_check(captain.in_hand.title == "Cutlass", "you can't choose a pistol you don't have")
+	await _choose(7)
+	_check(captain.in_hand == null and not hands.visible, "you can put everything away")
+	_check(Engine.time_scale == 1.0, "time goes back to normal")
+
+	captain.gold = 90 + 160 + 320 + 5
+	await _go_to(village, village.smith_spot * Vector3(0, 0, 2.3))
+	_check(await _press_for("Talk to the smith"), "you can talk to the smith")
+	for button: Button in main.armory.get_node("%Wares").find_children("*", "Button", true, false):
+		if not button.disabled:
+			button.pressed.emit()
+	for i in 2: # the list is made again every time you buy something
+		for button: Button in main.armory.get_node("%Wares").find_children("*", "Button", true, false):
+			if not button.disabled:
+				button.pressed.emit()
+				break
+	_check(captain.gold == 5 and captain.gear.size() == 6, "the smith sells an axe, a pistol and a blunderbuss (%d gold left)" % captain.gold)
+	main.armory.leave()
+	_stand_in(village)
+	await _wait(5)
+
+	var hits := [0]
+	hands.struck.connect(func() -> void: hits[0] += 1)
+	await _choose(3)
+	_check(captain.in_hand.title == "Boarding axe", "you can hold what you bought")
+	_hold("fire", true)
+	await _wait(3)
+	_hold("fire", false)
+	_check(hands.is_swinging(), "clicking swings it")
+	await _wait(40)
+	_check(hits[0] == 1 and not hands.is_swinging(), "one click is one swing")
+	_hold("block", true)
+	await _wait(5)
+	_check(hands.is_blocking, "right click blocks")
+	_hold("block", false)
+	for i: int in [4, 5]:
+		await _choose(i)
+		await _tap("fire")
+		_check(hands.reloading > 0.0, "the %s fires" % captain.in_hand.title.to_lower())
+		var left := hands.reloading
+		await _tap("fire")
+		_check(hands.reloading < left, "you can't fire again until it's loaded")
+		_check(await _until(hands.can_fire, 5.0), "it gets loaded again")
+	_check_heard(["equip", "swing", "pistol", "blast", "anvil"])
+
+	main._save()
+	main.free()
+	await _start("gear", true)
+	_check(main.captain.gear.size() == 6 and main.fighter.gear.title == "Blunderbuss", "your weapons are there when you come back")
 
 
 ## Follows a scroll and digs up the treasure, on every island that can have one.
@@ -656,6 +725,19 @@ func _steer(goal: Vector3) -> void:
 	_hold("move_left", angle < -0.08)
 
 
+## Holds Q, pushes the mouse towards something on the wheel, and lets go.
+func _choose(slot: int) -> void:
+	_hold("items", true)
+	await _wait(12)
+	var push := InputEventMouseMotion.new()
+	push.screen_relative = Vector2.from_angle(TAU * slot / (main.fighter.everything.size() + 1) - PI * 0.5) * 60.0
+	Input.parse_input_event(push)
+	await _wait(3)
+	_check(main.item_wheel.visible and Engine.time_scale < 0.5, "the wheel opens and time slows down")
+	_hold("items", false)
+	await _wait(25)
+
+
 ## Waits for the screen to offer something, then presses E.
 func _press_for(offer: String, seconds := 2.0) -> bool:
 	for i in int(seconds * 30.0):
@@ -691,7 +773,7 @@ func _hold(action: String, pressed: bool) -> void:
 
 
 func _release_keys() -> void:
-	for action: String in ["move_forward", "move_back", "move_left", "move_right", "jump", "run", "use", "fire"]:
+	for action: String in ["move_forward", "move_back", "move_left", "move_right", "jump", "run", "use", "fire", "block", "items"]:
 		Input.action_release(action)
 
 

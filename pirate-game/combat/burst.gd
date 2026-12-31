@@ -5,23 +5,23 @@ extends CPUParticles3D
 static var _shapes: Dictionary[String, Mesh] = {}
 
 
-## Cannon smoke, blown along `direction`.
-static func smoke(parent: Node3D, where: Vector3, direction: Vector3) -> void:
-	var burst := _make(18, 2.4, Smoke.square(), Smoke.PUFF)
+## Gun smoke, blown along `direction`. `size` 1 is a cannon.
+static func smoke(parent: Node3D, where: Vector3, direction: Vector3, size := 1.0) -> void:
+	var burst := _make(18, 2.4 * sqrt(size), Smoke.square(), Smoke.PUFF)
 	burst.direction = direction
 	burst.spread = 16.0
-	burst.initial_velocity_min = 2.0
-	burst.initial_velocity_max = 11.0
+	burst.initial_velocity_min = 2.0 * size
+	burst.initial_velocity_max = 11.0 * sqrt(size)
 	burst.damping_min = 5.0
 	burst.damping_max = 8.0
 	burst.gravity = Vector3(0.6, 0.5, 0.2)
-	burst._grow(0.6, 4.6)
+	burst._grow(0.6 * size, 4.6 * size)
 	burst._fade([Color(1.0, 0.8, 0.45, 0.95), Color(0.82, 0.82, 0.8, 0.55), Color(0.85, 0.86, 0.87, 0.0)], [0.0, 0.08, 1.0])
 	burst._play(parent, where)
 	var flash := OmniLight3D.new()
 	flash.light_color = Color("ffb050")
 	flash.light_energy = 4.0
-	flash.omni_range = 12.0
+	flash.omni_range = 12.0 * sqrt(size)
 	burst.add_child(flash)
 	burst.create_tween().tween_property(flash, "light_energy", 0.0, 0.18)
 
@@ -70,16 +70,16 @@ static func splinters(parent: Node3D, where: Vector3, out: Vector3) -> void:
 
 
 ## A cloud of dust or dirt.
-static func dust(parent: Node3D, where: Vector3, color: Color) -> void:
+static func dust(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> void:
 	var burst := _make(14, 1.4, Smoke.square(), Smoke.PUFF)
 	burst.direction = Vector3.UP
 	burst.spread = 60.0
-	burst.initial_velocity_min = 1.0
-	burst.initial_velocity_max = 4.5
+	burst.initial_velocity_min = 1.0 * size
+	burst.initial_velocity_max = 4.5 * size
 	burst.damping_min = 2.0
 	burst.damping_max = 3.0
 	burst.gravity = Vector3.ZERO
-	burst._grow(0.5, 2.6)
+	burst._grow(0.5 * size, 2.6 * size)
 	burst._fade([Color(color, 0.85), Color(color, 0.0)], [0.0, 1.0])
 	burst._play(parent, where)
 

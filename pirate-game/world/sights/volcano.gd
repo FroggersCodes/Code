@@ -25,7 +25,7 @@ func _build() -> void:
 	lava.position.y = _surface
 	_add(lava, "Lava")
 	var light := OmniLight3D.new()
-	light.light_color = Color("ff6a2a")
+	light.light_color = Color("ff9040")
 	light.light_energy = 3.0
 	light.omni_range = 30.0
 	light.position.y = _surface + 5.0

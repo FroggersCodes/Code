@@ -49,10 +49,7 @@ static func hold(model: MeshMaker, item: Outfit.Item) -> void:
 	model.bones_by = Callable()
 	model.bone = Joint.HAND_R
 	model.place = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Figure.SPOTS[Joint.HAND_R] + Figure.GRIP)
-	match item:
-		Outfit.Item.HAMMER:
-			model.use(Surface.WOOD, Color("8f6b45")).spar(Vector3(0.0, -0.1, 0.0), Vector3(0.0, 0.27, 0.0), 0.015, 0.013)
-			model.use(Surface.IRON, Color("5a5f66")).box(Vector3(0.0, 0.27, 0.0), Vector3(0.05, 0.055, 0.15), 0.008)
+	ItemMaker.draw(model, item)
 	model.place = Transform3D.IDENTITY
 
 
@@ -280,14 +277,16 @@ static func _draw_arm(model: MeshMaker, look: Outfit, side: float, is_gripping: 
 	model.place = Transform3D.IDENTITY
 
 
-## A hand that hangs down from the brush, which goes at the wrist. The palm faces inwards.
-static func draw_hand(model: MeshMaker, color: Color, side: float, is_gripping: bool) -> void:
+## A hand that hangs down from the wrist. The palm faces inwards. Hands you see close up need
+## fingers with more `sides`.
+static func draw_hand(model: MeshMaker, color: Color, side: float, is_gripping: bool, sides := 7) -> void:
 	model.use(Surface.SKIN, color)
 	var palm: Array[PackedVector3Array] = []
 	for at: Vector4 in [Vector4(0.012, 0.022, 0.029, 0.0), Vector4(-0.015, 0.019, 0.032, 0.0), Vector4(-0.04, 0.0185, 0.04, -0.002), Vector4(-0.07, 0.018, 0.043, 0.0), Vector4(-0.092, 0.0155, 0.042, 0.001), Vector4(-0.1, 0.009, 0.036, 0.002)]:
-		palm.append(ring(Vector3(0.0, at.x, at.w), Vector2(at.y, at.z), 10, 2.4))
+		palm.append(ring(Vector3(0.0, at.x, at.w), Vector2(at.y, at.z), sides + 3, 2.4))
 	model.shell(palm)
 	var inwards := Vector3(-side, 0.0, 0.0)
+	model.ball(inwards * 0.009 + Vector3(0.0, -0.046, -0.024), Vector3(0.036, 0.074, 0.04), sides + 3) # the thick part under the thumb
 	for i in 4:
 		var knuckle := Vector3(0.0, -0.092, -0.031 + i * 0.0205)
 		var long: float = [0.92, 1.0, 0.95, 0.76][i]
@@ -295,11 +294,18 @@ static func draw_hand(model: MeshMaker, color: Color, side: float, is_gripping: 
 		if is_gripping:
 			path = PackedVector3Array([knuckle + Vector3(0, 0.012, 0), knuckle + inwards * 0.012 + Vector3(0.0, -0.02, 0.0), knuckle + inwards * 0.043 + Vector3(0.0, -0.016, 0.0), knuckle + inwards * 0.052 + Vector3(0.0, 0.012, 0.0), knuckle + inwards * 0.034 + Vector3(0.0, 0.024, 0.0)])
 		var radii := PackedFloat32Array([0.0108, 0.0102, 0.0095, 0.0062]) if not is_gripping else PackedFloat32Array([0.011, 0.011, 0.0105, 0.0095, 0.007])
-		model.tube(path, radii, 7)
+		model.tube(path, radii, sides)
+		if sides > 7:
+			model.ball(knuckle - inwards * 0.003 + Vector3(0.0, -0.002, 0.0), Vector3(0.025, 0.027, 0.0225), sides)
 	var thumb := PackedVector3Array([Vector3(0.0, -0.022, -0.026), inwards * 0.006 + Vector3(0.0, -0.05, -0.053), inwards * 0.013 + Vector3(0.0, -0.079, -0.062), inwards * 0.018 + Vector3(0.0, -0.1, -0.06)])
 	if is_gripping:
 		thumb = PackedVector3Array([Vector3(0.0, -0.022, -0.026), inwards * 0.018 + Vector3(0.0, -0.045, -0.046), inwards * 0.044 + Vector3(0.0, -0.064, -0.045), inwards * 0.056 + Vector3(0.0, -0.088, -0.034)])
-	model.tube(thumb, PackedFloat32Array([0.016, 0.0145, 0.0115, 0.0075]), 7)
+	model.tube(thumb, PackedFloat32Array([0.015, 0.0145, 0.0115, 0.0075]), sides)
+	model.ball(thumb[0], Vector3(0.031, 0.034, 0.031), sides)
+	if sides > 7: # you only see its nail up close
+		var way := (thumb[3] - thumb[2]).normalized()
+		var out := (inwards * 0.4 + Vector3(0.0, 0.0, -1.0)).slide(way).normalized()
+		model.use(Surface.SKIN, color.lerp(Color("f0d5c4"), 0.6)).ball(thumb[3] - way * 0.004 + out * 0.0055, Vector3(0.011, 0.016, 0.009), 10)
 
 
 static func _draw_waist(model: MeshMaker, look: Outfit) -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## number always gives the same person.
 
 enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON }
-enum Item { NONE, HAMMER } # what they're holding
+enum Item { NONE, HAMMER, SHOVEL, TORCH, CUTLASS, AXE, PISTOL, BLUNDERBUSS, DEAD_MANS_BLADE, RUSTY_CUTLASS, BONE_CLUB } # what they're holding
 enum Face { BROAD, FINE, OLD }
 enum Hair { SHORT, LONG, TIED, BUN, SHAGGY, BALD }
 enum Beard { NONE, STUBBLE, MOUSTACHE, GOATEE, FULL, LONG }

@@ -17,6 +17,8 @@ const GRAVITY := 15.0
 const EYES := 1.65
 const FLOAT_DEPTH := 1.4 # how deep your feet hang when you swim
 const BODY := 0.35
+const FOV := 72.0
+const AIMING_FOV := 58.0
 
 ## Degrees turned per pixel of mouse movement.
 @export var sensitivity := 0.12
@@ -38,25 +40,17 @@ var _deck := Vector3.ZERO # your feet, in the ship's own space
 var _pace := Vector3.ZERO # how fast you're walking on deck
 var _shake := 0.0
 var _stride := 0.0
-var _swing := 0.0
+var _speed_now := 0.0 # how fast your feet are moving
+var _kick := 0.0 # degrees a gun has thrown your aim up
 
 @onready var camera: Camera3D = $Camera
-@onready var _shovel: MeshInstance3D = $Camera/Shovel
-
-
-func _ready() -> void:
-	var shovel := LowPoly.new() # the tip of the blade is at the middle and the handle comes towards you
-	const STEEL := Color("8b9298")
-	shovel.triangle(Vector3(-0.11, 0.0, 0.1), Vector3(0.11, 0.0, 0.1), Vector3.ZERO, STEEL, Vector3.UP)
-	shovel.box(Vector3(0.0, 0.0, 0.22), Vector3(0.22, 0.02, 0.24), STEEL)
-	shovel.spar(Vector3(0.0, 0.01, 0.3), Vector3(0.0, 0.03, 1.3), 0.02, 0.02, Color("93704a"), 7)
-	_shovel.mesh = shovel.build()
-	_shovel.material_override = LowPoly.PAINT
+@onready var hands: Hands = $Camera/Hands
 
 
 func set_up(ship: Ship, ocean: Ocean) -> void:
 	_ship = ship
 	_ocean = ocean
+	hands.dug.connect(dug.emit)
 
 
 func is_aboard() -> bool:
@@ -109,6 +103,11 @@ func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
+## Throws your aim up by some degrees for a moment.
+func kick(degrees: float) -> void:
+	_kick = degrees
+
+
 ## The direction you're looking in the world.
 func look_direction() -> Vector3:
 	return -camera.global_basis.z
@@ -122,9 +121,12 @@ func update(delta: float) -> void:
 		Mode.FOOT: _walk(delta)
 	_shake = move_toward(_shake, 0.0, delta * 1.6)
 	var jolt := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake * 1.6
-	camera.rotation_degrees = Vector3(pitch, 0.0, 0.0) + jolt
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * delta))
+	camera.rotation_degrees = Vector3(pitch + _kick, 0.0, 0.0) + jolt
 	camera.position = Vector3(0.0, EYES + 0.045 * sin(_stride * TAU), 0.0)
-	_swing_shovel(delta)
+	camera.fov = lerpf(camera.fov, AIMING_FOV if hands.is_aiming else FOV, 1.0 - exp(-12.0 * delta))
+	hands.is_digging = digging
+	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode != Mode.WHEEL and not swimming and not frozen, delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -146,6 +148,8 @@ func _wants_jump() -> bool:
 
 
 func _speed() -> float:
+	if hands.is_blocking or hands.is_aiming:
+		return WALK * 0.55
 	return RUN if Input.is_action_pressed("run") else WALK
 
 
@@ -240,22 +244,9 @@ func _bump_into_ship() -> void:
 	position += Vector3(away.x, 0.0, away.z).normalized() * gap
 
 
-func _swing_shovel(delta: float) -> void:
-	_shovel.visible = digging
-	if not digging:
-		_swing = 0.95
-		return
-	if floorf(_swing) != floorf(_swing + delta * 1.3):
-		dug.emit()
-	_swing += delta * 1.3
-	var push := maxf(sin(_swing * TAU), 0.0) # down into the ground
-	var lift := maxf(-sin(_swing * TAU), 0.0) # and up again with some dirt
-	_shovel.position = Vector3(0.12, -0.42 - 0.12 * push + 0.16 * lift, -1.15 - 0.16 * push)
-	_shovel.rotation = Vector3(-0.3 - 0.25 * push + 0.45 * lift, 0.32, 0.0)
-
-
 ## Bobs your head and makes footsteps.
 func _step(speed: float, delta: float) -> void:
+	_speed_now = speed
 	if speed < 0.5:
 		_stride = lerpf(_stride, roundf(_stride), 1.0 - exp(-8.0 * delta))
 		return

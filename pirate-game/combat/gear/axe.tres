@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/axe.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Boarding axe"
+note = "Slow, but it hits hard"
+item = 5
+icon = ExtResource("2")
+price = 90
+damage = 30.0
+reach = 2.7
+seconds = 1.1
+knock = 2.4

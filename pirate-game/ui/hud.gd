@@ -65,6 +65,11 @@ func show_captain(captain: Captain) -> void:
 	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]
 
 
+## Shows what's in your hands, in the corner. Null for nothing.
+func show_held(gear: Gear) -> void:
+	%HeldIcon.texture = gear.icon if gear else ItemWheel.HAND
+
+
 ## Says what pressing E does right now. Pass "" to hide it. `progress` is for holding E down.
 func offer(text: String, progress := 0.0) -> void:
 	_offer.visible = text != ""

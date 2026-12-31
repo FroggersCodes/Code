@@ -43,9 +43,15 @@ func _empty(rows: Container) -> void:
 		row.queue_free()
 
 
-## A line with a name, a note and one or more buttons.
-func _add_row(rows: Container, title: String, note: String, buttons: Array[Button], dot := Color.TRANSPARENT) -> void:
+## A line with a name, a note and one or more buttons. It can start with a dot or a picture.
+func _add_row(rows: Container, title: String, note: String, buttons: Array[Button], dot := Color.TRANSPARENT, picture: Texture2D = null) -> void:
 	var row := HBoxContainer.new()
+	if picture:
+		var frame := TextureRect.new()
+		frame.texture = picture
+		frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		frame.custom_minimum_size = Vector2(56, 56)
+		row.add_child(frame)
 	if dot.a > 0.0:
 		var icon := Panel.new()
 		var look := StyleBoxFlat.new()
@@ -65,6 +71,7 @@ func _add_row(rows: Container, title: String, note: String, buttons: Array[Butto
 	note_label.add_theme_font_size_override("font_size", 16)
 	row.add_child(note_label)
 	for button in buttons:
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(button)
 	rows.add_child(row)
 

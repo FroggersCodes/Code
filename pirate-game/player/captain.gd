@@ -22,20 +22,28 @@ const HOLD_PER_LEVEL := 4
 ## Levels from 0 to 3. They stay with you when you change ships.
 @export var upgrades: Dictionary[String, int] = {"hull": 0, "sails": 0, "guns": 0, "hold": 0}
 
+@export_group("Gear")
+@export var gear: Array[Gear] = []
+## What you're holding. Null when your hands are empty.
+@export var in_hand: Gear
+
 @export_group("Carrying")
 @export var cargo: Dictionary[Good, int] = {}
 @export var scrolls: Array[Scroll] = []
 
 
-## Loads your save, or starts a new game with the given ship.
-static func load_or_start(file: String, first_ship: ShipType) -> Captain:
+## Loads your save, or starts a new game with the given ship and gear.
+static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[Gear]) -> Captain:
+	var captain: Captain
 	if ResourceLoader.exists(file):
-		var saved := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Captain
-		if saved and saved.ship:
-			return saved
-	var captain := Captain.new()
-	captain.ship = first_ship
-	captain.owned = [first_ship]
+		captain = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Captain
+	if not captain or not captain.ship:
+		captain = Captain.new()
+		captain.ship = first_ship
+		captain.owned = [first_ship]
+	for item in first_gear: # older saves don't have any
+		if item not in captain.gear:
+			captain.gear.append(item)
 	return captain
 
 
@@ -92,6 +100,13 @@ func buy_scroll(scroll: Scroll) -> void:
 func sell_scroll(scroll: Scroll) -> void:
 	scrolls.erase(scroll)
 	gold += SCROLL_REFUND
+
+
+# --- Gear -----------------------------------------------------------------------------
+
+func buy_gear(item: Gear) -> void:
+	gold -= item.price
+	gear.append(item)
 
 
 # --- Ships and upgrades ---------------------------------------------------------------

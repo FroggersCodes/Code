@@ -35,10 +35,23 @@
 [ext_resource type="Script" path="res://wildlife/wildlife.gd" id="33"]
 [ext_resource type="Script" path="res://sounds/sounds.gd" id="34"]
 [ext_resource type="Script" path="res://world/grass.gd" id="35"]
+[ext_resource type="Resource" path="res://combat/gear/cutlass.tres" id="36"]
+[ext_resource type="Resource" path="res://combat/gear/torch.tres" id="37"]
+[ext_resource type="Resource" path="res://combat/gear/shovel.tres" id="38"]
+[ext_resource type="Resource" path="res://combat/gear/axe.tres" id="39"]
+[ext_resource type="Resource" path="res://combat/gear/pistol.tres" id="40"]
+[ext_resource type="Resource" path="res://combat/gear/blunderbuss.tres" id="41"]
+[ext_resource type="Resource" path="res://combat/gear/dead_mans_blade.tres" id="42"]
+[ext_resource type="Script" path="res://combat/gear.gd" id="43"]
+[ext_resource type="Script" path="res://combat/fighter.gd" id="44"]
+[ext_resource type="Script" path="res://ui/item_wheel.gd" id="45"]
+[ext_resource type="PackedScene" path="res://ui/armory.tscn" id="46"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="47"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
 first_ship = ExtResource("14")
+first_gear = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38")])
 
 [node name="Weather" parent="." node_paths=PackedStringArray("ocean") instance=ExtResource("2")]
 ocean = NodePath("../Ocean")
@@ -73,6 +86,10 @@ script = ExtResource("21")
 
 [node name="Gunner" type="Node" parent="."]
 script = ExtResource("22")
+
+[node name="Fighter" type="Node3D" parent="."]
+script = ExtResource("44")
+everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42")])
 
 [node name="SkeletonFleet" type="Node3D" parent="."]
 script = ExtResource("23")
@@ -135,12 +152,27 @@ far = 3000.0
 [node name="Hud" parent="UI" instance=ExtResource("9")]
 visible = false
 
+[node name="ItemWheel" type="Control" parent="UI"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("47")
+script = ExtResource("45")
+
 [node name="SpawnMenu" parent="UI" instance=ExtResource("11")]
 
 [node name="Market" parent="UI" instance=ExtResource("18")]
 visible = false
 
 [node name="MapShop" parent="UI" instance=ExtResource("19")]
+visible = false
+
+[node name="Armory" parent="UI" instance=ExtResource("46")]
 visible = false
 
 [node name="Shipyard" parent="UI" instance=ExtResource("10")]

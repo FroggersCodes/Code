@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/cutlass.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Cutlass"
+note = "Quick and sharp"
+item = 4
+icon = ExtResource("2")
+damage = 14.0
+reach = 2.7
+seconds = 0.7
+knock = 1.0

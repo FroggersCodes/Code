@@ -16,6 +16,7 @@ func _init(kind := Person.Kind.VILLAGER, look := 1, pose := Person.Pose.STAND) -
 
 
 func _ready() -> void:
+	add_to_group("locals")
 	add_child(person)
 	_bubble.position.y = 2.25
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -50,6 +51,7 @@ func update(player: Player, delta: float) -> void:
 	_bubble.modulate.a = clampf(_bubble_left * 2.0, 0.0, 1.0)
 	_bubble.outline_modulate.a = 0.9 * _bubble.modulate.a
 	_bubble.visible = _bubble_left > 0.0
+	person.is_talking = _bubble_left > 1.0
 	person.is_watching = global_position.distance_to(player.global_position) < NOTICE
 	person.watching = player.camera.global_position
 

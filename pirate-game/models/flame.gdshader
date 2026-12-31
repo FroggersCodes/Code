@@ -14,7 +14,7 @@ void vertex() {
 	vec3 side = normalize(vec3(to_eye.z, 0.0, -to_eye.x) + vec3(0.0001, 0.0, 0.0));
 	vec3 up = normalize(vec3(0.0, 1.0, 0.0) + vec3(wind.x, 0.0, wind.y) * 0.12 * VERTEX.y);
 	vec3 spot = foot + side * VERTEX.x * length(MODEL_MATRIX[0].xyz) + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
-	VERTEX = (VIEW_MATRIX * vec4(spot + normalize(to_eye) * 0.12, 1.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(spot + normalize(to_eye) * 0.12 * length(MODEL_MATRIX[1].xyz), 1.0)).xyz;
 }
 
 void fragment() {

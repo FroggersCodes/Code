@@ -11,6 +11,7 @@ static var _sparks: Dictionary[Color, Mesh] = {}
 @export var size := 1.0
 @export var color := Color("ff8c2a")
 @export var has_light := true
+@export var has_sparks := true
 
 var _flames := Node3D.new()
 var _light: OmniLight3D
@@ -39,7 +40,8 @@ func _ready() -> void:
 		flame.position = spot
 		flame.scale = Vector3.ONE * (1.0 - spot.length() * 0.8)
 		_flames.add_child(flame)
-	_add_sparks()
+	if has_sparks:
+		_add_sparks()
 	if has_light:
 		_light = OmniLight3D.new()
 		_light.light_color = color.lerp(Color("ffd9a0"), 0.55)

@@ -35,8 +35,7 @@ vec3 shade(vec3 paint, vec3 normal, vec3 view, float rough, float metal, float c
 void light() {
 	vec3 color = sun_light;
 	if (!LIGHT_IS_DIRECTIONAL) {
-		float strength = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b));
-		color = real(LIGHT_COLOR / max(strength, 0.001)) * strength / PI * LAMPS;
+		color = LIGHT_COLOR / PI * LAMPS;
 	}
 	color *= ATTENUATION;
 	float rough = _finish.x;

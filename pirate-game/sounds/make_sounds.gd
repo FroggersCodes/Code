@@ -22,6 +22,7 @@ func _initialize() -> void:
 		"step_sand": _step_sand, "step_wood": _step_wood, "step_water": _step_water,
 		"coins": _coins, "pickup": _pickup, "dig": _dig, "treasure": _treasure, "paper": _paper,
 		"sizzle": _sizzle, "click": _click, "hammer": _hammer,
+		"swing": _swing, "equip": _equip, "thud": _thud, "pistol": _pistol, "blast": _blast, "anvil": _anvil,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
 	}
 	var only := OS.get_cmdline_user_args()
@@ -332,6 +333,60 @@ func _hammer() -> PackedFloat32Array:
 	var tap := _knock([190.0, 640.0, 1230.0, 2150.0], [0.08, 0.06, 0.05, 0.03], 0.2)
 	_mix(tap, _fade(_even(_muffle(_hiss(0.05), 5000.0)), 0.0004, 0.003), 0.0, 0.4)
 	return tap
+
+
+# --- On foot --------------------------------------------------------------------------
+
+## A blade going through the air.
+func _swing() -> PackedFloat32Array:
+	var air := _hiss(0.42)
+	var low := 0.0
+	var band := 0.0
+	for i in air.size():
+		var along := float(i) / air.size()
+		var bend := 2.0 * sin(PI * lerpf(500.0, 2100.0, sin(PI * along ** 0.8)) / RATE)
+		low += bend * band
+		band += bend * (air[i] - low - 0.7 * band)
+		air[i] = band * sin(PI * along) ** 2.0
+	return air
+
+
+## Leather, then a click of metal.
+func _equip() -> PackedFloat32Array:
+	var sound := _silence(0.5)
+	_mix(sound, _fade(_even(_thin(_muffle(_hiss(0.3), 2400.0), 700.0)), 0.09, 0.05), 0.0, 0.5)
+	_mix(sound, _knock([1650.0, 2900.0, 4300.0], [0.2, 0.14, 0.09], 0.3), 0.16, 0.45)
+	return sound
+
+
+## Steel hitting something that isn't a skeleton.
+func _thud() -> PackedFloat32Array:
+	var knock := _knock([150.0, 270.0, 520.0], [0.12, 0.09, 0.05], 0.35)
+	_mix(knock, _fade(_even(_muffle(_hiss(0.2), 1600.0)), 0.001, 0.025), 0.0, 0.6)
+	return knock
+
+
+func _pistol() -> PackedFloat32Array:
+	var bang := _silence(1.3)
+	_mix(bang, _fade(_even(_muffle(_hiss(0.06), 3000.0)), 0.001, 0.012), 0.0, 0.35) # the flint
+	_mix(bang, _fade(_even(_muffle(_hiss(0.3), 6500.0)), 0.0006, 0.022), 0.03, 1.6)
+	_mix(bang, _fade(_glide(230.0, 70.0, 0.5), 0.001, 0.07), 0.03, 1.8)
+	_mix(bang, _fade(_even(_muffle(_muffle(_hiss(1.2), 700.0), 900.0)), 0.004, 0.16), 0.03, 0.7)
+	return _squash(bang, 0.9)
+
+
+func _blast() -> PackedFloat32Array:
+	var bang := _silence(1.8)
+	_mix(bang, _fade(_even(_muffle(_hiss(0.4), 4800.0)), 0.0008, 0.04), 0.0, 1.7)
+	_mix(bang, _fade(_glide(165.0, 48.0, 0.9), 0.001, 0.16), 0.0, 2.2)
+	_mix(bang, _fade(_even(_muffle(_muffle(_hiss(1.7), 420.0), 600.0)), 0.004, 0.26), 0.0, 1.0)
+	return _squash(bang, 0.9)
+
+
+func _anvil() -> PackedFloat32Array:
+	var ring := _knock([1320.0, 2210.0, 3480.0, 4950.0], [1.7, 1.2, 0.7, 0.4], 1.5)
+	_mix(ring, _fade(_even(_muffle(_hiss(0.05), 6000.0)), 0.0004, 0.004), 0.0, 0.5)
+	return ring
 
 
 # --- Animals --------------------------------------------------------------------------

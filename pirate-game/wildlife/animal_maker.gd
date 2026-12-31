@@ -68,10 +68,9 @@ static func hen(model: MeshMaker) -> void:
 	const FEATHERS := Color("efe9dc")
 	const RED := Color("b8322a")
 	const LEGS := Color("d6a24a")
-	model.along = Vector3.BACK
+	model.along = Vector3.UP # feathers lie along the rows, towards the tail
 	model.use(Surface.FEATHERS, FEATHERS)
 	body(model, [Vector4(-0.2, 0.345, 0.03, 0.035), Vector4(-0.175, 0.34, 0.075, 0.08), Vector4(-0.11, 0.315, 0.112, 0.118), Vector4(-0.02, 0.3, 0.125, 0.125), Vector4(0.07, 0.305, 0.115, 0.115), Vector4(0.15, 0.335, 0.08, 0.085), Vector4(0.215, 0.375, 0.04, 0.045), Vector4(0.25, 0.4, 0.012, 0.012)], 14)
-	model.along = Vector3.UP
 	body(model, [Vector4(-0.29, 0.585, 0.012, 0.012), Vector4(-0.275, 0.585, 0.034, 0.034), Vector4(-0.24, 0.585, 0.048, 0.05), Vector4(-0.2, 0.575, 0.047, 0.055), Vector4(-0.165, 0.55, 0.04, 0.05), Vector4(-0.15, 0.545, 0.01, 0.01)], 12)
 	model.tube(PackedVector3Array([Vector3(0.0, 0.575, -0.212), Vector3(0.0, 0.5, -0.195), Vector3(0.0, 0.42, -0.165), Vector3(0.0, 0.33, -0.11)]), PackedFloat32Array([0.042, 0.05, 0.075, 0.1]), 12, false)
 	model.along = Vector3.ZERO
