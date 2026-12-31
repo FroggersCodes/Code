@@ -69,6 +69,7 @@ var _held := 0.0 # seconds you've held E
 
 func _ready() -> void:
 	captain = Captain.load_or_start(save_file, first_ship, first_gear)
+	world.check_scrolls(captain.scrolls)
 	ocean.surround(world)
 	flotsam.set_up(world)
 	player.set_up(ship, ocean)

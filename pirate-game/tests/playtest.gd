@@ -219,10 +219,16 @@ func trading() -> void:
 	_check(main.ship.type == brig and is_equal_approx(main.ship.max_hull(), 125.0) and captain.hold_size() == 18, "they change your ship")
 	main.shipyard.leave()
 
+	captain.scrolls[0].spot = Vector3(500, 0, 0) # as if someone had changed the islands since
+	captain.scrolls[1].island = "Atlantis"
+	main._save()
 	main.free()
 	await _start("trading", true)
 	captain = main.captain
 	_check(captain.gold == 350 and captain.ship == brig and captain.upgrades.hull == 1 and captain.scrolls.size() == 2, "everything is there when you come back")
+	for scroll in captain.scrolls:
+		var island: Island = main.world.island_named(scroll.island)
+		_check(island != null and island.ground(scroll.spot.x, scroll.spot.z) > 0.9, "a scroll that led nowhere leads to %s now" % scroll.island)
 
 
 ## Chooses things from the wheel, buys some from the smith, then swings and shoots them.

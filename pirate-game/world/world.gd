@@ -6,6 +6,10 @@ extends Node3D
 const SIZE := 2800.0 # metres across, including open sea around the edge
 const EDGE := 1150.0 # sail further out than this and the wind turns against you
 const SEABED_CELL := 4.0
+const DIG_ABOVE := 1.0 # treasure is buried between these heights above the sea
+const DIG_BELOW := 12.0
+const DIG_ROOM := 2.8 # this far from trees and buildings
+const DIG_STEEPEST := 0.36 # and where it's level enough to fight
 
 @export var rock_scene: PackedScene
 @export var rock_count := 70
@@ -72,17 +76,34 @@ func nearest_island(point: Vector3) -> Island:
 
 ## Hides a new treasure on an island you don't already have a scroll for.
 func bury_treasure(scrolls: Array[Scroll]) -> Scroll:
+	var scroll := Scroll.new()
+	scroll.level = Threat.pick()
+	_hide_treasure(scroll, _somewhere_new(scrolls))
+	return scroll
+
+
+## If an island has changed since you saved your game, its treasure could be in the sea or
+## under a building by now. This moves it.
+func check_scrolls(scrolls: Array[Scroll]) -> void:
+	for scroll in scrolls:
+		var island := island_named(scroll.island)
+		if not island or island.harbor:
+			_hide_treasure(scroll, _somewhere_new(scrolls))
+		elif not island.is_free(scroll.spot.x, scroll.spot.z, DIG_ABOVE, DIG_BELOW, DIG_ROOM, DIG_ROOM, DIG_STEEPEST):
+			_hide_treasure(scroll, island)
+
+
+func _somewhere_new(scrolls: Array[Scroll]) -> Island:
 	var known := scrolls.map(func(scroll: Scroll) -> String: return scroll.island)
-	var choices := islands.filter(func(island: Island) -> bool:
-		return not island.harbor and island.display_name not in known)
-	var island: Island = choices.pick_random()
+	return islands.filter(func(island: Island) -> bool:
+		return not island.harbor and island.display_name not in known).pick_random()
+
+
+func _hide_treasure(scroll: Scroll, island: Island) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = randi()
-	var scroll := Scroll.new()
 	scroll.island = island.display_name
-	scroll.spot = island.random_spot(random, 1.0, 12.0, 2.5, 2.8, 0.36) # level enough to fight on
-	scroll.level = Threat.pick()
-	return scroll
+	scroll.spot = island.random_spot(random, DIG_ABOVE, DIG_BELOW, DIG_ROOM, DIG_ROOM, DIG_STEEPEST)
 
 
 ## Pushes a ship off beaches and piers. Returns true if it touched something.

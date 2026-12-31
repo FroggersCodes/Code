@@ -159,13 +159,18 @@ func is_clear(x: float, z: float, size: float) -> bool:
 func random_spot(random: RandomNumberGenerator, lowest: float, highest: float, room := 1.0, away_from_plants := 0.0, steepest := 0.55) -> Vector3:
 	for attempt in 200:
 		var spot := Vector2.from_angle(random.randf() * TAU) * sqrt(random.randf()) * radius * 1.2
-		var height := ground(spot.x, spot.y)
-		if height < lowest or height > highest or steepness(spot.x, spot.y) > steepest or not is_clear(spot.x, spot.y, room):
-			continue
-		if away_from_plants > 0.0 and (_is_near(_trunks, spot, away_from_plants) or _is_near(_leaves, spot, away_from_plants)):
-			continue
-		return Vector3(spot.x, height, spot.y)
+		if is_free(spot.x, spot.y, lowest, highest, room, away_from_plants, steepest):
+			return on_ground(spot.x, spot.y)
 	return on_ground(0.0, 0.0)
+
+
+## True if the ground here is between two heights and not too steep, and nothing's in the way.
+func is_free(x: float, z: float, lowest: float, highest: float, room := 1.0, away_from_plants := 0.0, steepest := 0.55) -> bool:
+	var height := ground(x, z)
+	if height < lowest or height > highest or steepness(x, z) > steepest or not is_clear(x, z, room):
+		return false
+	var spot := Vector2(x, z)
+	return away_from_plants == 0.0 or not (_is_near(_trunks, spot, away_from_plants) or _is_near(_leaves, spot, away_from_plants))
 
 
 ## Where to put something so that it lies flat on the ground, measured from the middle of the
