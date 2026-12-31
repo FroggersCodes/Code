@@ -22,6 +22,8 @@ var pier_start := 0.0
 var pier_end := 0.0
 ## Where each house's front door is.
 var doors: Array[Vector3] = []
+## Which way each of them faces. The first one is the inn.
+var door_ways: Array[Vector3] = []
 ## Places people like to stop, each followed by what they look at while they're there.
 var stops: Array[Vector3] = []
 ## Things people have to walk around: x, z and radius.
@@ -163,7 +165,7 @@ func route(from: Vector3, to: Vector3) -> PackedVector3Array:
 func build_on(on_island: Island) -> void:
 	add_to_group("villages")
 	island = on_island
-	for list: Array in [doors, stops, blocks, _decks, _walls, _joins]:
+	for list: Array in [doors, door_ways, stops, blocks, _decks, _walls, _joins]:
 		list.clear()
 	_walks.clear()
 	_random.seed = island.shape_seed
@@ -176,6 +178,7 @@ func build_on(on_island: Island) -> void:
 	pier_start = shore - 13.0
 	pier_end = shore + PIER_REACH
 	_lay_out()
+	_hang_sign(doors[0], door_ways[0])
 	_join_up()
 	for piece in _model.pieces():
 		island.add_part(piece, "Buildings")
@@ -343,7 +346,35 @@ func _stop(spot: Vector3, facing: Vector3) -> void:
 func _front_door(x: float, z: float) -> void:
 	var step := _model.place * Vector3(x, 0.0, z + 1.2)
 	doors.append(step)
+	door_ways.append(_model.place.basis.z)
 	_join_path(step, 1.8)
+
+
+## A sign with a moon on it, so you know where you can get some sleep.
+func _hang_sign(door: Vector3, way: Vector3) -> void:
+	var foot := door + way.cross(Vector3.UP) * 1.35 + way * 0.25
+	foot.y = floor_at(foot.x, foot.z)
+	_stand_at(foot, foot + way)
+	_model.use(Surface.WOOD, Buildings.TIMBER).spar(Vector3(0.0, -0.4, 0.0), Vector3(0.0, 2.75, 0.0), 0.075, 0.06, 8)
+	_model.spar(Vector3(0.0, 2.6, 0.0), Vector3(-1.0, 2.6, 0.0), 0.045, 0.035, 7)
+	_model.spar(Vector3(0.0, 2.15, 0.0), Vector3(-0.42, 2.58, 0.0), 0.03, 0.03, 6)
+	for x: float in [-0.32, -0.88]:
+		_model.use(Surface.IRON, Buildings.IRON).spar(Vector3(x, 2.6, 0.0), Vector3(x, 2.36, 0.0), 0.012, 0.012, 5)
+	_model.use(Surface.WOOD, Buildings.PLANK.darkened(0.25)).box(Vector3(-0.6, 2.06, 0.0), Vector3(0.84, 0.62, 0.06), 0.015)
+	_model.use(Surface.PAINTED, Color("22344c")).box(Vector3(-0.6, 2.06, 0.0), Vector3(0.74, 0.52, 0.075), 0.01)
+	_model.use(Surface.PLAIN, Color("f2d27a"))
+	for side: float in [-1.0, 1.0]:
+		for i in 10: # a crescent
+			var ring := func(j: int, inside: bool) -> Vector3:
+				var angle := lerpf(0.75, TAU - 0.75, j / 10.0)
+				var out := Vector2(cos(angle), sin(angle)) * 0.19
+				if inside:
+					out = Vector2(0.075, 0.0) + (out - Vector2(0.075, 0.0)) * lerpf(1.0, 0.62, sin(PI * j / 10.0))
+				return Vector3(-0.6 + out.x * side, 2.06 + out.y, 0.041 * side)
+			_model.quad(ring.call(i, false), ring.call(i + 1, false), ring.call(i + 1, true), ring.call(i, true), Vector3.BACK * side)
+		for star: Vector2 in [Vector2(0.13, 0.12), Vector2(0.22, -0.02), Vector2(0.15, -0.13)]:
+			_model.box(Vector3(-0.6 + star.x * side, 2.06 + star.y, 0.04 * side), Vector3(0.035, 0.035, 0.008))
+	_model.place = Transform3D.IDENTITY
 
 
 # --- Piers, bridges and platforms -----------------------------------------------------

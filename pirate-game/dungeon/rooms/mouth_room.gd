@@ -6,6 +6,7 @@ extends Room
 const DOOR_SIZE := 0.7 # of the one outside
 
 var _stone_spot := Vector2.ZERO
+var _way_out: Spot
 
 
 func _design() -> void:
@@ -44,13 +45,18 @@ func _fill() -> void:
 	posts.transform = way
 	Doorway.add_solids(posts)
 	add_child(posts)
-	var out := Spot.make("Leave the mountain", way * Vector3(0.0, 1.0, 0.7), dungeon.leaving.emit, 3.0)
-	out.hold = 1.0
-	add_child(out)
+	_way_out = Spot.make("Leave the mountain", way * Vector3(0.0, 1.0, 0.7), dungeon.leaving.emit, 3.0)
+	_way_out.hold = 1.0
+	add_child(_way_out)
 	var rune := Props.glowing(Kit.mesh(StringName("omen%d" % dungeon.which_omen()), Callable()), dungeon.omen.color)
 	rune.transform = _facing_the_door() * Transform3D(Basis.from_scale(Vector3.ONE * 1.35), Vector3(0.0, 1.42, 0.27))
 	add_child(rune)
 	add_child(Spot.make("Read the stone", _facing_the_door() * Vector3(0.0, 1.2, 0.4), _read, 2.6))
+
+
+func update(delta: float) -> void:
+	super(delta)
+	_way_out.prompt = "Leave the mountain" if dungeon.haul.is_empty() else "Leave with your loot (this uses up the scroll)"
 
 
 func meet() -> void:

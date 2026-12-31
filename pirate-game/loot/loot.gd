@@ -4,7 +4,7 @@ extends Node3D
 ## Something floating in the sea that's worth grabbing. To invent new loot, duplicate one of
 ## the scenes in this folder and change these numbers in the Inspector.
 
-enum Look { CHEST, CRATE, BOTTLE, PLANKS, CANVAS }
+enum Look { CHEST, CRATE, BOTTLE, PLANKS, CANVAS, SCROLL }
 
 @export var look := Look.CHEST:
 	set(value):
@@ -21,6 +21,9 @@ enum Look { CHEST, CRATE, BOTTLE, PLANKS, CANVAS }
 ## A message in a bottle, with a treasure map inside.
 @export var has_scroll := false
 
+## The dungeon this scroll opens.
+@export var opens: Delve
+
 var good: Good # the one that's in this crate
 var was_spotted := false # your lookout has called it out
 
@@ -36,6 +39,16 @@ func _ready() -> void:
 	if goods:
 		good = goods.pick_random()
 	rotation.y = randf() * TAU
+	if opens: # you can't miss it, even in the dark
+		var light := OmniLight3D.new()
+		light.light_color = opens.color
+		light.light_energy = 2.6
+		light.omni_range = 13.0
+		light.position.y = 1.6
+		add_child(light)
+		var embers := Lava.embers(Vector2(0.3, 0.3), 9, 0.35)
+		embers.position.y = 0.8
+		add_child(embers)
 	add_child(_gulls)
 	add_child(Glint.make(Vector3(0.0, 1.3, 0.0)))
 
@@ -71,6 +84,8 @@ func _draw() -> void:
 			Riches.bottle(model)
 		Look.PLANKS:
 			_draw_planks(model)
+		Look.SCROLL:
+			_draw_scroll(model)
 		Look.CANVAS:
 			model.use(Surface.WOOD, Color("8f7652")).spar(Vector3(-1.3, 0.0, -0.1), Vector3(1.35, 0.04, 0.05), 0.09, 0.07)
 			for i in 2:
@@ -78,6 +93,34 @@ func _draw() -> void:
 				Stores.bolt(model, 1.5)
 	model.place = Transform3D.IDENTITY
 	_body = model.add_to(self, "Body")
+
+
+## A scroll that glows like a coal, in an iron cage on a raft of burnt timber.
+func _draw_scroll(model: MeshMaker) -> void:
+	for i in 5:
+		model.place = Transform3D(Basis(Vector3.UP, 0.06 * sin(i * 3.0)), Vector3((i - 2) * 0.36, 0.04 + 0.02 * (i % 2), 0.05 * sin(i * 2.0)))
+		model.use(Surface.WOOD, Color("37302b").lightened(0.03 * (i % 3))).box(Vector3.ZERO, Vector3(0.33, 0.2, 1.9 - 0.2 * absf(i - 2)), 0.03)
+	model.place = Transform3D.IDENTITY
+	model.use(Surface.IRON, Color("5d5a5c"))
+	for z: float in [-0.55, 0.55]:
+		model.box(Vector3(0.0, 0.17, z), Vector3(1.9, 0.05, 0.13), 0.01)
+	const WIDE := 0.42
+	const HIGH := 1.45
+	for i in 6: # the cage
+		var out := Vector3(cos(TAU * i / 6.0), 0.0, sin(TAU * i / 6.0))
+		model.tube(PackedVector3Array([out * WIDE + Vector3.UP * 0.15, out * WIDE * 1.12 + Vector3.UP * 0.7, out * WIDE * 0.95 + Vector3.UP * 1.15, out * 0.1 + Vector3.UP * HIGH]), PackedFloat32Array([0.035, 0.03, 0.03, 0.03]), 7)
+	for y: float in [0.2, 0.72, 1.16]:
+		model.lathe(Vector3(0.0, y, 0.0), PackedVector2Array([Vector2(WIDE * 0.98, 0.0), Vector2(WIDE * 1.16, 0.0), Vector2(WIDE * 1.16, 0.06), Vector2(WIDE * 0.98, 0.06), Vector2(WIDE * 0.98, 0.0)]), 20)
+	model.lathe(Vector3(0.0, HIGH - 0.03, 0.0), PackedVector2Array([Vector2(0.13, 0.0), Vector2(0.13, 0.07), Vector2(0.05, 0.12), Vector2(0.0, 0.12)]), 14)
+	model.place = Transform3D(Basis(Vector3.BACK, 0.42), Vector3(0.0, 0.72, 0.0))
+	model.glow = 0.5
+	model.use(Surface.PLAIN, Color("ff9a3c")).lathe(Vector3(0.0, -0.36, 0.0), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.11, 0.0), Vector2(0.125, 0.02), Vector2(0.125, 0.7), Vector2(0.11, 0.72), Vector2(0.0, 0.72)]), 18)
+	model.glow = 0.0
+	model.use(Surface.IRON, Color("4a4240"))
+	for y: float in [-0.39, 0.33]:
+		model.lathe(Vector3(0.0, y, 0.0), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.15, 0.0), Vector2(0.16, 0.03), Vector2(0.15, 0.06), Vector2(0.0, 0.06)]), 16)
+	model.lathe(Vector3(0.0, -0.03, 0.0), PackedVector2Array([Vector2(0.126, 0.0), Vector2(0.142, 0.0), Vector2(0.142, 0.07), Vector2(0.126, 0.07)]), 16)
+	model.place = Transform3D.IDENTITY
 
 
 func _draw_planks(model: MeshMaker) -> void:

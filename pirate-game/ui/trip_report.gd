@@ -7,12 +7,14 @@ const LINE := 27.0
 
 var _haul: Haul
 var _sold := 0
+var _footnote := ""
 
 
 ## `sold` is what you got for things that wouldn't fit in your hold.
-func open(haul: Haul, sold: int) -> void:
+func open(haul: Haul, sold: int, footnote := "") -> void:
 	_haul = haul
 	_sold = sold
+	_footnote = footnote
 	_unfold()
 
 
@@ -48,4 +50,5 @@ func _draw_marks() -> void:
 		_write(gear.title, Vector2(LEFT, y), 22, RED)
 		y += 22.0
 		y += _write_lines(gear.note, Vector2(LEFT, y), right - LEFT, 16) + 8.0
+	_write_middle(_footnote, Vector2(middle, _page.size.y - 48.0), 16, Color(INK, 0.85))
 	_write_middle("E to close", Vector2(middle, _page.size.y - 14.0), 14, Color(INK, 0.6))

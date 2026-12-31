@@ -93,6 +93,26 @@ vec4 coins(vec2 spot) {
 	return seen;
 }
 
+float luck(vec3 p) { // looks random, from 0 to 1, for whole numbers
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+// Smooth hills and valleys, from 0 to 1. Worked out instead of looked up, because pictures are
+// squeezed to save memory, and that shows as soon as you ask where exactly one is half bright.
+float hills(vec3 p) {
+	vec3 at = floor(p);
+	vec3 f = p - at;
+	f = f * f * (3.0 - 2.0 * f);
+	vec2 step = vec2(0.0, 1.0);
+	vec4 low = vec4(luck(at), luck(at + step.yxx), luck(at + step.xyx), luck(at + step.yyx));
+	vec4 high = vec4(luck(at + step.xxy), luck(at + step.yxy), luck(at + step.xyy), luck(at + step.yyy));
+	vec4 row = mix(low, high, f.z);
+	vec2 pair = mix(row.xz, row.yw, f.x);
+	return mix(pair.x, pair.y, f.y);
+}
+
 void fragment() {
 	vec3 normal = normalize(NORMAL);
 	vec3 look;
@@ -115,10 +135,11 @@ void fragment() {
 		rough = x.z * share.x + y.z * share.y + z.z * share.z;
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
-		if (kind == MAGMA) { // molten veins, along the lines where a cloudy picture is exactly half bright
-			float cloud = texture(surfaces, vec3(p.zy * 0.55, 0.0)).g * share.x + texture(surfaces, vec3(p.xz * 0.55, 0.0)).g * share.y + texture(surfaces, vec3(p.xy * 0.55, 0.0)).g * share.z;
-			float wide = texture(surfaces, vec3((p.xz + p.y) * 0.13, 0.0)).g;
-			embers = smoothstep(0.045, 0.0, abs(cloud - 0.5)) * smoothstep(0.47, 0.6, wide) * (0.75 + 0.25 * sin(TIME * 1.1 + wide * 40.0));
+		if (kind == MAGMA) { // molten veins, along the lines where the hills are exactly half high
+			float wide = hills(local * 0.9 + 7.0);
+			float vein = abs(hills(local * 2.7 + 1.3 * hills(local * 4.3)) - 0.5);
+			float crack = abs(hills(local * 8.0 + 2.0 * hills(local * 11.0)) - 0.5);
+			embers = max(smoothstep(0.1, 0.0, vein), 0.7 * smoothstep(0.09, 0.0, crack)) * smoothstep(0.2, 0.55, wide) * (0.78 + 0.22 * sin(TIME * 1.1 + wide * 30.0));
 		}
 	} else if (kind == COINS) { // looked at from whichever side it faces most
 		vec3 n = normalize(local_normal);

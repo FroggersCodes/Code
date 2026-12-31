@@ -257,6 +257,18 @@ func sink(delta: float) -> void:
 	_sunk = minf(_sunk + delta * 1.6, type.mast_height + 8.0)
 
 
+## Starts at the bottom of the sea, with its bow pointing up.
+func start_deep() -> void:
+	_sunk = type.mast_height + 8.0
+	_pitch = _sunk * 0.05
+
+
+## Comes up out of the sea, slowly at the end. Returns true once it's afloat.
+func rise(delta: float) -> bool:
+	_sunk = move_toward(_sunk, 0.0, delta * lerpf(1.1, 5.5, clampf(_sunk / 9.0, 0.0, 1.0)))
+	return _sunk <= 0.0
+
+
 func is_under_water() -> bool:
 	return _sunk >= type.mast_height + 8.0
 
@@ -318,14 +330,18 @@ func _flat(vector: Vector3) -> Vector3:
 func _rebuild() -> void:
 	if _busy or not is_node_ready() or type == null:
 		return
-	model.build(type, hull_color, sail_color, guns(), ShipPaint.Style.HAUNTED if haunted else ShipPaint.Style.SOUND, flag)
+	model.build(type, hull_color, sail_color, guns(), _style(), flag)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_add_crew()
 	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)
 	_fire.position = _smoke.position - Vector3.UP * 0.3
 	lantern.position = model.lantern
-	lantern.light_color = Color("5dffb0") if haunted else Color("ffcf7a")
+	lantern.light_color = Color("5dffb0") if _style() == ShipPaint.Style.HAUNTED else Color("ff7a26") if _style() == ShipPaint.Style.CINDER else Color("ffcf7a")
 	rebuilt.emit()
+
+
+func _style() -> ShipPaint.Style:
+	return ShipPaint.Style.HAUNTED if haunted else ShipPaint.Style.SOUND
 
 
 func _add_crew() -> void:

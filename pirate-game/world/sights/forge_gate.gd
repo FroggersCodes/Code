@@ -14,6 +14,8 @@ const DOOR_SIZE := 2.7
 const SHIP_SIZE := 1.65
 const ROCK := Color("4b4644")
 
+## The dungeon behind the door.
+@export var delve: Delve
 @export var type: ShipType
 ## How high up the mountain it is.
 @export var height := 32.0
@@ -25,6 +27,7 @@ var is_open := false
 var _door: Node3D
 var _spot: Spot
 var _glow: OmniLight3D
+var _embers: CPUParticles3D
 var _line := PackedVector3Array() # the trail
 
 
@@ -33,8 +36,9 @@ func shape_land(on_island: Island) -> void:
 	var inwards := Transform3D(basis, Vector3(position.x, 0.0, position.z)).affine_inverse()
 	on_island.reshape(Vector2(position.x, position.z), 66.0, func(spot: Vector2, now: float) -> float:
 		var at := inwards * Vector3(spot.x, 0.0, spot.y)
-		if at.z > FACE - 5.4 or (absf(at.x) < 6.0 and at.z > FACE - 18.0):
-			return lerpf(height, now, smoothstep(18.0, 33.0, Vector2(at.x, maxf(at.z - 4.0, 0.0) * 1.05).length()))
+		if at.z > FACE - 5.4 or (absf(at.x) < 7.5 and at.z > FACE - 23.0):
+			var hole := 9.0 if at.z < FACE - 6.4 and absf(at.x) < 7.5 else 0.0 # the tunnel goes down
+			return lerpf(height, now, smoothstep(18.0, 33.0, Vector2(at.x, maxf(at.z - 4.0, 0.0) * 1.05).length())) - hole
 		var deep := FACE - at.z
 		var share := smoothstep(35.0, 18.0, absf(at.x)) * smoothstep(44.0, 22.0, deep)
 		return maxf(now, lerpf(now, height + HIGH + deep * 0.3 + 2.0 * sin(at.x * 0.35), share)))
@@ -176,34 +180,54 @@ func _add_portal() -> void:
 	_model.box(Vector3(0.0, -0.1, FACE + 2.6), Vector3(8.0, 0.34, 6.6), 0.05)
 
 
-## A short tunnel behind the door. You're somewhere else before you get to the end of it.
+## A short tunnel behind the door that goes down towards the light of a fire. You're somewhere else
+## before you get to the end of it.
 func _add_tunnel() -> void:
+	const LONG := 18.0
+	const LEVEL := 6.6 # how far in it starts to go down
+	var down := func(z: float) -> float: # steps
+		var deep := maxf(FACE - LEVEL - z, 0.0)
+		return -0.3 * ceilf(deep / 0.42)
 	var rows: Array[PackedVector3Array] = []
-	const LONG := 13.0
-	for i in 12:
-		var z := FACE + 0.2 - LONG * i / 11.0
+	for i in 17:
+		var z := FACE + 0.2 - LONG * i / 16.0
 		var row := PackedVector3Array()
 		for j in 15:
-			var angle := PI * (-0.17 + 1.34 * j / 14.0)
-			row.append(Vector3(cos(angle) * 3.3, DOOR.y - 0.4 + sin(angle) * 3.2, z))
+			var angle := PI * (1.21 - 1.42 * j / 14.0)
+			var share := inverse_lerp(sin(PI * -0.21), 1.0, sin(angle)) # how far up the wall it is
+			row.append(Vector3(cos(angle) * 3.3, lerpf(down.call(z) - 0.1, 5.15 - 0.4 * maxf(FACE - LEVEL + 1.0 - z, 0.0), share), z))
 		rows.append(row)
-	_model.shade_by = func(point: Vector3) -> float: return lerpf(0.05, 0.75, smoothstep(FACE - LONG, FACE, point.z)) * Crags.shade(point)
+	_model.shade_by = func(point: Vector3) -> float: return lerpf(0.05, 0.75, smoothstep(FACE - 13.0, FACE, point.z)) * Crags.shade(point)
 	_model.use(Surface.ROCK, ROCK.darkened(0.1))
 	_model.sheet(Crags.rough(rows, 0.5))
-	_model.use(Surface.COBBLES, ROCK).quad(Vector3(-3.6, 0.02, FACE + 0.4), Vector3(3.6, 0.02, FACE + 0.4), Vector3(3.6, 0.02, FACE - LONG), Vector3(-3.6, 0.02, FACE - LONG))
+	_model.use(Surface.COBBLES, ROCK).quad(Vector3(-3.6, 0.02, FACE + 0.4), Vector3(3.6, 0.02, FACE + 0.4), Vector3(3.6, 0.02, FACE - LEVEL), Vector3(-3.6, 0.02, FACE - LEVEL))
+	for i in 26:
+		var z := FACE - LEVEL - 0.42 * i
+		_model.use(Surface.MASONRY, Fittings.BASALT.lightened(_model.random.randf() * 0.05)).box(Vector3(0.0, down.call(z - 0.2) - 0.4, z - 0.26), Vector3(7.0, 0.8, 0.52), 0.03)
 	_model.shade_by = Callable()
-	_model.glow = 0.5
-	_model.use(Surface.PLAIN, Color("b03a10")).quad(Vector3(-3.4, 0.0, FACE - LONG + 0.4), Vector3(3.4, 0.0, FACE - LONG + 0.4), Vector3(3.4, 6.0, FACE - LONG + 0.4), Vector3(-3.4, 6.0, FACE - LONG + 0.4), Vector3.BACK)
-	_model.glow = 0.0
+	var far := MeshInstance3D.new()
+	var wall := QuadMesh.new()
+	wall.size = Vector2(9.0, 9.0)
+	far.mesh = wall
+	far.material_override = ShaderMaterial.new()
+	(far.material_override as ShaderMaterial).shader = preload("res://world/sights/firelight.gdshader")
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.position = Vector3(0.0, -3.7, FACE - LONG + 0.6)
+	_add(far, "Firelight")
 	for side: float in [-1.0, 1.0]:
-		_solid_box(Vector3(3.5 * side, 3.0, FACE - LONG * 0.5), Vector3(1.0, 7.0, LONG))
-	_solid_box(Vector3(0.0, 3.0, FACE - LONG), Vector3(8.0, 7.0, 1.0))
+		_solid_box(Vector3(3.5 * side, 1.0, FACE - LONG * 0.5), Vector3(1.0, 11.0, LONG))
+	_solid_box(Vector3(0.0, -0.48, FACE - 3.0), Vector3(8.0, 1.0, 7.4))
+	_solid_box(Vector3(0.0, 1.0, FACE - 13.0), Vector3(8.0, 11.0, 1.0))
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color("ff7a34")
 	_glow.light_energy = 0.0
-	_glow.omni_range = 15.0
-	_glow.position = Vector3(0.0, 2.4, FACE - 6.0)
+	_glow.omni_range = 19.0
+	_glow.position = Vector3(0.0, -1.7, FACE - 12.0)
 	_add(_glow, "Glow")
+	_embers = Lava.embers(Vector2(2.2, 1.6), 26, 1.1)
+	_embers.position = Vector3(0.0, -3.4, FACE - 11.0)
+	_embers.emitting = false
+	_add(_embers, "Embers")
 
 
 func _add_ship() -> void:
@@ -341,6 +365,11 @@ func _draw_bridge(middle: Vector3, way: Vector3) -> void:
 		_solid_box(middle + turn * Vector3(side * 1.75, 0.9, 0.0) , Vector3(0.12, 2.6, LONG * 0.94), Basis.looking_at(way))
 
 
+## The way up from the beach, measured from the middle of the island.
+func trail() -> PackedVector3Array:
+	return _line
+
+
 ## Rolls the door aside.
 func open() -> void:
 	if is_open:
@@ -350,7 +379,8 @@ func open() -> void:
 	var roll := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	roll.tween_property(_door, "position:x", DOOR_SIZE * 2.3, 4.5)
 	roll.tween_property(_door, "rotation:z", -2.3, 4.5)
-	roll.tween_property(_glow, "light_energy", 7.0, 2.5)
+	roll.tween_property(_glow, "light_energy", 9.0, 2.5)
+	_embers.emitting = true
 
 
 ## Shuts it again without any fuss, for when nobody is looking.
@@ -360,6 +390,7 @@ func close() -> void:
 	_door.position = DOOR
 	_door.rotation = Vector3.ZERO
 	_glow.light_energy = 0.0
+	_embers.emitting = false
 
 
 ## Tells you when someone has walked in.

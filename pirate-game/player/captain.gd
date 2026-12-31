@@ -17,6 +17,8 @@ const SUPPLIES: Array[Supply] = [CANNONBALLS, WOOD, SAILCLOTH]
 @export var home := "" # the village you last tied up at
 @export var met_castaway := false # the first visit gets you a free scroll
 @export var chests := 0 # how many treasures you've dug up
+@export var trips := 0 # how many times you've brought something back from a dungeon
+@export var heard_of: Array[Delve] = [] # dungeons somebody has told you about
 
 @export_group("Ship")
 @export var ship: ShipType
@@ -35,6 +37,8 @@ const SUPPLIES: Array[Supply] = [CANNONBALLS, WOOD, SAILCLOTH]
 @export var cargo: Dictionary[Good, int] = {}
 @export var supplies: Dictionary[Supply, int] = {}
 @export var scrolls: Array[Scroll] = []
+## These open dungeons. Nobody sells them.
+@export var dungeon_scrolls: Array[DungeonScroll] = []
 ## The threat levels of easy scrolls you've sold back.
 @export var owed: Array[int] = []
 
@@ -155,6 +159,25 @@ func sell_scroll(scroll: Scroll) -> void:
 	gold += SCROLL_REFUND
 	if scroll.level <= EASY:
 		owed.append(scroll.level)
+
+
+## The scroll that opens a dungeon, or null if you don't have it.
+func scroll_to(delve: Delve) -> DungeonScroll:
+	for scroll in dungeon_scrolls:
+		if scroll.delve == delve:
+			return scroll
+	return null
+
+
+func take_scroll_to(delve: Delve) -> void:
+	if not scroll_to(delve):
+		dungeon_scrolls.append(DungeonScroll.make(delve))
+	hear_of(delve)
+
+
+func hear_of(delve: Delve) -> void:
+	if delve not in heard_of:
+		heard_of.append(delve)
 
 
 # --- Gear -----------------------------------------------------------------------------

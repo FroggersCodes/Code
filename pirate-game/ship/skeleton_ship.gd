@@ -6,7 +6,7 @@ extends Ship
 
 signal noticed_you
 
-enum Mood { PATROL, HUNT, SINK }
+enum Mood { PATROL, HUNT, SINK, RISE, DIVE }
 
 const GUN_RANGE := 115.0
 const GOOD_RANGE := 58.0 # they like to fight from about this far away
@@ -26,6 +26,25 @@ var victim: MerchantShip # the merchant it attacked, even if it's fighting you n
 var _goal := Vector3.INF
 var _loading := 0.0
 var _is_chasing := false
+
+
+func _ready() -> void:
+	if patrol:
+		hull_level = patrol.hull_level
+		gun_level = patrol.gun_level
+		damage *= patrol.bite
+	super()
+	if patrol and patrol.is_burning:
+		add_child(Blaze.make(type))
+
+
+func _style() -> ShipPaint.Style:
+	return ShipPaint.Style.CINDER if patrol and patrol.is_burning else super()
+
+
+## True while it's sailing about, rather than on its way up or down.
+func is_afloat() -> bool:
+	return visible and (mood == Mood.PATROL or mood == Mood.HUNT)
 
 
 ## Decides what to do and does it. `targets` is everyone it could go after.
@@ -51,7 +70,7 @@ func think(targets: Array[Ship], world: World, battle: Battle, delta: float) -> 
 
 	if mood == Mood.PATROL:
 		if _goal == Vector3.INF or World.flat_distance(position, _goal) < 35.0:
-			_goal = patrol.random_spot(world)
+			_goal = patrol.next_spot(position, world)
 		_sail_for(_goal, 0.55, world, delta)
 	elif _should_chase(away):
 		# Head for where they're going, not where they are.

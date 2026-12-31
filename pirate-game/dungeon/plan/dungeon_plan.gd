@@ -63,6 +63,19 @@ func _room(kind: Kind, look: Hollow.Look, variant := 0) -> RoomPlan:
 	return room
 
 
+## Rooms and tunnels know each other, and something that's still known is never thrown away. So
+## call this when you've finished with them.
+func forget() -> void:
+	for tunnel in tunnels:
+		tunnel.from = null
+		tunnel.to = null
+		tunnel.neighbours.clear()
+	for room in rooms:
+		room.neighbours.clear()
+		for door in room.doors:
+			door.tunnel = null
+
+
 func _shuffled(list: Array) -> Array:
 	for i in range(list.size() - 1, 0, -1):
 		var other := _random.randi_range(0, i)
@@ -77,6 +90,7 @@ func _shuffled(list: Array) -> Array:
 ## Puts the rooms one after another, each a bit deeper. Returns false if it painted itself into
 ## a corner.
 func _lay_out(main: Array[RoomPlan]) -> bool:
+	forget()
 	rooms.clear()
 	tunnels.clear()
 	_taken.clear()

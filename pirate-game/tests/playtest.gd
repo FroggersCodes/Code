@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
+		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
 
 var main: Node
 var failures := 0
@@ -1004,6 +1004,165 @@ func _duel() -> void:
 	_hold("fire", away < 2.8 and Engine.get_process_frames() % 4 < 2)
 
 
+# --- The way into the mountain --------------------------------------------------------
+
+## Hears about the burning ship, sleeps until nightfall, sinks her and picks up what she carries.
+func scroll() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var gate: ForgeGate = get_first_node_in_group("gates")
+	main.player.go_ashore(gate.to_global(Vector3(0.0, 0.3, -2.5)), rad_to_deg(gate.global_rotation.y))
+	await _wait(15)
+	_check(await _press_for("Knock on the iron door") and not gate.is_open, "the iron door won't open without the scroll")
+	_check(gate.delve in captain.heard_of, "but what's scratched into it tells you there is one")
+	await _wait(90)
+	var yard: BoneYard = get_first_node_in_group("bone_yards")
+	var ledger: Spot = yard.get_node("Ledger")
+	main.player.go_ashore(ledger.global_position + (ledger.global_position - yard.global_position).normalized() * 0.4, 0.0)
+	await _wait(10)
+	_check(await _press_for("Read the shipwright's ledger") and main.ledger.visible, "you can read the ledger")
+	_press_key("use")
+	await _wait(3)
+	_check(not main.ledger.visible and not paused, "and close it again")
+
+	var burning: SkeletonShip = main.skeletons._ships.filter(func(ship: SkeletonShip) -> bool: return ship.patrol.is_burning)[0]
+	var home: Village = main.villages()[0]
+	main.weather.hour = 12.0
+	main.player.go_ashore(home.to_global(home.doors[0] + home.door_ways[0] * 0.6 + Vector3.UP * 0.4), 0.0)
+	await _wait(10)
+	_check(not burning.visible, "the burning ship isn't there by day")
+	_check(await _press_for("Rest until nightfall"), "you can sleep at the inn")
+	await _wait(60)
+	_check(main.weather.hour > 18.0 and not main.player.frozen, "they wake you when it's getting dark")
+	_check(await _until(func() -> bool: return burning.visible, 60.0), "then she comes up")
+	_check(burning.mood == SkeletonShip.Mood.RISE and burning.is_under_water() and burning not in main.skeletons.ships(), "from the bottom of the sea")
+	_check(await _until(func() -> bool: return burning.mood == SkeletonShip.Mood.PATROL, 20.0), "and sails off")
+
+	captain.ship = load("res://ship/brig.tres")
+	captain.upgrades.hull = 2
+	captain.supplies[Captain.CANNONBALLS] = 200
+	main._refit()
+	for turn in 16:
+		var spot := burning.position + Vector3(150.0, 0.0, 0.0).rotated(Vector3.UP, TAU * turn / 16.0)
+		if main.world.is_open_sea(spot, 14.0):
+			main.ship.place(spot, 0.0)
+			break
+	main.moored_at = null
+	main.player.board(main.ship.model.eye + Vector3(0.0, 0.0, 0.4))
+	await _wait(10)
+	await _press_for("Take the wheel")
+	var frames := 0
+	while burning.mood != SkeletonShip.Mood.SINK and main.state == main.State.PLAYING and frames < 30 * 120:
+		_fight(burning)
+		frames += 1
+		await process_frame
+	_release_keys()
+	print("  sank her in %d seconds, with %d%% of our hull left" % [frames / 30.0, 100.0 * main.ship.hull / main.ship.max_hull()])
+	_check(burning.mood == SkeletonShip.Mood.SINK, "you can sink the burning ship")
+	var floating: Array = main.flotsam.loot.filter(func(item: Loot) -> bool: return item.opens != null)
+	_check(floating.size() == 1 and await _sail_to(floating[0].position, 4.0, 60.0), "she leaves her scroll behind")
+	await _wait(20)
+	_check(captain.scroll_to(gate.delve) != null and not captain.scrolls, "now it's yours, and it doesn't take up a place")
+	_check(main.hud.get_node("%Special").visible, "you can see you've got it")
+	var saved: Captain = ResourceLoader.load(main.save_file, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
+	_check(saved.dungeon_scrolls.size() == 1 and saved.dungeon_scrolls[0].number == captain.scroll_to(gate.delve).number, "it's saved")
+	_press_key("map")
+	await _wait(3)
+	_check(main.map_screen.visible, "you can read it")
+	_press_key("map")
+	await _until(func() -> bool: return not burning.visible, 30.0)
+	main.weather.hour = 22.0
+	main.skeletons._waiting[burning.patrol] = 0.0
+	await _wait(5)
+	_check(not burning.visible, "she doesn't come back while you have it")
+	captain.dungeon_scrolls.clear()
+	await _wait(5)
+	_check(burning.visible, "but she does once you've used it")
+	await _until(func() -> bool: return burning.mood == SkeletonShip.Mood.PATROL, 20.0)
+	main.weather.hour = 6.2
+	main.ship.place(Vector3(-900.0, 0.0, 900.0), 0.0) # she doesn't leave while she's after you
+	_check(await _until(func() -> bool: return burning.mood == SkeletonShip.Mood.DIVE, 30.0), "she goes back down at dawn")
+	_check(await _until(func() -> bool: return not burning.visible, 30.0), "all the way")
+	_check_heard(["clang", "thud", "paper", "bell", "rumble", "horn", "sinking", "power", "pickup"])
+
+
+## Goes into the mountain three times: once for nothing, once to die, and once to bring something out.
+func dungeon() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var gate: ForgeGate = get_first_node_in_group("gates")
+	var down: Dungeon = main.dungeon
+	captain.take_scroll_to(gate.delve)
+	captain.scroll_to(gate.delve).number = 1
+	await _go_inside(gate)
+	_check(down.is_on and down.here == down.rooms[0] and not main.world.visible, "you can walk into the mountain")
+	_check(down.plan.rooms.size() >= 11 and down.rooms.all(func(room: Room) -> bool: return room.is_built), "there's a whole dungeon there")
+	await _walk_out()
+	_check(not down.is_on and main.world.visible and down.rooms.is_empty(), "you can walk out again")
+	_check(not gate.is_open and World.flat_distance(main.player.position, gate.global_position) < 4.0, "the door shuts behind you")
+	_check(captain.scroll_to(gate.delve) != null and captain.scroll_to(gate.delve).number != 1, "the scroll still works, but it leads somewhere else")
+	_check(not main.trip_report.visible, "there's nothing to report")
+
+	var gold := captain.gold
+	await _go_inside(gate)
+	down.haul.gold = 250
+	main.fighter.burn(1000.0, main.player.global_position + Vector3.RIGHT)
+	_check(await _until(func() -> bool: return not down.is_on, 6.0), "if you die you end up outside")
+	await _wait(40)
+	_check(captain.gold == gold and captain.scroll_to(gate.delve) != null, "without your loot, but with the scroll")
+	_check(main.fighter.health == Fighter.FULL_HEALTH and not main.player.frozen, "and you're all right")
+
+	await _go_inside(gate)
+	down.haul.gold = 250
+	down.haul.gear.append(load("res://combat/gear/forge_hammer.tres"))
+	await _walk_out()
+	_check(await _until(func() -> bool: return main.trip_report.visible, 5.0), "you get to see what you brought back")
+	_press_key("use")
+	await _wait(3)
+	_check(not main.trip_report.visible and not paused, "and put it away")
+	_check(captain.gold == gold + 250 and captain.gear.any(func(item: Gear) -> bool: return item.title == "Forge Hammer"), "it's all yours now")
+	_check(captain.scroll_to(gate.delve) == null and captain.trips == 1, "the scroll has burned up")
+
+	captain.take_scroll_to(gate.delve)
+	gate.knocked.emit()
+	main.player.go_ashore(gate.to_global(Vector3(0.0, 1.0, 60.0)), 0.0)
+	await _wait(5)
+	_check(gate.is_open, "the door waits for you")
+	main.player.go_ashore(gate.to_global(Vector3(0.0, 1.0, 100.0)), 0.0)
+	await _wait(5)
+	_check(not gate.is_open and down.rooms.is_empty(), "but not forever")
+	await _go_inside(gate)
+	main.open_spawn_menu()
+	await _wait(3)
+	_check(not down.is_on and main.world.visible, "starting again somewhere else gets you out")
+	_check_heard(["power", "grind", "rumble", "treasure"])
+
+
+## Knocks, waits for the door to roll aside and walks in.
+func _go_inside(gate: ForgeGate) -> void:
+	main.player.go_ashore(gate.to_global(Vector3(0.0, 0.3, -2.5)), rad_to_deg(gate.global_rotation.y))
+	await _wait(15)
+	_check(await _press_for("Knock on the iron door") and gate.is_open, "the scroll opens the door")
+	await _wait(150)
+	_check(await _walk_to(gate.to_global(Vector3(0.0, 0.0, ForgeGate.FACE - 5.2)), 10.0, 0.4) or main.player.frozen or main.dungeon.is_on, "the way in is clear")
+	_hold("move_forward", true)
+	await _until(func() -> bool: return main.dungeon.is_on, 5.0)
+	_release_keys()
+	await _wait(40)
+
+
+## Back out of the first room, by the door you came in through.
+func _walk_out() -> void:
+	var room: Room = main.dungeon.rooms[0]
+	var door: RoomPlan.Door = room.plan.doors[0]
+	await _walk_to(room.to_global(room.on_floor(door.at - door.way * 1.4)), 10.0, 1.0)
+	_hold("use", true)
+	_check(await _until(func() -> bool: return main.player.frozen, 4.0), "you can leave")
+	_hold("use", false)
+	await _wait(45)
+
+
 # --- Playing with the real keys -------------------------------------------------------
 
 func _set_sail() -> void:
@@ -1169,10 +1328,11 @@ func _tap(action: String) -> void:
 
 ## For things that listen for a key press instead of checking every frame.
 func _press_key(action: String) -> void:
-	var event := InputEventAction.new()
-	event.action = action
-	event.pressed = true
-	Input.parse_input_event(event)
+	for pressed: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		Input.parse_input_event(event)
 
 
 func _hold(action: String, pressed: bool) -> void:

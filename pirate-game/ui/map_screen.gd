@@ -5,7 +5,8 @@ extends PaperScreen
 const PAGE := Vector2(1180, 660)
 const CHART := Rect2(28, 28, 604, 604)
 const CARD := Rect2(660, 28, 492, 192)
-const CARD_MAP := Rect2(8, 6, 180, 180) # where the little map sits on a card
+const LOW_CARD := 142.0 # how high they are when there are four of them
+const EMBER := Color("b4440f")
 
 var _world: World
 var _captain: Captain
@@ -13,13 +14,15 @@ var _you := Vector3.ZERO
 var _your_bearing := 0.0 # degrees clockwise from north
 var _your_ship := Vector3.ZERO
 var _aboard := false
+var _night := "" # how long until it's dark, or light
+var _delves: Array[Delve] = [] # the dungeons you've heard of. Their cards come first.
 
 @onready var _land: ColorRect = %Land # the big chart
 
 
 func _ready() -> void:
 	super()
-	for i in Captain.MAX_SCROLLS: # one little map for each scroll
+	for i in Captain.MAX_SCROLLS + 1: # one little map for each card
 		var land: ColorRect = _land.duplicate()
 		land.material = _land.material.duplicate()
 		land.name = "ScrollLand%d" % i
@@ -27,20 +30,22 @@ func _ready() -> void:
 		_page.move_child(land, 1 + i)
 
 
-func open(world: World, captain: Captain, you: Vector3, bearing: float, ship: Vector3, aboard: bool) -> void:
+func open(world: World, captain: Captain, you: Vector3, bearing: float, ship: Vector3, aboard: bool, night := "") -> void:
 	_world = world
 	_captain = captain
 	_you = you
 	_your_bearing = bearing
 	_your_ship = ship
 	_aboard = aboard
+	_night = night
+	_delves = captain.heard_of.filter(func(delve: Delve) -> bool: return world.island_named(delve.island) != null)
 	_show_land(_land, CHART, Vector3.ZERO, World.EDGE * 2.0)
-	for i in Captain.MAX_SCROLLS:
+	for i in Captain.MAX_SCROLLS + 1:
 		var land: ColorRect = _page.get_node("ScrollLand%d" % i)
-		land.visible = i < captain.scrolls.size()
+		land.visible = i < _delves.size() + captain.scrolls.size()
 		if land.visible:
-			var island := world.island_named(captain.scrolls[i].island)
-			_show_land(land, Rect2(_card(i).position + CARD_MAP.position, CARD_MAP.size), island.position, island.chart_width())
+			var island := world.island_named(_delves[i].island if i < _delves.size() else captain.scrolls[i - _delves.size()].island)
+			_show_land(land, _card_map(_card(i)), island.position, island.chart_width())
 	_unfold()
 
 
@@ -55,7 +60,13 @@ func _show_land(land: ColorRect, where: Rect2, center: Vector3, width: float) ->
 
 
 func _card(i: int) -> Rect2:
-	return Rect2(CARD.position + Vector2(0, i * (CARD.size.y + 14)), CARD.size)
+	var high := CARD.size.y if _delves.size() + _captain.scrolls.size() < 4 else LOW_CARD
+	return Rect2(CARD.position + Vector2(0, i * (high + 14)), Vector2(CARD.size.x, high))
+
+
+## Where the little map sits on a card.
+func _card_map(card: Rect2) -> Rect2:
+	return Rect2(card.position + Vector2(8, 6), Vector2.ONE * (card.size.y - 12.0))
 
 
 func _draw_paper() -> void:
@@ -95,16 +106,25 @@ func _draw_marks() -> void:
 
 	for scroll in _captain.scrolls:
 		_draw_cross(_on_chart(_world.island_named(scroll.island).to_global(scroll.spot)), 6.0, 3.0)
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		if _captain.scroll_to(gate.delve):
+			_draw_wheel(_on_chart(gate.global_position), 8.0, EMBER)
+		elif gate.delve in _delves:
+			_draw_burning_ship(gate)
 	if not _aboard:
 		_draw_boat(_on_chart(_your_ship))
 	_draw_arrow(_on_chart(_you), 11.0, _your_bearing)
 
+	for i in _delves.size():
+		_draw_dungeon_scroll(_delves[i], _card(i))
 	for i in _captain.scrolls.size():
-		_draw_scroll(_captain.scrolls[i], _card(i))
+		_draw_scroll(_captain.scrolls[i], _card(_delves.size() + i))
 	if _captain.scrolls.is_empty():
-		_write("No scrolls yet", CARD.position + Vector2(10, 40), 26, INK)
-		_write("Map sellers in the villages have them for %d gold." % Captain.SCROLL_PRICE, CARD.position + Vector2(10, 72), 17, INK)
-		_write("Each one marks a buried treasure.", CARD.position + Vector2(10, 98), 17, INK)
+		var corner := _card(_delves.size()).position
+		_write("No scrolls yet" if _delves.is_empty() else "No other scrolls", corner + Vector2(10, 40), 26, INK)
+		_write("Map sellers in the villages have them for %d gold." % Captain.SCROLL_PRICE, corner + Vector2(10, 72), 17, INK)
+		_write("Each one marks a buried treasure.", corner + Vector2(10, 98), 17, INK)
+	_write(_night, Vector2(CHART.position.x + 2.0, PAGE.y - 9), 14, Color(INK, 0.75))
 	_write("M to close", Vector2(PAGE.x - 108, PAGE.y - 9), 14, Color(INK, 0.6))
 
 
@@ -112,27 +132,96 @@ func _draw_marks() -> void:
 func _draw_scroll(scroll: Scroll, card: Rect2) -> void:
 	var island := _world.island_named(scroll.island)
 	_marks.draw_rect(card, Color(INK, 0.55), false, 1.5)
-	var middle := card.position + CARD_MAP.get_center()
-	var to_card := CARD_MAP.size.x / island.chart_width()
+	var little := _card_map(card)
+	var middle := little.get_center()
+	var to_card := little.size.x / island.chart_width()
+	var tight := card.size.y / CARD.size.y
 	for sight in island.get_children():
 		if sight is Sight and sight.on_maps:
 			_marks.draw_circle(middle + _flat(sight.global_position - island.position) * to_card, 5.0, INK, false, 2.0, true)
 	_draw_cross(middle + _flat(island.to_global(scroll.spot) - island.position) * to_card, 8.0, 4.0)
 
-	var text := card.position + Vector2(206, 44)
+	var text := Vector2(little.end.x + 18.0, card.position.y + 44.0 * tight)
 	var threat := Threat.of(scroll.level)
 	_write(scroll.island, text, 25, INK)
-	Skulls.draw_row(_marks, text + Vector2(0, 98), 25.0, scroll.level, RED if scroll.level > Captain.EASY else INK, PAPER)
-	_write(threat.title, text + Vector2(142, 105), 17, INK)
+	Skulls.draw_row(_marks, text + Vector2(0, 98 * tight), 25.0, scroll.level, RED if scroll.level > Captain.EASY else INK, PAPER)
+	_write(threat.title, text + Vector2(142, 98 * tight + 7.0), 17, INK)
 	var to := island.position - _you
 	var away := _flat(to).length()
 	if away < island.chart_width() * 0.5:
 		_draw_arrow(middle - _flat(to) * to_card, 9.0, _your_bearing)
-		_write("You're here. Find the red X", text + Vector2(0, 34), 17, INK)
-		_write("in the ground and hold E to dig.", text + Vector2(0, 58), 17, INK)
+		_write("You're here. Find the red X", text + Vector2(0, 34 * tight), 17, INK)
+		_write("in the ground and hold E to dig.", text + Vector2(0, 58 * tight), 17, INK)
 	else:
-		_write("%d m to the %s" % [roundi(away / 10.0) * 10, _direction(to)], text + Vector2(0, 34), 17, INK)
-		_write("Worth %d to %d gold" % [threat.gold_min, threat.gold_max], text + Vector2(0, 58), 17, INK)
+		_write("%d m to the %s" % [roundi(away / 10.0) * 10, _direction(to)], text + Vector2(0, 34 * tight), 17, INK)
+		_write("Worth %d to %d gold" % [threat.gold_min, threat.gold_max], text + Vector2(0, 58 * tight), 17, INK)
+
+
+## The scroll that opens a dungeon, or what you've heard about it.
+func _draw_dungeon_scroll(delve: Delve, card: Rect2) -> void:
+	var scroll := _captain.scroll_to(delve)
+	var island := _world.island_named(delve.island)
+	var little := _card_map(card)
+	var middle := little.get_center()
+	var to_card := little.size.x / island.chart_width()
+	var tight := card.size.y / CARD.size.y
+	var text := Vector2(little.end.x + 18.0, card.position.y + 40.0 * tight)
+	var wide := card.end.x - text.x - 12.0
+	if not scroll:
+		_marks.draw_rect(card, Color(EMBER, 0.5), false, 1.5)
+		_write_middle("?", middle + Vector2(0, 26), 72, Color(EMBER, 0.75))
+		_write(delve.scroll_title, text, 25, Color(EMBER, 0.8))
+		_write_lines(delve.rumour, text + Vector2(0, 32 * tight), wide, 17)
+		return
+	_marks.draw_rect(card.grow(-1.0), Color(EMBER, 0.12))
+	_marks.draw_rect(card, EMBER, false, 3.0)
+	_marks.draw_rect(card.grow(-5.0), Color(EMBER, 0.6), false, 1.0)
+	for sight in island.get_children():
+		if sight is ForgeGate and sight.delve == delve:
+			var trail := PackedVector2Array()
+			for point: Vector3 in sight.trail():
+				trail.append(middle + _flat(island.to_global(point) - island.position) * to_card)
+			for i in range(0, trail.size() - 1, 2):
+				_marks.draw_line(trail[i], trail[i + 1], EMBER, 2.0, true)
+			_draw_wheel(middle + _flat(sight.global_position - island.position) * to_card, 9.0 * lerpf(0.7, 1.0, tight), EMBER)
+	_write(delve.scroll_title, text, 27, EMBER)
+	var omen := Dungeon.omen_of(scroll.number)
+	var to := island.position - _you
+	var away := _flat(to).length()
+	var y := 32.0 * tight
+	if away < island.chart_width() * 0.5:
+		_draw_arrow(middle - _flat(to) * to_card, 9.0, _your_bearing)
+		y += _write_lines(delve.note, text + Vector2(0, y), wide, 17)
+	else:
+		_write("%s, %d m %s" % [island.display_name, roundi(away / 10.0) * 10, _direction(to)], text + Vector2(0, y), 17, INK)
+		y += 23.0
+	y += 13.0 * tight
+	_write(omen.title, text + Vector2(0, y), 19, RED)
+	_write_lines(omen.note, text + Vector2(0, y + 23.0), wide, 16)
+
+
+## The iron door, seen from the front.
+func _draw_wheel(at: Vector2, reach: float, color: Color) -> void:
+	_marks.draw_circle(at, reach, PAPER, true, -1.0, true)
+	_marks.draw_circle(at, reach, color, false, 2.2, true)
+	for i in 4:
+		var out := Vector2.from_angle(PI * i / 4.0) * reach
+		_marks.draw_line(at - out, at + out, color, 1.4, true)
+	_marks.draw_circle(at, reach * 0.36, color, true, -1.0, true)
+
+
+## The way she goes round the mountain, as people tell it.
+func _draw_burning_ship(gate: ForgeGate) -> void:
+	var middle := _on_chart(gate.island.position)
+	var reach := (gate.island.radius * 1.35 + 60.0) * CHART.size.x / (World.EDGE * 2.0)
+	for i in 28:
+		_marks.draw_arc(middle, reach, TAU * i / 28.0, TAU * (i + 0.5) / 28.0, 5, Color(EMBER, 0.7), 1.6, true)
+	var at := middle + Vector2.from_angle(-0.7) * reach
+	_marks.draw_circle(at, 13.0, PAPER, true, -1.0, true)
+	_marks.draw_colored_polygon([at + Vector2(-9, 3), at + Vector2(9, 3), at + Vector2(6, 9), at + Vector2(-6, 9)], INK)
+	for flame: Array in [[-5.0, 7.0], [0.5, 12.0], [5.5, 6.0]]:
+		var foot := at + Vector2(flame[0], 3.0)
+		_marks.draw_colored_polygon([foot + Vector2(-3, 0), foot + Vector2(-2.2, -flame[1] * 0.45), foot + Vector2(0.6, -flame[1]), foot + Vector2(2.4, -flame[1] * 0.4), foot + Vector2(3, 0)], EMBER)
 
 
 func _direction(to: Vector3) -> String:

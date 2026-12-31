@@ -27,6 +27,8 @@ const OMENS: Array[Omen] = [
 var rooms: Array[Room] = []
 var passages: Array[Passage] = []
 var plan: DungeonPlan
+## Which dungeon it is.
+var delve: Delve
 ## You're inside.
 var is_on := false
 ## The room or tunnel you're in.
@@ -56,7 +58,8 @@ var player: Player
 var fighter: Fighter
 var hud: Hud
 
-var _tasks: Dictionary[Node3D, int] = {} # what's still being drawn
+var _waiting: Array[Node3D] = [] # what nobody has started on yet, closest to the door first
+var _tasks: Dictionary[Node3D, int] = {} # what's being drawn right now
 var _weather: Weather
 var _oddities: Oddities
 var _last_safe := Vector3.ZERO # where you go back to if you fall in the lava
@@ -80,15 +83,21 @@ func _ready() -> void:
 
 # --- Digging it -----------------------------------------------------------------------
 
+## What's strange about the tunnels a number leads to.
+static func omen_of(number: int) -> Omen:
+	return OMENS[posmod(hash([number, "omen"]), OMENS.size())]
+
+
 ## Starts digging. It's ready to go into a second or two later.
-func prepare(with_seed: int, with_omen: Omen = null) -> void:
+func prepare(with_seed: int, with_omen: Omen = null, for_delve: Delve = preload("res://dungeon/delves/mount_cinder.tres")) -> void:
 	clear()
+	delve = for_delve
 	Crags.bump(Vector3.ZERO) # everybody shares this, so it has to be there before the threads start
 	plan = DungeonPlan.make(with_seed)
 	var random := RandomNumberGenerator.new()
 	random.seed = hash([with_seed, "colours"])
 	flame = LAMP_COLORS[random.randi() % LAMP_COLORS.size()]
-	omen = with_omen if with_omen else OMENS[random.randi() % OMENS.size()]
+	omen = with_omen if with_omen else omen_of(with_seed)
 	crew = Crew.new(omen)
 	_name_rooms(random)
 	for each in plan.rooms:
@@ -102,11 +111,20 @@ func prepare(with_seed: int, with_omen: Omen = null) -> void:
 	var all: Array[Node3D] = []
 	all.append_array(rooms)
 	all.append_array(passages)
+	all.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.plan.box.get_center().length() < b.plan.box.get_center().length())
 	for each in all:
 		each.hide()
 		if each is Room:
 			each.made_noise.connect(made_noise.emit)
 		add_child(each)
+		_waiting.append(each)
+	_start_digging()
+
+
+## Hands out work, but leaves some of the computer free so the game still runs smoothly.
+func _start_digging() -> void:
+	while _waiting and _tasks.size() < maxi(OS.get_processor_count() - 2, 1):
+		var each: Node3D = _waiting.pop_front()
 		_tasks[each] = WorkerThreadPool.add_task(each.draft, true, "Digging")
 
 
@@ -180,20 +198,23 @@ func is_ready() -> bool:
 func dig(at_once := 1) -> void:
 	for each: Node3D in _tasks.keys():
 		if at_once <= 0:
-			return
+			break
 		if WorkerThreadPool.is_task_completed(_tasks[each]):
 			WorkerThreadPool.wait_for_task_completion(_tasks[each])
 			_tasks.erase(each)
 			_build(each)
 			at_once -= 1
+	_start_digging()
 
 
 ## Finishes everything right now.
 func finish() -> void:
-	for each: Node3D in _tasks.keys():
+	while _tasks:
+		var each: Node3D = _tasks.keys()[0]
 		WorkerThreadPool.wait_for_task_completion(_tasks[each])
+		_tasks.erase(each)
 		_build(each)
-	_tasks.clear()
+		_start_digging()
 
 
 func _build(each: Node3D) -> void:
@@ -202,10 +223,19 @@ func _build(each: Node3D) -> void:
 		dug_out.emit(each)
 
 
-func clear() -> void:
+func _exit_tree() -> void:
+	_stop_digging()
+
+
+func _stop_digging() -> void:
+	_waiting.clear()
 	for each: Node3D in _tasks.keys():
 		WorkerThreadPool.wait_for_task_completion(_tasks[each])
 	_tasks.clear()
+
+
+func clear() -> void:
+	_stop_digging()
 	for each: Node3D in rooms:
 		each.queue_free()
 	for each: Node3D in passages:
@@ -218,6 +248,8 @@ func clear() -> void:
 		_oddities = null
 	rooms.clear()
 	passages.clear()
+	if plan:
+		plan.forget()
 	here = null
 	busy = null
 	key_room = null

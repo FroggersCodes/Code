@@ -122,6 +122,7 @@ func _add_hut(spot: Vector2, look: int) -> void:
 	Buildings.cloth(_model, Vector3(-0.54, 2.04, front + 0.1), Vector3(0.62, 0.0, 0.0), Vector3(0.0, -1.85, 0.0), paint, 0.09)
 	_path(PackedVector3Array([Vector3(0, 0, spot.y), _hut_front(spot)]), 0.0)
 	doors.append(_hut_front(spot) + Vector3.UP * PIER_HEIGHT)
+	door_ways.append(Vector3(-side, 0.0, 0.0))
 	for side_x: float in [-1.0, 1.0]:
 		if look % 2 == 0:
 			Buildings.window(_model, Vector3(side_x * 1.95, 1.5, front + 0.02), Vector3.BACK, Color(0, 0, 0, 0), 0.8, 0.8)

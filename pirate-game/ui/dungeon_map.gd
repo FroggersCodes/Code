@@ -208,7 +208,7 @@ func _draw_lock(at: Vector2) -> void:
 
 func _write_words() -> void:
 	var at := WORDS
-	_write("Mount Cinder", at, 28)
+	_write(_dungeon.delve.title, at, 28)
 	at.y += 34.0
 	_write(_dungeon.omen.title, at, 19, RED)
 	at.y += 22.0

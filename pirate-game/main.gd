@@ -7,6 +7,10 @@ const SINKING_SECONDS := 4.0
 const MOORING_RANGE := 45.0
 const MOORING_SPEED := 6.5
 const MOST_ROBBED := 50 # gold you can lose when skeletons knock you out
+const DUSK := 18.6 # when they wake you up at the inn, if you want to see the night
+const MORNING := 6.7
+const LOST_INTEREST := 90.0 # the iron door shuts again once you're this far away
+const SEEN_BURNING := 700.0
 
 @export var first_ship: ShipType
 ## What a new captain can hold.
@@ -32,6 +36,8 @@ var _sail_input := 0.0 # what your crew's doing with the sails
 var _gold_before := 0
 var _spot: Spot # the thing on land it does it to
 var _held := 0.0 # seconds you've held E
+var _beds: Array[Spot] = []
+var _page_closed := -1 # the frame you put away something you were reading
 
 @onready var weather: Weather = $Weather
 @onready var ocean: Ocean = $Ocean
@@ -67,6 +73,7 @@ var _held := 0.0 # seconds you've held E
 @onready var map_screen: MapScreen = $UI/MapScreen
 @onready var dungeon_map: DungeonMap = $UI/DungeonMap
 @onready var trip_report: TripReport = $UI/TripReport
+@onready var ledger: Ledger = $UI/Ledger
 @onready var curtain: ColorRect = $UI/Curtain
 
 
@@ -84,6 +91,7 @@ func _ready() -> void:
 	ambush.set_up_on(world)
 	dungeon.set_up(weather, player, fighter, hud)
 	discoveries.set_up(world, player, hud, captain)
+	skeletons.is_wanted = func(delve: Delve) -> bool: return captain.scroll_to(delve) == null
 	skeletons.set_up(world, weather)
 	merchants.set_up(world, weather)
 	folk.set_up(world)
@@ -99,6 +107,13 @@ func _ready() -> void:
 		_add_shop(village, village.map_spot, "Talk to the map seller", _open_map_shop)
 		_add_shop(village, village.smith_spot, "Talk to the smith", _open_armory)
 		_add_shop(village, village.shipwright_spot, "Talk to the shipwright", _open_shipyard.bind(village))
+		_beds.append(Spot.make("Rest", village.doors[0] + Vector3.UP, _rest, 2.4))
+		village.add_child(_beds[-1])
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		gate.knocked.connect(_knock.bind(gate))
+		gate.entered.connect(enter_dungeon)
+	for yard: BoneYard in get_tree().get_nodes_in_group("bone_yards"):
+		yard.ledger_read.connect(_read_ledger)
 
 	item_wheel.picked.connect(fighter.take)
 	item_wheel.swapped.connect(fighter.swap)
@@ -107,6 +122,7 @@ func _ready() -> void:
 		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
 	discoveries.disturbed.connect(ambush.begin)
+	discoveries.heard.connect(captain.hear_of)
 	ambush.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
 	dungeon.leaving.connect(_leave_dungeon)
@@ -121,6 +137,10 @@ func _ready() -> void:
 	weather.storm_coming.connect(func() -> void: if not dungeon.is_on: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
+	skeletons.rose.connect(_on_ship_rose)
+	skeletons.went_under.connect(func(enemy: SkeletonShip) -> void:
+		if state == State.PLAYING and not dungeon.is_on and enemy.distance_to(player.global_position) < 400.0:
+			hud.say("The sun's coming up. %s goes back under the sea." % enemy.patrol.title, Hud.PLAIN, 4.0))
 	merchants.called_for_help.connect(func(other: MerchantShip) -> void:
 		if state == State.PLAYING and player.is_aboard() and moored_at == null and ship.distance_to(other.position) < 330.0:
 			hud.say("A merchant is under attack! Help them and they'll pay you.", Hud.GOLD, 4.5))
@@ -132,8 +152,10 @@ func _ready() -> void:
 	for shop in shops:
 		shop.changed.connect(_save)
 		shop.closed.connect(_resume_playing)
-	for page: PaperScreen in [map_screen, dungeon_map, trip_report]:
-		page.closed.connect(func() -> void: pause_menu.allowed = true)
+	for page: PaperScreen in [map_screen, dungeon_map, trip_report, ledger]:
+		page.closed.connect(func() -> void:
+			pause_menu.allowed = true
+			_page_closed = Engine.get_process_frames())
 	pause_menu.respawn_pressed.connect(open_spawn_menu)
 	graphics.struggling.connect(func() -> void:
 		hud.say("The game's running slowly. Press Esc to turn the graphics down.", Hud.PLAIN, 8.0))
@@ -161,6 +183,10 @@ func _connect_sounds() -> void:
 	pause_menu.volume_moved.connect(sounds.sample)
 	skeletons.noticed_you.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("horn", enemy.position))
 	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position))
+	skeletons.went_under.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position, 0.7, 0.8))
+	skeletons.rose.connect(func(enemy: SkeletonShip) -> void:
+		sounds.play_at("rumble", enemy.position)
+		sounds.play_at("horn", enemy.position, 1.0, 0.55))
 	merchants.sunk.connect(func(lost: MerchantShip) -> void: sounds.play_at("sinking", lost.position))
 	wildlife.splashed.connect(func(where: Vector3) -> void: sounds.play_at("splash", where, 0.5, 1.3))
 	wildlife.blew.connect(func(where: Vector3) -> void: sounds.play_at("whale", where))
@@ -265,6 +291,7 @@ func _process(delta: float) -> void:
 		fighter.update(_spot != null and _spot.shovel, delta)
 		ambush.update(delta)
 		discoveries.update(delta)
+		_mind_the_gates(delta)
 		folk.update(player, delta)
 		wildlife.update(player, ship, ocean, delta)
 		_update_action(delta)
@@ -296,6 +323,8 @@ func _process(delta: float) -> void:
 
 func open_spawn_menu(news := "") -> void:
 	state = State.CHOOSING
+	if dungeon.is_on:
+		_come_out()
 	hud.hide()
 	for shop in shops:
 		shop.hide()
@@ -397,10 +426,58 @@ func _black_out() -> void:
 
 # --- Under the mountain ---------------------------------------------------------------
 
+## Knocking only works if you've got the right scroll on you.
+func _knock(gate: ForgeGate) -> void:
+	sounds.play_at("clang", gate.global_position)
+	var scroll := captain.scroll_to(gate.delve)
+	if scroll:
+		dungeon.prepare(scroll.number, null, gate.delve)
+		gate.open()
+		sounds.play("power", 0.8)
+		sounds.play_at("grind", gate.global_position)
+		sounds.play_at("rumble", gate.global_position)
+		player.shake(0.35)
+		hud.say("%s flares up, and the door starts to roll." % gate.delve.scroll_title, Hud.GOLD, 5.0)
+		return
+	captain.hear_of(gate.delve)
+	_save()
+	hud.explain("Scratched into the iron: \"%s opens me. She who burns has it. She sails at night.\"" % gate.delve.scroll_title, 12.0)
+	await get_tree().create_timer(1.3, false).timeout
+	for i in 3: # something on the other side
+		sounds.play_at("thud", gate.global_position + Vector3.UP, 1.0, 0.6)
+		await get_tree().create_timer(0.45, false).timeout
+	if state == State.PLAYING and not dungeon.is_on:
+		hud.say("Something knocks back.", Hud.PLAIN, 3.0)
+
+
+## Digs while an iron door opens, and shuts it again if you walk away.
+func _mind_the_gates(delta: float) -> void:
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		if not gate.is_open:
+			continue
+		dungeon.update(delta)
+		if gate.global_position.distance_to(player.global_position) > LOST_INTEREST:
+			gate.close()
+			dungeon.clear()
+		elif not player.frozen and not player.is_aboard():
+			gate.check(player.global_position)
+
+
+func _read_ledger() -> void:
+	pause_menu.allowed = false
+	sounds.play("paper")
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		captain.hear_of(gate.delve)
+	_save()
+	ledger.open()
+
+
 ## Goes in through the iron door. The dungeon has to have been prepared.
 func enter_dungeon() -> void:
 	dungeon.finish()
+	ambush.stop()
 	_behind_curtain(func() -> void:
+		hud.hush()
 		_show_world(false)
 		dungeon.enter()
 		hud.show_trip(dungeon))
@@ -436,10 +513,11 @@ func _leave_dungeon() -> void:
 	if player.frozen:
 		return # you're on your way already
 	var haul := dungeon.haul
+	var delve := dungeon.delve
 	if haul.is_empty():
 		_behind_curtain(func() -> void:
 			_come_out()
-			hud.say("You leave with nothing.", Hud.PLAIN, 4.0))
+			hud.say("You leave with nothing, but %s still glows." % _in_a_sentence(delve.scroll_title), Hud.PLAIN, 5.0))
 		return
 	var sold := 0
 	for good in haul.goods:
@@ -451,21 +529,58 @@ func _leave_dungeon() -> void:
 		if gear not in captain.gear:
 			captain.gear.append(gear)
 	captain.gold += haul.gold + sold
+	captain.trips += 1
+	captain.dungeon_scrolls.erase(captain.scroll_to(delve))
 	_behind_curtain(func() -> void:
 		_come_out()
 		_save(), func() -> void:
 		pause_menu.allowed = false
 		sounds.play("treasure")
-		trip_report.open(haul, sold))
+		trip_report.open(haul, sold, "%s has burned away. Somebody out at sea has another." % delve.scroll_title))
 
 
-## Puts you down in front of the iron door.
+## "The Ember Scroll" is "the Ember Scroll" when it isn't at the start.
+func _in_a_sentence(title: String) -> String:
+	return title.replace("The ", "the ")
+
+
+## Puts you down in front of the iron door. If you still have the scroll, it leads somewhere else now.
 func _come_out() -> void:
+	var delve := dungeon.delve
 	dungeon.leave()
 	_show_world(true)
+	var scroll := captain.scroll_to(delve)
+	if scroll:
+		scroll.move_the_tunnels()
+		_save()
 	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
 		gate.close()
-		player.go_ashore(gate.to_global(Vector3(0.0, 0.3, 2.0)), rad_to_deg(gate.global_rotation.y) + 180.0)
+		if gate.delve == delve:
+			player.go_ashore(gate.to_global(Vector3(0.0, 0.3, 2.0)), rad_to_deg(gate.global_rotation.y) + 180.0)
+
+
+# --- Resting --------------------------------------------------------------------------
+
+## At the inn, until it gets dark or until it's light again.
+func _rest() -> void:
+	var is_early := _is_early()
+	_behind_curtain(func() -> void:
+		weather.hour = DUSK if is_early else MORNING
+		fighter.recover()
+		sounds.play("bell")
+		hud.say("They wake you as the sun goes down." if is_early else "You wake up to the smell of bread.", Hud.GOLD, 4.0))
+
+
+func _is_early() -> bool:
+	return weather.hour > MORNING - 0.5 and weather.hour < DUSK
+
+
+## For the bottom of your sea chart.
+func _how_long_until_night() -> String:
+	var is_day := weather.is_day()
+	var left := fposmod((Weather.SUNSET if is_day else Weather.SUNRISE) - weather.hour, 24.0)
+	var minutes := ceili(left * (weather.day_minutes / (Weather.SUNSET - Weather.SUNRISE) if is_day else weather.night_minutes / (24.0 - Weather.SUNSET + Weather.SUNRISE)))
+	return "It gets %s in about %d minute%s." % ["dark" if is_day else "light", minutes, "" if minutes == 1 else "s"]
 
 
 # --- Sailing --------------------------------------------------------------------------
@@ -564,8 +679,16 @@ func _explain_mending() -> void:
 		hud.explain("Press R to have your crew mend the ship. Wood patches the hull and cloth mends the sails,\nbut the cannons load at half speed while they're busy.", 12.0)
 
 
-func _on_noticed(_enemy: SkeletonShip) -> void:
-	hud.say("Skeletons! They've spotted you.", Hud.BAD, 3.0)
+## The burning ship comes up out of the sea.
+func _on_ship_rose(enemy: SkeletonShip) -> void:
+	if state != State.PLAYING or dungeon.is_on or enemy.distance_to(player.global_position) > 420.0:
+		return
+	hud.say("The sea's boiling. Something's coming up!", Hud.BAD, 4.0)
+	player.shake(0.5)
+
+
+func _on_noticed(enemy: SkeletonShip) -> void:
+	hud.say("%s has seen you!" % enemy.patrol.title if enemy.patrol.is_burning else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
 	if not _knows_cannons:
 		_knows_cannons = true
 		hud.explain("Look out over the left or right side and click to fire your cannons.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
@@ -580,7 +703,7 @@ func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 		_save()
 		hud.say("\"Thank you, captain!\" The merchant pays you %d gold." % thanks, Hud.GOLD, 5.0)
 	else:
-		hud.say("She's going down! Grab what floats.", Hud.GOLD, 4.0)
+		hud.say("She's going down, and something in the water is still glowing." if enemy.patrol.carries else "She's going down! Grab what floats.", Hud.GOLD, 4.0)
 		_lookout_rest = 6.0 # give you time to read that
 	for person in ship.people:
 		person.pose = Person.Pose.CHEER
@@ -667,7 +790,7 @@ func _update_action(delta: float) -> void:
 	_held = 0.0
 	player.digging = false
 	hud.offer(text)
-	if _action.is_valid() and Input.is_action_just_pressed("use"):
+	if _action.is_valid() and Input.is_action_just_pressed("use") and Engine.get_process_frames() > _page_closed + 1:
 		_action.call()
 
 
@@ -717,6 +840,8 @@ func _foot_action() -> String:
 	if _spot == null:
 		return ""
 	_action = _spot.used.emit
+	if _spot in _beds:
+		return "Rest until nightfall" if _is_early() else "Rest until morning"
 	return _spot.prompt
 
 
@@ -766,7 +891,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if dungeon.is_on:
 			dungeon_map.open(dungeon, player.global_position, _bearing())
 		else:
-			map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())
+			map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard(), _how_long_until_night())
 
 
 func _open_market(village: Village) -> void:
@@ -823,8 +948,8 @@ func _update_hud() -> void:
 		if other.hunter and other.distance_to(player.global_position) < 450.0:
 			marks.append({"at": other.position, "kind": Compass.Kind.SHIP, "label": "Merchant in trouble"})
 	for enemy: SkeletonShip in skeletons.ships():
-		if enemy.distance_to(player.global_position) < (450.0 if enemy.mood == SkeletonShip.Mood.HUNT else 300.0):
-			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": "Skeletons"})
+		if enemy.distance_to(player.global_position) < (SEEN_BURNING if enemy.patrol.is_burning else 450.0 if enemy.mood == SkeletonShip.Mood.HUNT else 300.0):
+			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": enemy.patrol.title if enemy.patrol.is_burning else "Skeletons"})
 	if player.is_aboard() and not moored_at:
 		for item in flotsam.loot:
 			if World.flat_distance(item.position, ship.position) < Flotsam.SIGHT:
@@ -854,4 +979,9 @@ func _on_loot_taken(loot: Loot) -> void:
 		hud.say("+1 %s" % loot.good.display_name, Hud.GOOD)
 	if loot.has_scroll:
 		discoveries.open_bottle()
+	if loot.opens:
+		captain.take_scroll_to(loot.opens)
+		sounds.play("power")
+		hud.say("%s! Press M to read it." % loot.opens.scroll_title, Hud.GOLD, 6.0)
+		hud.explain("It opens the iron door on %s. Bring your best weapons.\nWhat you find in there is only yours once you've carried it out." % loot.opens.island, 14.0)
 	_save()

@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://world/sights/volcano.gd" id="sight_volcano"]
 [ext_resource type="Script" path="res://world/sights/forge_gate.gd" id="sight_gate"]
 [ext_resource type="Resource" path="res://ship/galleon.tres" id="galleon"]
+[ext_resource type="Resource" path="res://dungeon/delves/mount_cinder.tres" id="delve_mount_cinder"]
 [ext_resource type="Script" path="res://world/sights/bone_yard.gd" id="sight_bone_yard"]
 [ext_resource type="Script" path="res://world/sights/stones.gd" id="sight_stones"]
 [ext_resource type="Script" path="res://world/sights/camp.gd" id="sight_camp"]
@@ -192,6 +193,7 @@ boulders = 70
 [node name="ForgeGate" type="Node3D" parent="MountCinder"]
 transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 61, 0, 105)
 script = ExtResource("sight_gate")
+delve = ExtResource("delve_mount_cinder")
 clearing = 19.0
 type = ExtResource("galleon")
 beach = 137.0

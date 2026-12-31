@@ -9,6 +9,7 @@ signal found_treasure
 signal picked_up(find: Find)
 signal burnt # you touched the lava
 signal changed # your gold, cargo or scrolls are different now
+signal heard(delve: Delve) # somebody told you about a dungeon
 
 const GIFT_SECONDS := 240.0
 const CHOPS := 3 # swings of an axe for each piece of wood
@@ -18,6 +19,7 @@ const CASTAWAY_LINES: Array[String] = [
 	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
 	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
 	"\"There's a gold idol on top of the old temple. I'd get it, but the stairs...\"",
+	"\"Every night there's a ship on fire off Mount Cinder. Every night! And it never burns down.\"",
 	"\"Mount Cinder has rubies in its crater. And lava. Mostly lava.\"",
 	"\"The Whispering Stones like to be listened to. Good for the wind, they say.\"",
 	"\"A trader pays best for what his village can't get. Ask around.\"",
@@ -88,6 +90,9 @@ func refresh() -> void:
 ## Shows the way to every treasure you have a scroll for.
 func compass_marks() -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		if _captain.scroll_to(gate.delve) and World.flat_distance(_player.global_position, gate.global_position) > 14.0:
+			marks.append({"at": gate.global_position, "kind": Compass.Kind.TREASURE, "label": "The iron door"})
 	for treasure in _treasures:
 		var island := _world.island_named(treasure.scroll.island)
 		if World.flat_distance(_player.global_position, treasure.position) < 32.0:
@@ -202,5 +207,9 @@ func _on_camp_visited() -> void:
 		_give_scroll("\"A visitor! Take this map, I've no ship to use it.\"")
 		changed.emit()
 		return
-	_hud.say(CASTAWAY_LINES[_next_line], Hud.PLAIN, 5.0)
+	var line := CASTAWAY_LINES[_next_line]
+	_hud.say(line, Hud.PLAIN, 5.0)
 	_next_line = (_next_line + 1) % CASTAWAY_LINES.size()
+	if "on fire" in line:
+		for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+			heard.emit(gate.delve)

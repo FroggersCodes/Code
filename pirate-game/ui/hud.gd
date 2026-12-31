@@ -6,6 +6,7 @@ const GOOD := Color("41f0ae") # same green as the light on planks
 const GOLD := Color("ffcc54")
 const BAD := Color("ff7a5c")
 const PLAIN := Color("f7edd6")
+const SUPPLIES_AT := 112.0
 
 var _message_tween: Tween
 var _flash_tween: Tween
@@ -125,6 +126,12 @@ func show_health(health: float, show_it: bool) -> void:
 func show_captain(captain: Captain) -> void:
 	_gold_text.text = "%d gold" % captain.gold
 	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]
+	var special := captain.dungeon_scrolls.size()
+	%Special.visible = special > 0
+	if special > 0:
+		%Special.text = captain.dungeon_scrolls[0].delve.scroll_title
+		%Special.add_theme_color_override("font_color", captain.dungeon_scrolls[0].delve.color.lightened(0.2))
+	%Supplies.position.y = SUPPLIES_AT + (26.0 if special > 0 else 0.0)
 	for supply in _counts:
 		var left := captain.supplies[supply]
 		_counts[supply].text = str(left)
@@ -133,7 +140,7 @@ func show_captain(captain: Captain) -> void:
 
 ## What you've got so far on a trip into the mountain. Pass null when you're not on one.
 func show_trip(dungeon: Dungeon) -> void:
-	for each: Control in [_gold_text, _cargo_text, %Supplies]:
+	for each: Control in [_gold_text, _cargo_text, %Supplies, %Special]:
 		each.visible = dungeon == null
 	%Trip.show_trip(dungeon)
 
@@ -171,6 +178,15 @@ func explain(text: String, seconds := 9.0) -> void:
 	_help_tween = create_tween()
 	_help_tween.tween_interval(seconds)
 	_help_tween.tween_property(_help, "modulate:a", 0.0, 1.0)
+
+
+## Puts away whatever it's saying.
+func hush() -> void:
+	for tween in [_message_tween, _help_tween]:
+		if tween:
+			tween.kill()
+	_message.modulate.a = 0.0
+	_help.modulate.a = 0.0
 
 
 ## Fills the screen with a colour, and lets you see again a moment later.
