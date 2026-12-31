@@ -74,6 +74,7 @@ func refresh() -> void:
 		var island := _world.island_named(scroll.island)
 		var treasure := Treasure.new()
 		treasure.scroll = scroll
+		treasure.island = island
 		treasure.transform = island.global_transform * island.lying_at(scroll.spot.x, scroll.spot.z)
 		treasure.disturbed.connect(disturbed.emit)
 		treasure.dug_up.connect(_on_dug_up)

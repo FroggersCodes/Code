@@ -11,12 +11,14 @@ const WAKES_THEM := 0.3 # how far you get before the guardians notice, from 0 to
 const SOIL := Color("94785a")
 const STRIKES_WOOD := 0.55 # how far you get before you see the chest
 const LID_OPEN := -1.9 # radians
-const GROUND_LAYER := 1
 
-## The soil you throw out, from the edge of the hole outwards: how far from the middle, and how high.
-const HEAP: Array[Vector2] = [Vector2(0.8, 0.0), Vector2(0.92, 0.14), Vector2(1.06, 0.27), Vector2(1.22, 0.31), Vector2(1.42, 0.22), Vector2(1.62, 0.08), Vector2(1.82, -0.12)]
+## The bottom of the hole and the soil you've thrown out of it, from the middle outwards: how
+## far from the middle, and how high.
+const PIT: Array[Vector2] = [Vector2(0.0, 0.05), Vector2(0.3, 0.05), Vector2(0.62, 0.05), Vector2(0.98, 0.05)]
+const HEAP: Array[Vector2] = [Vector2(0.8, 0.02), Vector2(0.92, 0.15), Vector2(1.06, 0.27), Vector2(1.22, 0.31), Vector2(1.42, 0.22), Vector2(1.62, 0.08), Vector2(1.82, -0.12)]
 
 var scroll: Scroll
+var island: Island
 ## True once you've beaten everyone who's guarding it.
 var is_safe := false:
 	set(value):
@@ -119,7 +121,7 @@ func _dig_to(depth: float) -> void:
 	_mound.position.y = -0.5 * smoothstep(0.0, 0.35, depth)
 	var wide := lerpf(0.35, 1.0, depth)
 	_hole.show()
-	_hole.scale = Vector3(wide, lerpf(0.55, 1.0, depth), wide)
+	_hole.scale = Vector3.ONE * wide
 	_clear_grass(1.55 * wide)
 	if depth > STRIKES_WOOD:
 		if not _chest.visible:
@@ -165,14 +167,11 @@ func _throw_boards_aside() -> void:
 
 ## Where a board ends up when it's flat on the ground there, pointing along `way`.
 func _lying_at(spot: Vector3, way: Vector3) -> Transform3D:
-	var line := PhysicsRayQueryParameters3D.create(to_global(spot + Vector3.UP * 1.5), to_global(spot + Vector3.DOWN * 1.5), GROUND_LAYER)
-	var ground := get_world_3d().direct_space_state.intersect_ray(line)
-	var up := Vector3.UP
-	if ground:
-		spot = to_local(ground.position)
-		up = (global_basis.inverse() * (ground.normal as Vector3)).normalized()
+	var there := island.to_local(to_global(spot))
+	var ground := global_transform.affine_inverse() * island.global_transform * island.lying_at(there.x, there.z)
+	var up := ground.basis.y
 	var across := way.cross(up).normalized()
-	return Transform3D(Basis(up.cross(across), up, across), spot + up * 0.04)
+	return Transform3D(Basis(up.cross(across), up, across), ground.origin + up * 0.04)
 
 
 ## The direction you're in, along the ground.
@@ -189,29 +188,41 @@ func _clear_grass(size: float) -> void:
 
 # --- What it looks like ---------------------------------------------------------------
 
-## A ring of loose soil around a dark pit.
+## A ring of loose soil around a dark pit, shaped to fit the ground.
 func _draw_hole() -> MeshInstance3D:
-	const SIDES := 30
 	var hole := MeshMaker.new(6)
+	hole.use(Surface.DIRT, SOIL.darkened(0.72)).shell(_rings(PIT.slice(0, 3), 0.0))
+	hole.use(Surface.DIRT, SOIL.darkened(0.5)).shell(_rings(PIT.slice(2), 0.0))
+	hole.use(Surface.DIRT, SOIL).shell(_rings(HEAP, 1.0))
+	for i in 16: # clods that rolled down the side
+		var out := Vector2.from_angle(i * 2.4) * hole.random.randf_range(1.0, 1.75)
+		var high := 0.28 if out.length() < 1.4 else 0.05
+		hole.ball(_above_ground(Vector3(out.x, high, out.y)), Vector3(0.2, 0.15, 0.17) * hole.random.randf_range(0.5, 1.1), 8, 0.3)
+	return hole.add_to(self, "Hole")
+
+
+## Circles that follow the ground, one for each step of the outline. `rough` makes them uneven.
+func _rings(outline: Array[Vector2], rough: float) -> Array[PackedVector3Array]:
+	const SIDES := 30
 	var lumps := FastNoiseLite.new()
 	lumps.seed = scroll.level
 	lumps.frequency = 0.9
 	var rows: Array[PackedVector3Array] = []
-	for step in HEAP:
+	for step in outline:
 		var row := PackedVector3Array()
 		for i in SIDES + 1:
 			var way := Vector3(cos(TAU * i / SIDES), 0.0, -sin(TAU * i / SIDES))
-			var bump := lumps.get_noise_3d(way.x, way.z, step.x * 1.4)
-			row.append(way * step.x * (1.0 + 0.16 * bump) + Vector3.UP * (step.y * (1.0 + 0.9 * bump) if step.y > 0.0 else step.y))
+			var bump := lumps.get_noise_3d(way.x, way.z, step.x * 1.4) * rough
+			var high := step.y * (1.0 + 0.9 * bump) if step.y > 0.0 else step.y
+			row.append(_above_ground(way * step.x * (1.0 + 0.16 * bump) + Vector3.UP * high))
 		rows.append(row)
-	hole.use(Surface.DIRT, SOIL).shell(rows)
-	for i in 16: # clods that rolled down the side
-		var out := Vector2.from_angle(i * 2.4) * hole.random.randf_range(1.0, 1.75)
-		var high := 0.28 if out.length() < 1.4 else 0.05
-		hole.ball(Vector3(out.x, high, out.y), Vector3(0.2, 0.15, 0.17) * hole.random.randf_range(0.5, 1.1), 8, 0.3)
-	hole.use(Surface.DIRT, SOIL.darkened(0.5)).lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.98, 0.035), Vector2(0.62, 0.03)]), 22)
-	hole.use(Surface.DIRT, SOIL.darkened(0.72)).lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.62, 0.03), Vector2(0.0, 0.03)]), 22)
-	return hole.add_to(self, "Hole")
+	return rows
+
+
+## Turns a height above a flat floor into a height above the real ground.
+func _above_ground(spot: Vector3) -> Vector3:
+	var floor_there := to_global(spot * Vector3(1, 0, 1))
+	return spot + Vector3.UP * (island.height_at(floor_there) - floor_there.y) * global_basis.y.y
 
 
 func _put_up_skulls() -> void:
