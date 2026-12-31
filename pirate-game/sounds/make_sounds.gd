@@ -23,6 +23,7 @@ func _initialize() -> void:
 		"coins": _coins, "pickup": _pickup, "dig": _dig, "treasure": _treasure, "paper": _paper,
 		"sizzle": _sizzle, "click": _click, "hammer": _hammer,
 		"swing": _swing, "equip": _equip, "thud": _thud, "pistol": _pistol, "blast": _blast, "anvil": _anvil,
+		"clash": _clash, "crack": _crack, "bones": _bones, "rattle": _rattle, "hurt": _hurt, "rumble": _rumble, "toll": _toll,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
 	}
 	var only := OS.get_cmdline_user_args()
@@ -387,6 +388,72 @@ func _anvil() -> PackedFloat32Array:
 	var ring := _knock([1320.0, 2210.0, 3480.0, 4950.0], [1.7, 1.2, 0.7, 0.4], 1.5)
 	_mix(ring, _fade(_even(_muffle(_hiss(0.05), 6000.0)), 0.0004, 0.004), 0.0, 0.5)
 	return ring
+
+
+## Two blades.
+func _clash() -> PackedFloat32Array:
+	var ring := _knock([1890.0, 3120.0, 4470.0, 6260.0], [0.55, 0.4, 0.26, 0.16], 0.8)
+	_mix(ring, _fade(_even(_thin(_hiss(0.2), 2200.0)), 0.0005, 0.02), 0.0, 0.8)
+	_mix(ring, _knock([2350.0, 3890.0], [0.2, 0.12], 0.3), 0.045, 0.4) # they slide off each other
+	return ring
+
+
+## A blade on bone.
+func _crack() -> PackedFloat32Array:
+	var knock := _knock([540.0, 1010.0, 1720.0], [0.1, 0.07, 0.045], 0.3)
+	_mix(knock, _fade(_even(_muffle(_hiss(0.12), 4200.0)), 0.0005, 0.012), 0.0, 0.9)
+	_mix(knock, _knock([130.0], [0.12], 0.2), 0.0, 0.6)
+	return knock
+
+
+func _one_bone() -> PackedFloat32Array:
+	var note := _random.randf_range(420.0, 1150.0)
+	return _knock([note, note * 1.72, note * 2.9], [0.09, 0.06, 0.035], 0.2)
+
+
+## A skeleton falling to pieces.
+func _bones() -> PackedFloat32Array:
+	var pile := _silence(1.5)
+	for i in 17:
+		var when := 0.95 * pow(i / 16.0, 1.25)
+		_mix(pile, _one_bone(), when, _random.randf_range(0.35, 1.0) * lerpf(1.0, 0.3, i / 16.0))
+	_mix(pile, _fade(_even(_muffle(_hiss(0.9), 1500.0)), 0.02, 0.25), 0.05, 0.25)
+	return pile
+
+
+## Teeth chattering.
+func _rattle() -> PackedFloat32Array:
+	var teeth := _silence(0.75)
+	for i in 13:
+		var note := _random.randf_range(1050.0, 1350.0)
+		_mix(teeth, _knock([note, note * 1.9], [0.035, 0.02], 0.08), i * 0.047, 0.45 + 0.55 * sin(PI * i / 12.0))
+	return teeth
+
+
+## A blow landing on you.
+func _hurt() -> PackedFloat32Array:
+	var thump := _silence(0.45)
+	_mix(thump, _fade(_glide(190.0, 62.0, 0.4), 0.002, 0.07), 0.0, 1.3)
+	_mix(thump, _fade(_even(_muffle(_hiss(0.2), 900.0)), 0.001, 0.035), 0.0, 0.8)
+	return _squash(thump, 0.9)
+
+
+## The ground shaking.
+func _rumble() -> PackedFloat32Array:
+	var deep := _even(_muffle(_muffle(_hiss(3.2), 95.0), 130.0))
+	for i in deep.size():
+		var t := float(i) / RATE
+		deep[i] *= smoothstep(0.0, 0.35, t) * smoothstep(3.2, 1.4, t) * (0.75 + 0.25 * sin(TAU * 7.0 * t))
+	for i in 9: # stones
+		_mix(deep, _knock([_random.randf_range(120.0, 300.0)], [0.12], 0.25), _random.randf_range(0.1, 2.2), _random.randf_range(0.1, 0.4))
+	return _squash(deep, 1.2)
+
+
+## A cracked bell, a long way down.
+func _toll() -> PackedFloat32Array:
+	var bell := _knock([98.0, 196.6, 233.4, 294.0, 391.0, 523.0], [4.5, 3.6, 2.8, 2.0, 1.4, 0.8], 3.4)
+	_mix(bell, _fade(_even(_muffle(_hiss(0.1), 1200.0)), 0.001, 0.012), 0.0, 0.3)
+	return bell
 
 
 # --- Animals --------------------------------------------------------------------------

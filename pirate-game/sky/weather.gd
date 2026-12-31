@@ -44,6 +44,8 @@ static var darkness := 0.0
 
 ## 0 is calm, 1 is the worst of a storm.
 var storm := 0.0
+## How much the dead have darkened the sky, from 0 to 1.
+var curse := 0.0
 ## The way the wind is blowing, as x and z. About 1 long on a normal day.
 var wind := Vector2(0.8, 0.3)
 
@@ -148,7 +150,7 @@ func _paint(eye: Vector3, delta: float) -> void:
 	var moon_direction := _path_across_the_sky(moon_hour / (24.0 - SUNSET + SUNRISE))
 	var daylight := smoothstep(-0.12, 0.22, sun_direction.y)
 	var low_sun := 1.0 - smoothstep(0.05, 0.42, absf(sun_direction.y))
-	darkness = maxf(1.0 - smoothstep(-0.04, 0.2, sun_direction.y), storm * 0.55)
+	darkness = maxf(1.0 - smoothstep(-0.04, 0.2, sun_direction.y), maxf(storm * 0.55, curse * 0.9))
 
 	var now := hour / 24.0
 	var dim := lerpf(0.36, 1.0, daylight) # storm clouds are darker at night
@@ -157,13 +159,19 @@ func _paint(eye: Vector3, delta: float) -> void:
 	var glare := light.sample(now)
 	var gloom := shade.sample(now).lerp(Color("8a99a3") * lerpf(0.85, 1.0, daylight), storm * 0.8)
 
+	# The curse turns everything dark and green, but never too dark to fight in.
+	top = top.lerp(Color("10282c"), curse * 0.93)
+	haze = haze.lerp(Color("3f6a5e"), curse * 0.92)
+	gloom = gloom.lerp(Color("9fd0ba"), curse * 0.85)
+	var overcast := maxf(storm, curse * 0.95)
+
 	var is_sun_up := sun_direction.y > 0.0
 	var to_light := sun_direction if is_sun_up else moon_direction
 	sun.look_at_from_position(to_light, Vector3.ZERO)
 	var strength := (sun_strength if is_sun_up else moon_strength) * smoothstep(0.0, 0.16, to_light.y)
-	strength *= 1.0 - lerpf(0.3, 0.8, daylight) * storm
+	strength *= (1.0 - lerpf(0.3, 0.8, daylight) * storm) * (1.0 - lerpf(0.0, 0.72, daylight) * curse)
 	sun.visible = strength > 0.001
-	var direct := _real(glare) * strength
+	var direct := _real(glare) * strength * Vector3.ONE.lerp(Vector3(0.8, 1.0, 0.84), curse)
 	var sky := _real(gloom) * sky_strength * lerpf(1.45, 1.0, daylight) + Vector3(0.5, 0.56, 0.72) * lightning.flash * 1.6
 	_tell_shaders("sun_light", direct)
 	_tell_shaders("sky_light", sky)
@@ -180,7 +188,7 @@ func _paint(eye: Vector3, delta: float) -> void:
 	environment.fog_depth_end = lerpf(2100.0, 480.0, storm)
 	environment.fog_depth_begin = lerpf(130.0, 20.0, storm)
 
-	var clear := clampf(1.0 - storm * 1.6, 0.0, 1.0)
+	var clear := clampf(1.0 - overcast * 1.6, 0.0, 1.0)
 	_sky.set_shader_parameter("sun_color", _real(glare.lerp(Color.WHITE, 0.25)))
 	_sky.set_shader_parameter("sun_direction", sun_direction)
 	_sky.set_shader_parameter("moon_direction", moon_direction)
@@ -193,11 +201,11 @@ func _paint(eye: Vector3, delta: float) -> void:
 	# Clouds go white at noon, pink at dusk and grey in a storm.
 	_clouds_moved += wind * CLOUD_SPEED * delta
 	var haze_light := _off_film(haze)
-	var lit := (_real(glare) * lerpf(0.10, 2.3, daylight) + haze_light * 0.25).lerp(haze_light * 0.8, storm)
-	var dark := (_off_film(top) * 0.35 + haze_light * 0.3).lerp(haze_light * 0.28, storm)
+	var lit := (_real(glare) * lerpf(0.10, 2.3, daylight) + haze_light * 0.25).lerp(haze_light * 0.8, overcast)
+	var dark := (_off_film(top) * 0.35 + haze_light * 0.3).lerp(haze_light * 0.28, overcast)
 	for material: ShaderMaterial in [_sky, ocean.material]:
 		material.set_shader_parameter("cloud_drift", _clouds_moved)
-		material.set_shader_parameter("cloud_cover", lerpf(0.42 + 0.26 * _drift.get_noise_1d(_time * 0.8 + 900.0), 1.0, storm))
+		material.set_shader_parameter("cloud_cover", lerpf(0.42 + 0.26 * _drift.get_noise_1d(_time * 0.8 + 900.0), 1.0, overcast))
 		material.set_shader_parameter("cloud_light", lit)
 		material.set_shader_parameter("cloud_shade", dark)
 		material.set_shader_parameter("light_way", to_light)

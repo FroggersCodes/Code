@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "treasure", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
+		"voyage", "trading", "gear", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife"]
 
 var main: Node
 var failures := 0
@@ -286,7 +286,7 @@ func gear() -> void:
 	_check(main.captain.gear.size() == 6 and main.fighter.gear.title == "Blunderbuss", "your weapons are there when you come back")
 
 
-## Follows a scroll and digs up the treasure, on every island that can have one.
+## Follows a scroll, beats the skeletons and digs up the treasure, on every island that can have one.
 func treasure() -> void:
 	main.spawn_menu.spawned.emit(main.villages()[0])
 	await _wait(5)
@@ -299,24 +299,195 @@ func treasure() -> void:
 		if found.has(scroll.island):
 			continue
 		found[scroll.island] = true
-		captain.scrolls.append(scroll)
-		main.discoveries.refresh()
-		var island: Island = main.world.island_named(scroll.island)
-		var spot := island.to_global(scroll.spot)
-		_check(spot.y > 0.9, "the treasure on %s is on dry land" % scroll.island)
-		main.player.go_ashore(spot + (island.position - spot).normalized() * Vector3(6, 0, 6) + Vector3.UP * 8.0, 0.0)
-		await _wait(50)
-		_check(await _walk_to(spot, 15.0, 1.0), "you can walk to the X on %s" % scroll.island)
+		scroll.level = 1
+		var chest := await _follow(scroll)
+		_check(chest.position.y > 0.9, "the treasure on %s is on dry land" % scroll.island)
 		var gold := captain.gold
 		_hold("use", true)
-		await _wait(30)
-		_check(captain.gold == gold and main.player.digging, "digging takes a moment")
-		await _wait(60)
+		await _wait(16)
+		_check(main.player.digging and not main.ambush.is_on(), "nothing happens straight away")
+		_check(await _until(func() -> bool: return main.ambush.is_on(), 2.0), "digging wakes the skeletons")
+		_check(captain.gold == gold and captain.scrolls.size() == 1, "you don't get the treasure yet")
 		_hold("use", false)
-		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
+		_check(await _until(func() -> bool: return main.ambush.standing().size() == 3, 5.0), "three of them climb out on %s" % scroll.island)
+		for guardian: Guardian in main.ambush.standing():
+			_check(guardian.position.y > 0.2, "they climb out on dry land")
+			_check(World.flat_distance(guardian.position, main.player.position) > 3.5, "they don't climb out right next to you")
+		main.fighter.health = 1000.0
+		var reached := {}
+		_check(await _until(func() -> bool:
+			for guardian: Guardian in main.ambush.standing():
+				if World.flat_distance(guardian.position, main.player.position) < 4.5:
+					reached[guardian] = true
+			return reached.size() == 3, 12.0), "all of them can get to you on %s" % scroll.island)
+		_beat_them()
+		_check(await _until(func() -> bool: return chest.is_safe, 6.0), "beating them makes the treasure safe")
+		_check(await _walk_to(chest.position, 15.0, 1.0), "you can walk back to it")
+		_hold("use", true)
+		await _wait(85)
+		_hold("use", false)
+		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "an easy treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
 		_check(captain.scrolls.is_empty(), "digging it up uses the scroll")
 	_check(found.size() == 7, "treasure can be on any of the 7 wild islands")
-	_check_heard(["dig", "treasure", "coins"])
+	_check_heard(["dig", "treasure", "coins", "rumble", "toll", "bones"])
+
+
+## Fights the skeletons that guard treasure: swinging, blocking, shooting, burning, running
+## away, losing, and the hardest level.
+func guardians() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var fighter: Fighter = main.fighter
+	var ambush: Ambush = main.ambush
+	captain.gold = 400
+	var picks := {}
+	for i in 4000:
+		var level := Threat.pick()
+		picks[level] = picks.get(level, 0) + 1
+	_check(picks[1] > 1800 and picks[2] < picks[1] and picks[3] < picks[2] and picks[4] < picks[3] and picks[5] < picks[4] and picks[5] > 40, "higher threat levels are rarer %s" % picks)
+	for level in range(1, 6):
+		_check(Threat.of(level).level == level and Threat.of(level).waves.size() == level, "threat level %d has %d waves" % [level, level])
+
+	# Win a real fight with the cutlass.
+	var scroll: Scroll = main.world.bury_treasure(captain.scrolls)
+	scroll.level = 2
+	var chest := await _follow(scroll)
+	await _wake()
+	await _choose(0)
+	_check(fighter.is_holding(Outfit.Item.CUTLASS), "you get your cutlass out")
+	_check(await _until(func() -> bool:
+		_duel()
+		return not ambush.is_on(), 90.0), "you can win a fight")
+	_release_keys()
+	_check(chest.is_safe and fighter.health > 0.0, "and then the treasure is safe")
+	_check_heard(["crack", "bones", "swing", "rattle"])
+	await _walk_to(chest.position, 15.0, 1.0)
+	var gold := captain.gold
+	_hold("use", true)
+	await _wait(85)
+	_hold("use", false)
+	_check(captain.gold >= gold + 180 and captain.gold <= gold + 250 and captain.cargo.size() == 1, "level 2 pays more (%d)" % (captain.gold - gold))
+
+	# Blocking, one skeleton at a time.
+	scroll = main.world.bury_treasure(captain.scrolls)
+	scroll.level = 1
+	chest = await _follow(scroll)
+	await _wake()
+	await _until(func() -> bool: return ambush.standing().size() == 3 and ambush.standing().all(func(each: Guardian) -> bool: return each.mood != Guardian.Mood.RISE), 8.0)
+	var one: Guardian = ambush.standing()[0]
+	for other: Guardian in ambush.standing().slice(1):
+		other.hurt(1000.0, Vector3.FORWARD)
+	one.health = 1000.0
+	fighter.health = 100.0
+	_hold("block", true)
+	_check(await _until(func() -> bool:
+		_face(one.position)
+		return fighter.health < 100.0, 15.0), "it attacks you")
+	_check(fighter.health > 95.0, "blocking stops most of a blow (%.1f health left)" % fighter.health)
+	_hold("block", false)
+	fighter.health = 100.0
+	_check(await _until(func() -> bool:
+		_face(one.position)
+		return fighter.health < 100.0, 15.0), "it attacks again")
+	_check(fighter.health < 92.0, "and it hurts if you don't block (%.1f health left)" % fighter.health)
+	await _wait(20)
+	var was_perfect := await _until(func() -> bool:
+		_face(one.position)
+		_hold("block", one.mood == Guardian.Mood.STRIKE)
+		return one.mood == Guardian.Mood.REEL, 25.0)
+	_check(was_perfect, "blocking at the last moment throws it off balance")
+	_check_heard(["clash", "hurt"])
+
+	# Guns and fire.
+	one.health = 200.0
+	fighter.take(fighter.everything[4])
+	_check(fighter.gear.title == "Flintlock pistol", "the pistol is number 5")
+	await _wait(30)
+	_face(one.position)
+	await _wait(2)
+	_tap("fire")
+	await _wait(3)
+	_check(one.health <= 155.0, "a ball hurts a skeleton (%.0f health left)" % one.health)
+	one.health = 100.0
+	fighter.take(fighter.everything[1])
+	_check(fighter.is_holding(Outfit.Item.TORCH), "the torch is number 2")
+	_check(await _until(func() -> bool:
+		_duel()
+		return one.fire != null, 15.0), "a torch sets them on fire")
+	_release_keys()
+	var before := one.health
+	await _wait(50)
+	_check(one.health < before - 5.0, "burning hurts them")
+
+	# Running away.
+	var spot := chest.position
+	main.player.go_ashore(main.ship.position + Vector3.UP * 3.0, 0.0)
+	await _wait(5)
+	_check(not ambush.is_on() and not chest.is_safe and captain.scrolls.size() == 1, "they go back to sleep if you run away, and you keep the scroll")
+	await _wait(60)
+	_check(get_nodes_in_group("guardians").is_empty(), "nobody's left behind")
+	main.player.go_ashore(spot + Vector3.UP * 0.5, 0.0)
+	await _wait(10)
+	await _wake()
+	_check(ambush.is_on(), "digging again wakes them again")
+
+	# Losing.
+	fighter.recover()
+	gold = captain.gold
+	_check(await _until(func() -> bool: return fighter.health <= 0.0, 60.0), "they beat you if you just stand there")
+	_check(await _until(func() -> bool: return main.player.is_aboard(), 6.0), "you wake up on your ship")
+	await _wait(40)
+	_check(captain.gold == gold - 50 and fighter.health == 100.0 and not main.player.frozen, "you lose a bit of gold, but you're fine (%d of %d left)" % [captain.gold, gold])
+	_check(captain.scrolls.size() == 1 and not ambush.is_on(), "and you still have the scroll")
+
+	# The hardest one.
+	captain.scrolls.clear()
+	scroll = main.world.bury_treasure(captain.scrolls)
+	scroll.level = 5
+	chest = await _follow(scroll)
+	await _wake()
+	var most := 0
+	var boss: Guardian = null
+	for i in 5000:
+		if not ambush.is_on():
+			break
+		fighter.health = 100.0
+		most = maxi(most, ambush.wave)
+		for guardian in ambush.standing():
+			if guardian.foe.is_boss and not boss:
+				boss = guardian
+				await _until(func() -> bool: return boss.mood != Guardian.Mood.RISE, 5.0)
+				_check(main.hud.get_node("%BossBar").is_visible_in_tree(), "the captain has a health bar")
+				var how_many := ambush.standing().size()
+				boss.hurt(boss.foe.health * 0.6, Vector3.FORWARD)
+				await _wait(60)
+				_check(ambush.standing().size() > how_many, "the captain calls for help")
+		if i % 30 == 0:
+			_beat_them()
+		await process_frame
+	_check(most == 5 and boss != null and chest.is_safe, "the hardest treasure has five waves and a captain")
+	_check(main.weather.curse > 0.5, "the sky goes dark")
+	await _walk_to(chest.position, 25.0, 1.0)
+	gold = captain.gold
+	_hold("use", true)
+	await _wait(85)
+	_hold("use", false)
+	_check(captain.gold >= gold + 1500, "and it's worth a fortune (%d)" % (captain.gold - gold))
+	_check(captain.gear.any(func(each: Gear) -> bool: return each.title == "Dead Man's Blade"), "with the captain's own sword")
+
+	# Swapping easy scrolls doesn't get you a rare one.
+	captain.scrolls.clear()
+	captain.owed.clear()
+	for i in 30:
+		captain.buy_scroll(main.world.bury_treasure(captain.scrolls))
+		var easy: bool = captain.scrolls[0].level <= Captain.EASY
+		var level: int = captain.scrolls[0].level
+		captain.sell_scroll(captain.scrolls[0])
+		if easy:
+			captain.buy_scroll(main.world.bury_treasure(captain.scrolls))
+			_check(captain.scrolls[0].level == level, "swapping an easy scroll gets you one that's just as easy")
+			break
 
 
 ## Climbs, wades and swims to the things worth finding on each island.
@@ -600,6 +771,51 @@ func wildlife() -> void:
 ## Puts you out of everyone's way, next to the smith.
 func _stand_in(here: Village) -> void:
 	main.player.go_ashore(here.to_global(here.smith_spot * Vector3(0.0, 0.3, 1.2)), 0.0)
+
+
+## Puts you next to a treasure, and walks you up to the X.
+func _follow(scroll: Scroll) -> Treasure:
+	main.captain.scrolls.append(scroll)
+	main.discoveries.refresh()
+	var island: Island = main.world.island_named(scroll.island)
+	var spot := island.to_global(scroll.spot)
+	main.player.go_ashore(spot + (island.position - spot).normalized() * Vector3(6, 0, 6) + Vector3.UP * 8.0, 0.0)
+	await _wait(50)
+	_check(await _walk_to(spot, 15.0, 1.0), "you can walk to the X on %s" % scroll.island)
+	for chest: Treasure in get_nodes_in_group("treasures"):
+		if chest.scroll == scroll:
+			return chest
+	return null
+
+
+## Digs until the skeletons notice.
+func _wake() -> void:
+	_hold("use", true)
+	await _until(func() -> bool: return main.ambush.is_on(), 3.0)
+	_hold("use", false)
+
+
+func _beat_them() -> void:
+	for guardian: Guardian in main.ambush.standing():
+		guardian.hurt(1000.0, Vector3(1.0, 0.0, 1.0))
+
+
+## One frame of a sword fight: face whoever's closest, hit them when they're close enough, and
+## block when they're about to hit you.
+func _duel() -> void:
+	var closest: Guardian = null
+	for guardian: Guardian in main.ambush.standing():
+		if guardian.collision_layer > 0 and (closest == null or World.flat_distance(guardian.position, main.player.position) < World.flat_distance(closest.position, main.player.position)):
+			closest = guardian
+	if not closest:
+		_release_keys()
+		return
+	var away := World.flat_distance(closest.position, main.player.position)
+	_face(closest.position)
+	main.player.pitch = -8.0
+	_hold("move_forward", away > 1.8)
+	_hold("block", away < 3.0 and closest.mood == Guardian.Mood.WIND_UP and closest.person.progress > 0.6 or closest.mood == Guardian.Mood.STRIKE)
+	_hold("fire", away < 2.8 and Engine.get_process_frames() % 4 < 2)
 
 
 # --- Playing with the real keys -------------------------------------------------------

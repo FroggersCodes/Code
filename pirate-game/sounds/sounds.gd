@@ -12,13 +12,15 @@ const MIX: Dictionary[String, Vector2] = {
 	"splash": Vector2(0.5, 16.0), "sinking": Vector2(1.0, 45.0), "horn": Vector2(0.6, 90.0),
 	"creak": Vector2(0.14, 6.0), "sails": Vector2(0.35, 8.0), "bell": Vector2(0.25, 0.0),
 	"step_sand": Vector2(0.16, 0.0), "step_wood": Vector2(0.7, 0.0), "step_water": Vector2(0.15, 0.0),
-	"coins": Vector2(0.25, 0.0), "pickup": Vector2(0.9, 0.0), "dig": Vector2(0.3, 0.0),
+	"coins": Vector2(0.25, 0.0), "pickup": Vector2(0.9, 0.0), "dig": Vector2(0.3, 5.0),
 	"treasure": Vector2(0.4, 0.0), "paper": Vector2(0.2, 0.0), "sizzle": Vector2(0.3, 0.0),
-	"click": Vector2(0.2, 0.0), "hammer": Vector2(0.6, 6.0), "thunder": Vector2(0.9, 0.0),
+	"click": Vector2(0.2, 6.0), "hammer": Vector2(0.6, 6.0), "thunder": Vector2(0.9, 0.0),
 	"gull": Vector2(0.22, 20.0), "parrot": Vector2(0.2, 14.0), "cluck": Vector2(0.16, 4.0),
 	"whale": Vector2(0.6, 45.0),
-	"swing": Vector2(0.22, 0.0), "equip": Vector2(0.18, 0.0), "thud": Vector2(0.5, 4.0),
-	"pistol": Vector2(0.6, 0.0), "blast": Vector2(0.75, 0.0), "anvil": Vector2(0.35, 5.0),
+	"swing": Vector2(0.22, 4.0), "equip": Vector2(0.18, 0.0), "thud": Vector2(0.5, 4.0),
+	"pistol": Vector2(0.6, 12.0), "blast": Vector2(0.75, 0.0), "anvil": Vector2(0.35, 5.0),
+	"clash": Vector2(0.45, 5.0), "crack": Vector2(0.55, 5.0), "bones": Vector2(0.6, 6.0),
+	"rattle": Vector2(0.45, 6.0), "hurt": Vector2(0.7, 0.0), "rumble": Vector2(0.9, 25.0), "toll": Vector2(0.5, 40.0),
 }
 ## These play all the time, louder or quieter depending on what's going on.
 const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune"]

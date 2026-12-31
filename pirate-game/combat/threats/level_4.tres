@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="Threat" load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://combat/threat.gd" id="threat"]
+[ext_resource type="Script" path="res://combat/wave.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/foe.gd" id="foe"]
+[ext_resource type="Script" path="res://loot/good.gd" id="good"]
+[ext_resource type="Resource" path="res://combat/foes/raider.tres" id="raider"]
+[ext_resource type="Resource" path="res://combat/foes/duellist.tres" id="duellist"]
+[ext_resource type="Resource" path="res://combat/foes/gunner.tres" id="gunner"]
+[ext_resource type="Resource" path="res://combat/foes/officer.tres" id="officer"]
+[ext_resource type="Resource" path="res://loot/goods/ruby.tres" id="ruby"]
+[ext_resource type="Resource" path="res://loot/goods/idol.tres" id="idol"]
+
+[sub_resource type="Resource" id="wave_1"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("raider"), ExtResource("raider"), ExtResource("raider"), ExtResource("raider")])
+
+[sub_resource type="Resource" id="wave_2"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("duellist"), ExtResource("raider"), ExtResource("raider"), ExtResource("gunner")])
+
+[sub_resource type="Resource" id="wave_3"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("duellist"), ExtResource("duellist"), ExtResource("duellist"), ExtResource("gunner"), ExtResource("gunner")])
+
+[sub_resource type="Resource" id="wave_4"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("officer"), ExtResource("officer"), ExtResource("duellist"), ExtResource("gunner")])
+
+[resource]
+script = ExtResource("threat")
+level = 4
+title = "Deadly"
+chance = 6.5
+whisper = "\"I shouldn't be selling you this. Bring a gun.\""
+waves = Array[ExtResource("wave")]([SubResource("wave_1"), SubResource("wave_2"), SubResource("wave_3"), SubResource("wave_4")])
+at_once = 3
+curse = 0.75
+gold_min = 600
+gold_max = 850
+goods = Array[ExtResource("good")]([ExtResource("ruby"), ExtResource("ruby"), ExtResource("idol")])

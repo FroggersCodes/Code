@@ -60,6 +60,34 @@ func show_enemy(enemy: SkeletonShip) -> void:
 		%EnemyBar.value = enemy.hull / enemy.max_hull()
 
 
+## How the fight's going. Pass null when there isn't one.
+func show_fight(threat: Threat, wave := 0, left := 0, boss: Guardian = null) -> void:
+	%Fight.visible = threat != null
+	if not threat:
+		return
+	%Skulls.level = threat.level
+	%FightText.text = "Wave %d of %d, %d left" % [wave, threat.waves.size(), left]
+	if threat.waves.size() == 1:
+		%FightText.text = "%d left" % left
+	if left == 0:
+		%FightText.text = "Get ready..."
+	%BossBar.visible = boss != null
+	if boss:
+		%FightText.text = boss.foe.title
+		%BossBar.value = boss.health / boss.foe.health
+		%BossBar.self_modulate = Threat.color(threat.level)
+
+
+## Only while you're on foot, and only if you're hurt or in a fight.
+func show_health(health: float, show_it: bool) -> void:
+	%HealthStatus.visible = show_it
+	%HealthBar.value = health
+	%HealthBar.self_modulate = GOOD if health > 35.0 else BAD
+	%HealthText.text = "Health %d" % ceili(health)
+	var pulse := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006)
+	%Hurt.modulate.a = smoothstep(55.0, 5.0, health) * pulse if show_it else 0.0
+
+
 func show_captain(captain: Captain) -> void:
 	_gold_text.text = "%d gold" % captain.gold
 	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]

@@ -8,6 +8,19 @@ const DARK := Color(0.045, 0.105, 0.135, 0.7)
 
 var _loaded := 0.0
 var _on_target := false
+var _hit := 0.0 # above 0 just after you've hit someone
+
+
+func _process(delta: float) -> void:
+	if _hit > 0.0:
+		_hit = maxf(_hit - delta * 5.0, 0.0)
+		queue_redraw()
+
+
+## Four little ticks to show that you hit something.
+func mark_hit() -> void:
+	_hit = 1.0
+	queue_redraw()
 
 
 ## `loaded` goes from 0 to 1. 0 hides the ring.
@@ -23,6 +36,11 @@ func _draw() -> void:
 	var middle := size * 0.5
 	draw_circle(middle, 3.2, DARK)
 	draw_circle(middle, 2.2, PAPER)
+	if _hit > 0.0:
+		for i in 4:
+			var out := Vector2.from_angle(TAU * (i + 0.5) / 4.0)
+			draw_line(middle + out * 7.0, middle + out * 15.0, Color(DARK, 0.7 * _hit), 4.0)
+			draw_line(middle + out * 7.5, middle + out * 14.5, Color(PAPER, _hit), 2.0)
 	if _loaded <= 0.0:
 		return
 	var ready := _loaded >= 1.0

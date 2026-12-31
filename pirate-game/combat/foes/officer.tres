@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Foe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Officer"
+rank = 4
+weapons = Array[int]([4])
+size = 1.05
+health = 105.0
+damage = 17.0
+speed = 4.6
+reach = 2.5
+wind_up = 0.6
+rest = 0.9
+combo = 2
+poise = 28.0
+parry = 0.32

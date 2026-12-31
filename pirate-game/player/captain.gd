@@ -5,14 +5,14 @@ extends Resource
 const SCROLL_PRICE := 15
 const SCROLL_REFUND := 5
 const MAX_SCROLLS := 3
-const TREASURE_MIN := 100
-const TREASURE_MAX := 150
+const EASY := 2 # threat levels up to this are easy
 const UPGRADE_PRICES: Array[int] = [75, 160, 300] # one for each level
 const HOLD_PER_LEVEL := 4
 
 @export var gold := 30
 @export var home := "" # the village you last tied up at
 @export var met_castaway := false # the first visit gets you a free scroll
+@export var chests := 0 # how many treasures you've dug up
 
 @export_group("Ship")
 @export var ship: ShipType
@@ -30,6 +30,8 @@ const HOLD_PER_LEVEL := 4
 @export_group("Carrying")
 @export var cargo: Dictionary[Good, int] = {}
 @export var scrolls: Array[Scroll] = []
+## The threat levels of easy scrolls you've sold back.
+@export var owed: Array[int] = []
 
 
 ## Loads your save, or starts a new game with the given ship and gear.
@@ -92,14 +94,22 @@ func can_buy_scroll() -> bool:
 	return gold >= SCROLL_PRICE and scrolls.size() < MAX_SCROLLS
 
 
+## Your very first one is easy. If you sold back an easy one, the next is just as easy, so you
+## can't keep swapping them until you get a rare one.
 func buy_scroll(scroll: Scroll) -> void:
 	gold -= SCROLL_PRICE
+	if chests == 0 and scrolls.is_empty():
+		scroll.level = 1
+	elif not owed.is_empty():
+		scroll.level = owed.pop_back()
 	scrolls.append(scroll)
 
 
 func sell_scroll(scroll: Scroll) -> void:
 	scrolls.erase(scroll)
 	gold += SCROLL_REFUND
+	if scroll.level <= EASY:
+		owed.append(scroll.level)
 
 
 # --- Gear -----------------------------------------------------------------------------

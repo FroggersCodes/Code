@@ -22,6 +22,8 @@ extends Resource
 ## How hard it shoves them back.
 @export var knock := 1.0
 @export var burns := false
+## Health you get back with every hit.
+@export var drain := 0.0
 
 @export_group("Guns")
 ## How many balls come out at once. 0 if it isn't a gun.

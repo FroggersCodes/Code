@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Foe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Deckhand"
+rank = 1
+weapons = Array[int]([10, 9])
+health = 36.0
+damage = 9.0
+speed = 3.6
+reach = 2.2
+wind_up = 0.8
+rest = 1.2

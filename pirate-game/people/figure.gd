@@ -21,6 +21,12 @@ const THIGH := 0.42
 const SHIN := 0.415
 ## Where the middle of a fist is, from the wrist. The palm faces inwards.
 const GRIP := Vector3(-0.028, -0.082, 0.0)
+## What stays joined to the body when a skeleton falls to pieces, and how it bends then.
+const STAYS_ON: Dictionary[int, Vector3] = {
+	Joint.CHEST: Vector3(0.05, 0.25, 0.1), Joint.LEG_L: Vector3(0.05, 0.2, -0.3), Joint.LEG_R: Vector3(0.05, -0.2, 0.45),
+	Joint.KNEE_L: Vector3(-0.1, 0.0, 0.2), Joint.KNEE_R: Vector3(-0.1, 0.0, -0.75),
+	Joint.FOOT_L: Vector3(-0.7, 0.0, 0.0), Joint.FOOT_R: Vector3(-0.6, 0.0, 0.0),
+}
 
 var _goal: Array[Quaternion] = []
 var _now: Array[Quaternion] = []
@@ -109,6 +115,16 @@ func reach(right: bool, place: Vector3, elbow := Vector3(0.0, -1.0, 0.35), fist 
 	_goal[arm + 2] = fist
 
 
+## Turns a fist so that a blade in it points along `way`, with its edge facing `edge`. A gun in
+## it stands up along `way` and shoots towards `edge`. Call it after reach().
+func point(right: bool, way: Vector3, edge: Vector3) -> void:
+	var arm := Joint.ARM_R if right else Joint.ARM_L
+	var z := -way.normalized()
+	var y := -edge.slide(z).normalized()
+	var held := Basis(y.cross(z), y, z).get_rotation_quaternion()
+	_goal[arm + 2] = (_goal[Joint.HIPS] * _goal[Joint.CHEST] * _goal[arm] * _goal[arm + 1]).inverse() * held
+
+
 ## Moves everything towards the pose. 1 gets there straight away.
 func settle(blend: float) -> void:
 	_shift = _shift.lerp(_shift_goal, blend)
@@ -130,7 +146,8 @@ func turn(joint: Joint, by: Quaternion) -> void:
 
 # --- Falling to pieces ----------------------------------------------------------------
 
-## Knocks every bone loose. Then call tumble() each frame.
+## Knocks the skull, the arms and whatever they're holding loose, and the rest falls over.
+## Then call tumble() each frame.
 func scatter(push: Vector3) -> void:
 	_pieces.clear()
 	_speeds.clear()
@@ -139,28 +156,40 @@ func scatter(push: Vector3) -> void:
 		_pieces.append(get_bone_global_pose(i))
 		_speeds.append(push * randf_range(0.6, 1.3) + Vector3(randf_range(-1.3, 1.3), randf_range(0.6, 2.6), randf_range(-1.3, 1.3)))
 		_spins.append(Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)))
+	_speeds[Joint.HIPS] = push * 0.45
 
 
 ## `floor_at` takes a point in this space and returns the height of the ground there.
 func tumble(delta: float, floor_at: Callable) -> void:
 	for i in _pieces.size():
+		var parent := PARENTS[i]
+		if i in STAYS_ON:
+			# Clothes would stretch if these came off, so they just go limp.
+			var limp: Vector3 = STAYS_ON[i]
+			var turned := get_bone_pose_rotation(i).slerp(Quaternion.from_euler(limp), 1.0 - exp(-6.0 * delta))
+			set_bone_pose_rotation(i, turned)
+			_pieces[i] = _pieces[parent] * Transform3D(Basis(turned), get_bone_rest(i).origin)
+			continue
 		_speeds[i].y -= 12.0 * delta
 		var piece := _pieces[i]
 		piece.origin += _speeds[i] * delta
-		var low: float = floor_at.call(piece.origin) + 0.05
-		if piece.origin.y < low:
+		var low: float = floor_at.call(piece.origin) + (0.13 if i == Joint.HIPS else 0.05)
+		var has_landed := piece.origin.y < low
+		if has_landed:
 			piece.origin.y = low
 			_speeds[i] = Vector3(_speeds[i].x * 0.55, -_speeds[i].y * 0.35, _speeds[i].z * 0.55)
 			_spins[i] *= 0.45
-			# Long bones lie down flat.
+		if i == Joint.HIPS or has_landed and i not in [Joint.HEAD, Joint.JAW]:
+			# Long bones lie down flat, and the body falls the way it was pushed.
 			var flat := piece.basis.y.slide(Vector3.UP)
-			if flat.length() > 0.05 and i not in [Joint.HEAD, Joint.JAW, Joint.HIPS, Joint.CHEST]:
+			if i == Joint.HIPS:
+				flat = (_speeds[i] * Vector3(1.0, 0.0, 1.0)).normalized() * 0.2 + flat
+			if flat.length() > 0.05:
 				var lying := Quaternion(piece.basis.y.normalized(), flat.normalized())
-				piece.basis = Basis(Quaternion.IDENTITY.slerp(lying, minf(delta * 14.0, 1.0))) * piece.basis
-		if _spins[i].length() > 0.3:
+				piece.basis = Basis(Quaternion.IDENTITY.slerp(lying, minf(delta * (4.5 if i == Joint.HIPS else 14.0), 1.0))) * piece.basis
+		if i != Joint.HIPS and _spins[i].length() > 0.3:
 			piece.basis = Basis(_spins[i].normalized(), _spins[i].length() * delta) * piece.basis
 		_pieces[i] = piece.orthonormalized()
-		var parent := PARENTS[i]
 		var here := _pieces[i] if parent < 0 else _pieces[parent].affine_inverse() * _pieces[i]
 		set_bone_pose_position(i, here.origin)
 		set_bone_pose_rotation(i, here.basis.get_rotation_quaternion())
@@ -168,8 +197,3 @@ func tumble(delta: float, floor_at: Callable) -> void:
 
 func is_in_pieces() -> bool:
 	return not _pieces.is_empty()
-
-
-func put_back_together() -> void:
-	_pieces.clear()
-	reset_bone_poses()

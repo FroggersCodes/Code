@@ -40,6 +40,7 @@ var _since_swing := 9.0
 var _kick := 0.0 # from firing
 var _dig := 0.9
 var _ram := 0.0 # 1 when your left hand's busy reloading
+var _put_away: Dictionary[Item, Vector2] = {} # how far you got with reloading each gun
 var _jolt := Vector3.ZERO # knocked about when you're hit
 var _sway := Vector2.ZERO
 var _last_look := Vector2.ZERO
@@ -145,6 +146,11 @@ func fire(seconds_to_reload: float) -> void:
 
 func flinch(from_side: float) -> void:
 	_jolt = Vector3(-0.05 * from_side, -0.05, 0.05)
+
+
+## True if a gun you're carrying is ready to fire. You only reload the one in your hands.
+func is_loaded(gun: Item) -> bool:
+	return reloading == 0.0 if gun == _shown else _put_away.get(gun, Vector2.ZERO).x == 0.0
 
 
 ## Where the end of the barrel is in the world.
@@ -350,8 +356,11 @@ static func _sample(steps: Array, time: float) -> Transform3D:
 # --- Drawing --------------------------------------------------------------------------
 
 func _take_out(item: Item) -> void:
+	_put_away[_shown] = Vector2(reloading, reload_seconds)
 	_shown = item
-	reloading = 0.0 if item not in ItemMaker.MUZZLES else reloading
+	var load_left: Vector2 = _put_away.get(item, Vector2(0.0, 1.0))
+	reloading = load_left.x
+	reload_seconds = load_left.y
 	if item == Item.NONE:
 		return
 	if not _models.has(item):

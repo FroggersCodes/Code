@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Foe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Dead Captain"
+rank = 5
+weapons = Array[int]([8])
+size = 1.14
+health = 340.0
+damage = 20.0
+speed = 4.7
+reach = 2.9
+wind_up = 0.68
+rest = 0.8
+combo = 3
+poise = 75.0
+parry = 0.15
+is_boss = true

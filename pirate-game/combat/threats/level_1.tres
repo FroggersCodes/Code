@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Threat" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://combat/threat.gd" id="threat"]
+[ext_resource type="Script" path="res://combat/wave.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/foe.gd" id="foe"]
+[ext_resource type="Script" path="res://loot/good.gd" id="good"]
+[ext_resource type="Resource" path="res://combat/foes/deckhand.tres" id="deckhand"]
+
+[sub_resource type="Resource" id="wave_1"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("deckhand"), ExtResource("deckhand"), ExtResource("deckhand")])
+
+[resource]
+script = ExtResource("threat")
+level = 1
+title = "Restless"
+chance = 52.0
+whisper = "\"An easy one. Just a few restless bones.\""
+waves = Array[ExtResource("wave")]([SubResource("wave_1")])
+at_once = 2
+curse = 0.0
+gold_min = 100
+gold_max = 150

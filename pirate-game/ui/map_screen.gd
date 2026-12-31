@@ -158,7 +158,10 @@ func _draw_scroll(scroll: Scroll, card: Rect2) -> void:
 	_draw_cross(middle + _flat(island.to_global(scroll.spot) - island.position) * to_card, 8.0, 4.0)
 
 	var text := card.position + Vector2(206, 44)
+	var threat := Threat.of(scroll.level)
 	_write(scroll.island, text, 25, INK)
+	Skulls.draw_row(_marks, text + Vector2(0, 98), 25.0, scroll.level, RED if scroll.level > Captain.EASY else INK, PAPER)
+	_write(threat.title, text + Vector2(142, 105), 17, INK)
 	var to := island.position - _you
 	var away := _flat(to).length()
 	if away < island.chart_width() * 0.5:
@@ -167,7 +170,7 @@ func _draw_scroll(scroll: Scroll, card: Rect2) -> void:
 		_write("in the ground and hold E to dig.", text + Vector2(0, 58), 17, INK)
 	else:
 		_write("%d m to the %s" % [roundi(away / 10.0) * 10, _direction(to)], text + Vector2(0, 34), 17, INK)
-		_write("Worth %d to %d gold" % [Captain.TREASURE_MIN, Captain.TREASURE_MAX], text + Vector2(0, 58), 17, INK)
+		_write("Worth %d to %d gold" % [threat.gold_min, threat.gold_max], text + Vector2(0, 58), 17, INK)
 
 
 func _direction(to: Vector3) -> String:

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="Threat" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://combat/threat.gd" id="threat"]
+[ext_resource type="Script" path="res://combat/wave.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/foe.gd" id="foe"]
+[ext_resource type="Script" path="res://loot/good.gd" id="good"]
+[ext_resource type="Resource" path="res://combat/foes/deckhand.tres" id="deckhand"]
+[ext_resource type="Resource" path="res://combat/foes/raider.tres" id="raider"]
+[ext_resource type="Resource" path="res://combat/foes/gunner.tres" id="gunner"]
+[ext_resource type="Resource" path="res://combat/foes/duellist.tres" id="duellist"]
+[ext_resource type="Resource" path="res://loot/goods/ruby.tres" id="ruby"]
+
+[sub_resource type="Resource" id="wave_1"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("deckhand"), ExtResource("deckhand"), ExtResource("deckhand"), ExtResource("deckhand")])
+
+[sub_resource type="Resource" id="wave_2"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("raider"), ExtResource("raider"), ExtResource("raider"), ExtResource("gunner")])
+
+[sub_resource type="Resource" id="wave_3"]
+script = ExtResource("wave")
+foes = Array[ExtResource("foe")]([ExtResource("duellist"), ExtResource("duellist"), ExtResource("raider"), ExtResource("gunner")])
+
+[resource]
+script = ExtResource("threat")
+level = 3
+title = "Cursed"
+chance = 13.0
+whisper = "\"Three crews went after this one. One came back.\""
+waves = Array[ExtResource("wave")]([SubResource("wave_1"), SubResource("wave_2"), SubResource("wave_3")])
+at_once = 3
+curse = 0.5
+gold_min = 320
+gold_max = 450
+goods = Array[ExtResource("good")]([ExtResource("ruby"), ExtResource("ruby")])

@@ -5,10 +5,24 @@ extends Node3D
 signal swung
 signal shot(gear: Gear)
 signal thudded(where: Vector3) # you hit a wall, a tree or the ground
+signal cracked(where: Vector3) # you hit some bones
+signal parried(where: Vector3) # somebody stopped your swing
 signal changed # you're holding something else
+signal hurt
+signal fell # you're out of health
+
+enum Outcome { HIT, BLOCKED, PERFECT }
 
 const EAGER := 0.25 # a click this many seconds too early still counts
 const RANGE := 70.0 # how far balls fly, in metres
+const FULL_HEALTH := 100.0
+const HEALS_AFTER := 6.0 # seconds without being hit
+const HEALS := 14.0 # health a second
+const THROUGH := 0.2 # how much of a blow gets through your guard
+const SLAM_THROUGH := 0.5
+const PERFECT_TIME := 0.28 # raise your guard this close to a blow and it knocks them off balance
+const HEAVY := 1.7 # weapons that shove this hard can't be parried
+const HEADSHOT := 1.8
 const GRUMBLES: Array[String] = ["Oi! Put that away!", "Watch it!", "Are you mad?", "I'll fetch the guards!", "Mind my hat!"]
 
 ## Everything there is to hold, in the order it goes round the wheel.
@@ -16,12 +30,18 @@ const GRUMBLES: Array[String] = ["Oi! Put that away!", "Watch it!", "Are you mad
 
 ## What you're holding, or null.
 var gear: Gear
+var health := FULL_HEALTH
 
 var _player: Player
 var _captain: Captain
 var _hud: Hud
 var _last: Gear # what you held before that
 var _clicked := 0.0 # above 0 just after a click
+var _guarding := 0.0 # seconds you've had your guard up
+var _lowered := 9.0 # seconds since it was last up
+var _is_timed := false # you raised it freshly, so it could be perfect
+var _unhurt := 9.0 # seconds
+var _is_down := false
 
 
 func set_up(player: Player, captain: Captain, hud: Hud) -> void:
@@ -59,6 +79,10 @@ func update(can_dig: bool, delta: float) -> void:
 	var guard := is_free and gear != null and Input.is_action_pressed("block")
 	hands.is_blocking = guard and not gear.is_gun()
 	hands.is_aiming = guard and gear.is_gun()
+	_keep_guard(delta)
+	_unhurt += delta
+	if _unhurt > HEALS_AFTER:
+		heal(HEALS * delta)
 	_clicked -= delta
 	if not is_free or can_dig and is_holding(Outfit.Item.SHOVEL): # then clicking digs
 		_clicked = 0.0
@@ -86,7 +110,7 @@ func update(can_dig: bool, delta: float) -> void:
 func _land_swing() -> void:
 	var eye := _player.camera.global_position
 	var look := _player.look_direction()
-	if _annoy_someone(eye, look):
+	if _hit_skeletons(eye, look) or _annoy_someone(eye, look):
 		return
 	var wall := _look_for(eye, eye + look * gear.reach)
 	if wall:
@@ -107,20 +131,117 @@ func _shoot() -> void:
 		_fly(eye, (look + _player.camera.global_basis * Vector3(off.x, off.y, 0.0)).normalized())
 
 
+## Hits everyone who's in front of you and close enough. Returns false if nobody was.
+func _hit_skeletons(eye: Vector3, look: Vector3) -> bool:
+	var has_hit := false
+	var ahead := (look * Vector3(1, 0, 1)).normalized()
+	for guardian: Guardian in get_tree().get_nodes_in_group("guardians"):
+		var to := guardian.global_position - _player.global_position
+		var flat := to * Vector3(1, 0, 1)
+		var is_close := flat.length() < gear.reach + 0.3 and absf(to.y) < 2.0
+		if guardian.collision_layer == 0 or not is_close or flat.normalized().dot(ahead) < (0.55 if flat.length() > 1.0 else 0.1):
+			continue
+		var chest := guardian.global_position + Vector3.UP * 1.2
+		if _look_for(eye, chest):
+			continue # there's something in the way
+		has_hit = true
+		var where := chest - flat.normalized() * 0.3
+		if guardian.hurt(gear.damage, flat.normalized() * gear.knock * 2.6, gear.burns, gear.knock < HEAVY):
+			heal(gear.drain)
+			Burst.chips(self, where)
+			_hud.reticle.mark_hit()
+			cracked.emit(where)
+		else:
+			Burst.sparks(self, where)
+			parried.emit(where)
+	return has_hit
+
+
 ## One ball, which gets there straight away.
 func _fly(from: Vector3, way: Vector3) -> void:
-	var hit := _look_for(from, from + way * RANGE)
-	if hit:
+	var hit := _look_for(from, from + way * RANGE, 3)
+	if hit and hit.collider is Guardian:
+		var guardian: Guardian = hit.collider
+		var is_head: bool = hit.position.y - guardian.global_position.y > 1.42 * guardian.foe.size
+		guardian.hurt(gear.damage * (HEADSHOT if is_head else 1.0), way * gear.knock * 2.6)
+		Burst.chips(self, hit.position, 6)
+		_hud.reticle.mark_hit()
+		cracked.emit(hit.position)
+	elif hit:
 		Burst.dust(self, hit.position, Color("8d7f69"), 0.2)
 	elif way.y < 0.0 and -from.y / way.y < RANGE:
 		Burst.splash(self, from - way * (from.y / way.y), 0.12)
 
 
-## The first solid thing in between two points, or nothing.
-func _look_for(from: Vector3, to: Vector3) -> Dictionary:
-	var line := PhysicsRayQueryParameters3D.create(from, to)
-	line.exclude = [_player.get_rid()]
+## The first solid thing in between two points, or nothing. Skeletons are on layer 2.
+func _look_for(from: Vector3, to: Vector3, layers := 1) -> Dictionary:
+	var line := PhysicsRayQueryParameters3D.create(from, to, layers, [_player.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(line)
+
+
+# --- Getting hurt ---------------------------------------------------------------------
+
+func _keep_guard(delta: float) -> void:
+	if not _player.hands.is_blocking:
+		_lowered += delta
+		_guarding = 0.0
+		return
+	if _guarding == 0.0:
+		_is_timed = _lowered > 0.35
+	_guarding += delta
+	_lowered = 0.0
+
+
+## Somebody's swing has got to you.
+func take_blow(damage: float, from: Vector3, is_slam: bool) -> Outcome:
+	var to := ((from - _player.global_position) * Vector3(1, 0, 1)).normalized()
+	var ahead := (_player.look_direction() * Vector3(1, 0, 1)).normalized()
+	if not _player.hands.is_blocking or ahead.dot(to) < 0.3:
+		_wound(damage, from)
+		return Outcome.HIT
+	_player.hands.flinch(0.0)
+	_player.shake(0.2)
+	if _is_timed and _guarding < PERFECT_TIME:
+		return Outcome.PERFECT
+	_lose(damage * (SLAM_THROUGH if is_slam else THROUGH))
+	return Outcome.BLOCKED
+
+
+## You can't block these.
+func take_shot(damage: float, from: Vector3) -> void:
+	_wound(damage, from)
+
+
+func _wound(damage: float, from: Vector3) -> void:
+	var away := ((_player.global_position - from) * Vector3(1, 0, 1)).normalized()
+	_player.velocity += away * 3.0
+	_player.hands.flinch(signf(away.dot(_player.camera.global_basis.x)))
+	_player.shake(clampf(damage * 0.03, 0.25, 0.8))
+	_hud.flash()
+	hurt.emit()
+	_lose(damage)
+
+
+func _lose(amount: float) -> void:
+	_unhurt = 0.0
+	health = maxf(health - amount, 0.0)
+	if health == 0.0 and not _is_down:
+		_is_down = true
+		fell.emit()
+
+
+func heal(amount: float) -> void:
+	if not _is_down:
+		health = minf(health + amount, FULL_HEALTH)
+
+
+## Good as new.
+func recover() -> void:
+	health = FULL_HEALTH
+	_is_down = false
+
+
+# --- People ---------------------------------------------------------------------------
 
 
 ## Your swords pass straight through villagers, but they still don't like it.

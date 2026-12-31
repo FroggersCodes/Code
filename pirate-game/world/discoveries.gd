@@ -3,6 +3,7 @@ extends Node3D
 ## Everything you can find on the islands: buried treasure, chests and pearls, the castaway,
 ## the stone circle and the volcano.
 
+signal disturbed(treasure: Treasure) # you've woken what's guarding it
 signal found_treasure
 signal picked_up
 signal burnt # you touched the lava
@@ -70,6 +71,7 @@ func refresh() -> void:
 		var treasure := Treasure.new()
 		treasure.scroll = scroll
 		treasure.transform = _resting_on(island, scroll.spot)
+		treasure.disturbed.connect(disturbed.emit)
 		treasure.dug_up.connect(_on_dug_up)
 		_treasures.append(treasure)
 		add_child(treasure)
@@ -99,9 +101,23 @@ func _resting_on(island: Island, spot: Vector3) -> Transform3D:
 func _on_dug_up(treasure: Treasure) -> void:
 	_treasures.erase(treasure)
 	_captain.scrolls.erase(treasure.scroll)
-	var found := randi_range(Captain.TREASURE_MIN, Captain.TREASURE_MAX)
+	var prize := Threat.of(treasure.scroll.level)
+	var found := randi_range(prize.gold_min, prize.gold_max)
+	var stowed: Dictionary[Good, int] = {}
+	for good in prize.goods:
+		if _captain.stow(good):
+			stowed[good] = stowed.get(good, 0) + 1
+		else:
+			found += good.value # no room, so you get what it's worth
+	var extras := ""
+	for good in stowed:
+		extras += "\n+%d %s" % [stowed[good], good.display_name]
+	if prize.gear and prize.gear not in _captain.gear:
+		_captain.gear.append(prize.gear)
+		extras += "\n%s! It's on your wheel." % prize.gear.title
 	_captain.gold += found
-	_hud.say("Buried treasure! +%d gold" % found, Hud.GOLD, 4.0)
+	_captain.chests += 1
+	_hud.say("Buried treasure! +%d gold%s" % [found, extras], Hud.GOLD, 4.0 + 1.5 * treasure.scroll.level)
 	found_treasure.emit()
 	changed.emit()
 

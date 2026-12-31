@@ -6,6 +6,7 @@ enum State { CHOOSING, PLAYING, SINKING }
 const SINKING_SECONDS := 4.0
 const MOORING_RANGE := 45.0
 const MOORING_SPEED := 6.5
+const MOST_ROBBED := 50 # gold you can lose when skeletons knock you out
 
 @export var first_ship: ShipType
 ## What a new captain can hold.
@@ -23,6 +24,7 @@ var _orbit := 0.6
 var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
+var _knows_swords := false
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
 var _sail_input := 0.0 # what your crew's doing with the sails
@@ -41,6 +43,7 @@ var _held := 0.0 # seconds you've held E
 @onready var battle: Battle = $Battle
 @onready var gunner: Gunner = $Gunner
 @onready var fighter: Fighter = $Fighter
+@onready var ambush: Ambush = $Ambush
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
 @onready var merchants: Merchants = $Merchants
 @onready var folk: Folk = $Folk
@@ -68,6 +71,7 @@ func _ready() -> void:
 	player.set_up(ship, ocean)
 	fighter.set_up(player, captain, hud)
 	item_wheel.set_up(fighter.everything, captain)
+	ambush.set_up(player, fighter, hud, world)
 	discoveries.set_up(world, player, hud, captain)
 	skeletons.set_up(world, weather)
 	merchants.set_up(world, weather)
@@ -90,6 +94,9 @@ func _ready() -> void:
 	flotsam.taken.connect(_on_loot_taken)
 	flotsam.no_room.connect(func() -> void: _hint("Your hold is full. Sell your cargo in a village."))
 	discoveries.changed.connect(_save)
+	discoveries.disturbed.connect(ambush.begin)
+	ambush.began.connect(_on_ambush)
+	fighter.fell.connect(_black_out)
 	battle.hit.connect(_on_ship_hit)
 	weather.storm_coming.connect(func() -> void: hud.say("Dark clouds are rolling in. There's a storm coming.", Hud.PLAIN, 4.0))
 	skeletons.noticed_you.connect(_on_noticed)
@@ -143,6 +150,10 @@ func _connect_sounds() -> void:
 	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
 	fighter.shot.connect(func(gun: Gear) -> void: sounds.play("blast" if gun.balls > 1 else "pistol"))
 	fighter.thudded.connect(func(where: Vector3) -> void: sounds.play_at("thud", where))
+	fighter.cracked.connect(func(where: Vector3) -> void: sounds.play_at("crack", where))
+	fighter.parried.connect(func(where: Vector3) -> void: sounds.play_at("clash", where))
+	fighter.hurt.connect(func() -> void: sounds.play("hurt"))
+	ambush.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
 	for local: Local in folk.everyone():
 		if local.person.kind in [Person.Kind.SHIPWRIGHT, Person.Kind.SMITH]:
 			var title := "hammer" if local.person.kind == Person.Kind.SHIPWRIGHT else "anvil"
@@ -211,6 +222,7 @@ func _process(delta: float) -> void:
 			ship.make_way(ship.to_local(player.global_position), delta)
 		gunner.update(player, ship, skeletons.ships(), battle, hud, delta)
 		fighter.update(_spot != null and _spot.shovel, delta)
+		ambush.update(delta)
 		discoveries.update(delta)
 		folk.update(player, delta)
 		wildlife.update(player, ship, ocean, delta)
@@ -218,12 +230,13 @@ func _process(delta: float) -> void:
 		_update_hud()
 		if ship.hull <= 0.0:
 			_go_down()
+	weather.curse = move_toward(weather.curse, ambush.threat.curse if ambush.is_on() else 0.0, delta * 0.4)
 	item_wheel.allowed = state == State.PLAYING and not player.frozen
 	if menu_camera.current:
 		_circle_ship(delta)
 	var hunter := skeletons.hunter(ship)
 	var hunted := state == State.PLAYING and player.is_aboard() and hunter != null and hunter.distance_to(ship.position) < 300.0
-	sounds.update(weather, ship, player, world, wildlife, state == State.PLAYING, hunted, delta)
+	sounds.update(weather, ship, player, world, wildlife, state == State.PLAYING, hunted or ambush.is_on(), delta)
 	if captain.gold > _gold_before:
 		sounds.play("coins")
 	_gold_before = captain.gold
@@ -243,6 +256,8 @@ func open_spawn_menu(news := "") -> void:
 		shop.hide()
 	pause_menu.allowed = false
 	player.hide()
+	ambush.stop()
+	fighter.recover()
 	flotsam.clear()
 	menu_camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -260,6 +275,7 @@ func spawn_at(village: Village) -> void:
 	_tie_up(village)
 	player.show()
 	player.frozen = false
+	player.has_fallen = false
 	player.camera.make_current()
 	pause_menu.allowed = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -288,6 +304,36 @@ func _behind_curtain(change: Callable) -> void:
 	tween.tween_interval(0.15)
 	tween.tween_property(curtain, "modulate:a", 0.0, 0.45)
 	tween.parallel().tween_callback(func() -> void: player.frozen = false)
+
+
+# --- Fighting -------------------------------------------------------------------------
+
+func _on_ambush(_threat: Threat) -> void:
+	if not _knows_swords:
+		_knows_swords = true
+		hud.explain("Click to swing, and hold right click to block. Block just before they hit you\nand they'll lose their balance. If it's too much, run away and come back later.", 12.0)
+
+
+## You're out of health. You wake up on your ship, with a bit less gold.
+func _black_out() -> void:
+	player.frozen = true
+	player.has_fallen = true
+	pause_menu.allowed = false
+	ambush.celebrate()
+	await get_tree().create_timer(1.6, false).timeout
+	if state != State.PLAYING:
+		return
+	_behind_curtain(func() -> void:
+		var lost := mini(int(captain.gold * 0.1), MOST_ROBBED)
+		captain.gold -= lost
+		_gold_before = captain.gold
+		_save()
+		player.has_fallen = false
+		player.board(ship.model.eye + Vector3(0.0, 0.0, -1.5))
+		ambush.stop()
+		fighter.recover()
+		pause_menu.allowed = true
+		hud.say("You wake up on your ship.%s" % (" %d gold is missing." % lost if lost > 0 else ""), Hud.BAD, 5.0))
 
 
 # --- Sailing --------------------------------------------------------------------------
@@ -618,6 +664,7 @@ func _update_hud() -> void:
 	hud.show_wind(weather.wind, ship, weather.tailwind(ship))
 	hud.show_captain(captain)
 	hud.show_enemy(skeletons.hunter(ship) if player.is_aboard() else null)
+	hud.show_health(fighter.health, not player.is_aboard() and (fighter.health < Fighter.FULL_HEALTH or ambush.is_on()))
 	var marks := discoveries.compass_marks()
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
@@ -633,6 +680,8 @@ func _update_hud() -> void:
 				marks.append({"at": item.position, "kind": Compass.Kind.LOOT, "label": "Something floating"})
 	if not player.is_aboard():
 		marks.append({"at": ship.position, "kind": Compass.Kind.SHIP, "label": "Your ship"})
+	for guardian in ambush.standing():
+		marks.append({"at": guardian.position, "kind": Compass.Kind.SKELETON, "label": ""})
 	hud.compass.point(player.global_position, _bearing(), marks)
 
 

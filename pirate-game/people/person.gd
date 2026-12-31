@@ -8,7 +8,7 @@ signal struck # their hammer came down
 
 const Kind := Outfit.Kind
 const Item := Outfit.Item
-enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT }
+enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL }
 
 const Joint := Figure.Joint
 const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
@@ -28,6 +28,13 @@ var pace := 1.3
 var watching := Vector3.ZERO
 var is_watching := false
 var is_talking := false
+
+# These are for fighting, and FightMoves explains them.
+var progress := 0.0 # how far through a swing or a climb they are
+var which_swing := 0
+var way := Vector2(0.0, 1.0) # where they're stepping while on guard, as right and forwards
+var aim_up := 0.0 # radians
+var kick := 0.0
 
 var figure := Figure.new()
 
@@ -174,6 +181,12 @@ func build() -> void:
 	_get_dressed()
 
 
+## Knocks a skeleton to pieces. After this, call figure.tumble() each frame.
+func come_apart(push: Vector3) -> void:
+	_skin.extra_cull_margin = 6.0
+	figure.scatter(figure.global_basis.inverse() * push)
+
+
 # --- Moving ---------------------------------------------------------------------------
 
 func _animate(delta: float) -> void:
@@ -192,6 +205,18 @@ func _animate(delta: float) -> void:
 			figure.reach(true, Vector3(0.44 + 0.15 * sin(_time * 7.5), 1.93, -0.12), Vector3(1.0, -0.3, 0.1))
 		Pose.CHEER: _cheer()
 		Pose.SIT: _sit()
+		Pose.RISE: FightMoves.rise(figure, progress, _time)
+		Pose.GUARD:
+			_stride = fposmod(_stride + delta * pace * 3.4, TAU)
+			FightMoves.guard(figure, _stride, way, pace, _time)
+		Pose.SWING:
+			FightMoves.swing(figure, which_swing, progress)
+			quickness = 40.0
+		Pose.AIM: FightMoves.aim(figure, aim_up, kick)
+		Pose.RELOAD: FightMoves.load_gun(figure, _time)
+		Pose.REEL:
+			FightMoves.reel(figure, progress, 1.0 if which_swing == 1 else -1.0)
+			quickness = 25.0
 	figure.settle(1.0 - exp(-quickness * delta))
 	_look_around(delta)
 

@@ -19,7 +19,7 @@ var _bearing := 0.0 # degrees clockwise from north
 var _marks: Array[Dictionary] = []
 
 
-## Each mark needs "at" (a place in the world), "kind" and "label".
+## Each mark needs "at" (a place in the world), "kind" and "label". The label can be empty.
 func point(from: Vector3, bearing: float, marks: Array[Dictionary]) -> void:
 	_bearing = bearing
 	_marks = marks
@@ -49,7 +49,7 @@ func _draw() -> void:
 	var facing: Dictionary = {}
 	for mark in _marks:
 		_draw_mark(mark.kind, Vector2(clampf(_x(mark.offset), 8.0, size.x - 8.0), 46.0))
-		if absf(mark.offset) < 0.16 and (facing.is_empty() or absf(mark.offset) < absf(facing.offset)):
+		if mark.label != "" and absf(mark.offset) < 0.16 and (facing.is_empty() or absf(mark.offset) < absf(facing.offset)):
 			facing = mark
 	if not facing.is_empty():
 		var text := "%s  %d m" % [facing.label, roundi(facing.away / 10.0) * 10]

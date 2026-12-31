@@ -47,6 +47,7 @@
 [ext_resource type="Script" path="res://ui/item_wheel.gd" id="45"]
 [ext_resource type="PackedScene" path="res://ui/armory.tscn" id="46"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="47"]
+[ext_resource type="Script" path="res://combat/ambush.gd" id="48"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -90,6 +91,9 @@ script = ExtResource("22")
 [node name="Fighter" type="Node3D" parent="."]
 script = ExtResource("44")
 everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42")])
+
+[node name="Ambush" type="Node3D" parent="."]
+script = ExtResource("48")
 
 [node name="SkeletonFleet" type="Node3D" parent="."]
 script = ExtResource("23")

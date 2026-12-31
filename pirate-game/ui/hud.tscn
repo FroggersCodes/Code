@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://ui/compass.gd" id="3"]
 [ext_resource type="Script" path="res://ui/reticle.gd" id="4"]
 [ext_resource type="Script" path="res://ui/wind_dial.gd" id="5"]
+[ext_resource type="Script" path="res://ui/skulls.gd" id="6"]
 
 [sub_resource type="StyleBoxFlat" id="message"]
 content_margin_left = 20.0
@@ -28,6 +29,18 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
+[sub_resource type="Gradient" id="hurt_colors"]
+offsets = PackedFloat32Array(0.45, 1)
+colors = PackedColorArray(0.6, 0.02, 0.02, 0, 0.6, 0.02, 0.02, 0.75)
+
+[sub_resource type="GradientTexture2D" id="hurt"]
+gradient = SubResource("hurt_colors")
+width = 256
+height = 144
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1.15, 0.5)
+
 [node name="Hud" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -48,6 +61,17 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.75, 0.12, 0.08, 1)
+
+[node name="Hurt" type="TextureRect" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("hurt")
+expand_mode = 1
 
 [node name="Reticle" type="Control" parent="."]
 unique_name_in_owner = true
@@ -98,6 +122,81 @@ layout_mode = 2
 mouse_filter = 2
 max_value = 1.0
 step = 0.001
+show_percentage = false
+
+[node name="Fight" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 102.0
+offset_right = 150.0
+offset_bottom = 142.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("message")
+
+[node name="Rows" type="VBoxContainer" parent="Fight"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="Row" type="HBoxContainer" parent="Fight/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Skulls" type="Control" parent="Fight/Rows/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(126, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("6")
+
+[node name="FightText" type="Label" parent="Fight/Rows/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Wave 1 of 3, 4 left"
+
+[node name="BossBar" type="ProgressBar" parent="Fight/Rows"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(330, 12)
+layout_mode = 2
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="HealthStatus" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 28.0
+offset_top = 22.0
+offset_right = 308.0
+offset_bottom = 70.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="HealthText" type="Label" parent="HealthStatus"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.045, 0.105, 0.135, 0.85)
+theme_override_constants/outline_size = 7
+text = "Health 100"
+
+[node name="HealthBar" type="ProgressBar" parent="HealthStatus"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 16)
+layout_mode = 2
+mouse_filter = 2
+value = 100.0
 show_percentage = false
 
 [node name="ShipStatus" type="VBoxContainer" parent="."]
@@ -239,9 +338,9 @@ text = "Q"
 [node name="MessageRow" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = -1
-anchor_top = 0.24
+anchor_top = 0.265
 anchor_right = 1.0
-anchor_bottom = 0.24
+anchor_bottom = 0.265
 offset_top = -30.0
 offset_bottom = 30.0
 grow_horizontal = 2

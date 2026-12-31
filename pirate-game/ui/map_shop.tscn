@@ -44,11 +44,12 @@ theme_override_font_sizes/font_size = 22
 text = "0 gold"
 
 [node name="About" type="Label" parent="Panel/Rows"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.97, 0.93, 0.84, 0.78)
 theme_override_font_sizes/font_size = 16
-text = "Every scroll marks one buried treasure, worth 100 to 150 gold. Press M to read yours."
+text = "Every scroll marks one buried treasure. The more skulls on it, the tougher its guards and the richer the chest. Press M to read yours."
 autowrap_mode = 2
 
 [node name="Buy" type="Button" parent="Panel/Rows"]

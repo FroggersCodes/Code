@@ -4,10 +4,13 @@ extends Shop
 
 var _world: World
 
+@onready var _pitch: String = %About.text
+
 
 func open(for_captain: Captain, world: World) -> void:
 	captain = for_captain
 	_world = world
+	%About.text = _pitch
 	show()
 	refresh()
 	%Buy.grab_focus()
@@ -20,15 +23,17 @@ func refresh() -> void:
 	%Buy.disabled = not captain.can_buy_scroll()
 	_empty(%Scrolls)
 	for scroll in captain.scrolls:
-		_add_row(%Scrolls, scroll.island, "", [
+		var threat := Threat.of(scroll.level)
+		_add_row(%Scrolls, scroll.island, "Threat %d, worth %d to %d" % [threat.level, threat.gold_min, threat.gold_max], [
 			_button("Sell back for %d" % Captain.SCROLL_REFUND, true, _sell.bind(scroll)),
-		], Color("ff6b52"))
+		], Threat.color(threat.level))
 
 
 func _ready() -> void:
 	super()
 	%Buy.pressed.connect(func() -> void:
 		captain.buy_scroll(_world.bury_treasure(captain.scrolls))
+		%About.text = Threat.of(captain.scrolls[-1].level).whisper
 		_trade_done())
 
 

@@ -84,6 +84,68 @@ static func dust(parent: Node3D, where: Vector3, color: Color, size := 1.0) -> v
 	burst._play(parent, where)
 
 
+## Steel hitting steel.
+static func sparks(parent: Node3D, where: Vector3) -> void:
+	var burst := _make(16, 0.4, _shape("spark", func(shape: MeshMaker) -> void:
+		shape.glow = 1.0
+		shape.use(Surface.PLAIN, Color("ffd98a")).spar(Vector3(0.0, -0.03, 0.0), Vector3(0.0, 0.04, 0.0), 0.0035, 0.001, 4)), MeshMaker.SOLID)
+	burst.particle_flag_align_y = true
+	burst.direction = Vector3.UP
+	burst.spread = 95.0
+	burst.initial_velocity_min = 1.5
+	burst.initial_velocity_max = 5.0
+	burst.gravity = Vector3.DOWN * 9.0
+	burst._grow(1.0, 0.2)
+	burst._play(parent, where)
+
+
+## Bits of bone.
+static func chips(parent: Node3D, where: Vector3, count := 8) -> void:
+	var burst := _make(count, 0.9, _shape("chip", func(shape: MeshMaker) -> void:
+		shape.use(Surface.BONE, Bones.BONE).spar(Vector3(0.0, -0.03, 0.0), Vector3(0.0, 0.035, 0.0), 0.011, 0.004, 5)), MeshMaker.SOLID)
+	burst.direction = Vector3.UP
+	burst.spread = 80.0
+	burst.initial_velocity_min = 1.0
+	burst.initial_velocity_max = 4.0
+	burst.gravity = Vector3.DOWN * 12.0
+	burst.scale_amount_min = 0.4
+	burst._play(parent, where)
+	dust(parent, where, Color("cfc5ae"), 0.16)
+
+
+## Dirt thrown up from the ground.
+static func clods(parent: Node3D, where: Vector3, color: Color) -> void:
+	var burst := _make(26, 1.1, _shape("clod", func(shape: MeshMaker) -> void:
+		shape.use(Surface.DIRT, color).ball(Vector3.ZERO, Vector3.ONE * 0.1, 7, 0.25)), MeshMaker.SOLID)
+	burst.explosiveness = 0.55
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.35
+	burst.direction = Vector3.UP
+	burst.spread = 35.0
+	burst.initial_velocity_min = 1.6
+	burst.initial_velocity_max = 4.6
+	burst.gravity = Vector3.DOWN * 11.0
+	burst.scale_amount_min = 0.35
+	burst._play(parent, where)
+	dust(parent, where, color, 0.5)
+
+
+## Gold thrown up out of a chest.
+static func coins(parent: Node3D, where: Vector3, count: int) -> void:
+	var burst := _make(count, 1.5, _shape("coin", func(shape: MeshMaker) -> void:
+		Riches.coin(shape, Vector3.ZERO)), MeshMaker.SOLID)
+	burst.explosiveness = 0.6
+	burst.direction = Vector3.UP
+	burst.spread = 24.0
+	burst.initial_velocity_min = 3.0
+	burst.initial_velocity_max = 6.5
+	burst.gravity = Vector3.DOWN * 9.8
+	burst.angular_velocity_min = -720.0
+	burst.angular_velocity_max = 720.0
+	burst.particle_flag_rotate_y = true
+	burst._play(parent, where)
+
+
 # --- Shared parts ---------------------------------------------------------------------
 
 static func _make(count: int, seconds: float, shape: Mesh, paint: Material) -> Burst:

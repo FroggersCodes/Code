@@ -27,6 +27,7 @@ var mode := Mode.FOOT
 var swimming := false
 var frozen := false # true while a menu is open
 var digging := false # true while you're holding E to dig
+var has_fallen := false # knocked out
 ## Where you're looking, in degrees from -180 to 180. Measured from the ship's bow when
 ## you're aboard. Left is positive.
 var yaw := 0.0:
@@ -42,6 +43,7 @@ var _shake := 0.0
 var _stride := 0.0
 var _speed_now := 0.0 # how fast your feet are moving
 var _kick := 0.0 # degrees a gun has thrown your aim up
+var _down := 0.0 # 1 when you're flat on the ground
 
 @onready var camera: Camera3D = $Camera
 @onready var hands: Hands = $Camera/Hands
@@ -122,8 +124,9 @@ func update(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 1.6)
 	var jolt := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake * 1.6
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * delta))
-	camera.rotation_degrees = Vector3(pitch + _kick, 0.0, 0.0) + jolt
-	camera.position = Vector3(0.0, EYES + 0.045 * sin(_stride * TAU), 0.0)
+	_down = move_toward(_down, 1.0, delta * 1.7) if has_fallen else 0.0
+	camera.rotation_degrees = Vector3(pitch + _kick, 0.0, 0.0) + jolt + Vector3(12.0, 0.0, 74.0) * ease(_down, 2.2)
+	camera.position = Vector3(0.0, lerpf(EYES + 0.045 * sin(_stride * TAU), 0.3, ease(_down, 2.2)), 0.0)
 	camera.fov = lerpf(camera.fov, AIMING_FOV if hands.is_aiming else FOV, 1.0 - exp(-12.0 * delta))
 	hands.is_digging = digging
 	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode != Mode.WHEEL and not swimming and not frozen, delta)
