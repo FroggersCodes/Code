@@ -19,6 +19,11 @@ func next_step(_from: Vector3, to: Vector3) -> Vector3:
 	return to
 
 
+## The closest place to somewhere that they can stand.
+func nearest(point: Vector3) -> Vector3:
+	return Vector3(point.x, height_at(point) + 0.1, point.z)
+
+
 ## True where there's lava. They don't last long in it.
 func burns_at(_point: Vector3) -> bool:
 	return false

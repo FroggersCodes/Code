@@ -37,6 +37,8 @@ static func shape(room: RoomPlan, random: RandomNumberGenerator) -> void:
 static func bend(room: RoomPlan) -> float:
 	if room.kind == Kind.HALL and room.variant in [Hall.CHANNELS, Hall.TERRACES]:
 		return deg_to_rad(12.0)
+	if room.kind == Kind.ARENA and room.variant == Boss.FORGEMASTER:
+		return deg_to_rad(2.5) # there's only one way over the lava
 	return deg_to_rad(BENDS.get(room.kind, 30.0))
 
 

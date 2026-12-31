@@ -167,6 +167,9 @@ func _choose_fights(random: RandomNumberGenerator) -> void:
 		var swap: int = goals[i]
 		goals[i] = goals[other]
 		goals[other] = swap
+	if goals[2] == HallRoom.Goal.CHAMPION: # not before you've warmed up
+		goals[2] = goals[0]
+		goals[0] = HallRoom.Goal.CHAMPION
 	key_room = null
 	for room in rooms:
 		if room is HallRoom and not room.plan.is_side:
@@ -361,10 +364,14 @@ func around(where: Node3D, steps := 2) -> Array[Node3D]:
 ## Puts you back on dry land if you fall in.
 func _mind_the_lava() -> void:
 	var room := here as Room
+	var you := player.global_position
+	if to_local(you).y < here.plan.box.position.y - 6.0: # just in case there's ever a hole
+		player.velocity = Vector3.ZERO
+		player.global_position = _last_safe + Vector3.UP * 0.1
+		return
 	if not room or player.has_fallen:
 		return
-	var you := player.global_position
-	if room.burns_at(you) or room.to_local(you).y < -14.0:
+	if room.burns_at(you):
 		made_noise.emit("sizzle", you, 0.6)
 		Burst.geyser(fight, you, 1.6)
 		fighter.burn(LAVA_DAMAGE, you)
@@ -409,8 +416,8 @@ func _gloom() -> Weather.Gloom:
 		light.above *= 1.7
 		light.below *= 1.5
 	elif omen.is_dark and kind not in Room.ALWAYS_LIT:
-		light.above *= 0.5
-		light.below *= 0.55
+		light.above = Color(0.54, 0.6, 0.74) # dim and cold, but enough to fight by
+		light.below = Color(0.38, 0.4, 0.5)
 	return light
 
 

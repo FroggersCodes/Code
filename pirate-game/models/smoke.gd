@@ -4,6 +4,8 @@ extends CPUParticles3D
 ## Smoke that keeps rising, for chimneys, volcanoes and burning ships.
 
 const PUFF := preload("res://models/smoke.tres")
+## Rolling fire. Its particles' colours aren't colours: see blaze.gdshader.
+const BLAZE := preload("res://models/blaze.tres")
 
 static var _square: QuadMesh
 

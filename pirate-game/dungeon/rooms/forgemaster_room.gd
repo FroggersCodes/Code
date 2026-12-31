@@ -1,10 +1,12 @@
 class_name ForgemasterRoom
 extends BossRoom
-## The one who made all this. His hammer shakes the floor, and halfway through the roof starts to
-## come down, still glowing.
+## The one who made all this. His hammer shakes the floor. He calls for his hands when he's a third
+## beaten, and near the end his hammer's so hot that it sends out two rings instead of one.
+
+enum Mood { WORKING, ANGRY, WHITE_HOT }
 
 var _hands: Array[Foe] = [] # who he calls for
-var _is_angry := false
+var _mood := Mood.WORKING
 
 
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
@@ -48,18 +50,22 @@ func _fight_on(delta: float) -> void:
 		tell(&"won")
 		return
 	var left := him.health / dungeon.crew.change(preload("res://combat/foes/forgemaster.tres")).health
-	if not _is_angry and left < 0.5:
-		_is_angry = true
-		boss.speed *= 1.2
-		boss.wind_up *= 0.85
-		boss.slams = 0.7
+	if _mood == Mood.WORKING and left < 0.66:
+		_mood = Mood.ANGRY
+		boss.speed *= 1.1
 		call_in(_hands)
+		_next_storm = 5.0
+		_turn_worse(him, "He's calling for his hands!")
+	elif _mood == Mood.ANGRY and left < 0.33:
+		_mood = Mood.WHITE_HOT
+		boss.speed *= 1.1
+		boss.wind_up *= 0.9
+		boss.slams = 0.65
+		boss.quakes_twice = true
 		_next_storm = 1.0
-		made_noise.emit("rumble", him.position, 0.65)
-		dungeon.player.shake(0.6)
-		dungeon.say("The roof's coming down!", Hud.BAD, 3.5)
+		_turn_worse(him, "The roof's coming down!")
 	_next_storm -= delta
 	if _next_storm <= 0.0:
-		_next_storm = 6.5 if _is_angry else 10.0
-		_rain(6 if _is_angry else 4, 2.3, 1.7, 24.0, true)
+		_next_storm = [10.0, 8.5, 7.0][_mood]
+		_rain(6 if _mood == Mood.WHITE_HOT else 4, 2.3, 1.7, 20.0, true)
 	dungeon.show_struggle(boss.title, left)

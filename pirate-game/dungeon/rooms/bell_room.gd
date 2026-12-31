@@ -78,7 +78,7 @@ func _fill() -> void:
 		_bells.append(bell)
 		_bands.append(band)
 		_glows.append(light)
-		add_child(Spot.make("Ring the bell", on_floor(_spots[i], 1.3), _try_to_ring.bind(i), 2.1))
+		add_child(Spot.make("Ring the bell", on_floor(_spots[i], 1.3), _try_to_ring.bind(i), 2.6))
 	var horn := Props.glowing(Kit.mesh(&"bell_band", _draw_band), Color("fff2d0"))
 	horn.position = on_floor(Vector2.ZERO, 1.85)
 	add_child(horn)

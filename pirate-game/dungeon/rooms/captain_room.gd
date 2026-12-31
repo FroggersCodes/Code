@@ -85,7 +85,7 @@ func _fight_on(delta: float) -> void:
 		_calls += 1
 		boss.speed *= 1.08
 		made_noise.emit("toll", him.position, 0.9)
-		dungeon.say("All hands on deck!" if _calls == 1 else "He's calling the rest of them!", Hud.BAD)
+		_turn_worse(him, "All hands on deck!" if _calls == 1 else "He's calling the rest of them!")
 	_next_storm -= delta
 	if _next_storm <= 0.0:
 		_next_storm = lerpf(5.5, 8.5, left)
@@ -103,6 +103,6 @@ func _fight_on(delta: float) -> void:
 func _broadside() -> void:
 	const WARNING := 1.9
 	made_noise.emit("creak", to_global(_pose.origin), 0.7)
-	var spots := _rain(5, 2.3, WARNING, 24.0, false)
+	var spots := _rain(5, 2.3, WARNING, 20.0, false)
 	for i in spots.size():
 		_firing.append({"at": _muzzles[i % _muzzles.size()], "left": WARNING + i * 0.12 - 0.28})

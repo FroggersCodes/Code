@@ -43,6 +43,24 @@ If it runs slowly, turn the graphics down in the pause menu.
 - If your ship sinks you lose the cargo in it. If skeletons knock you out you lose a tenth of
   your gold, and never more than 50.
 
+## The dungeon in Mount Cinder
+
+The big volcano has a dungeon in it, and it's a different one every time you go in: the map, the
+fights, the traps, the puzzles, the powers on offer and the boss are all drawn again.
+
+- After dark a burning ship, The Everburning, sails round Mount Cinder. Sink her and take the
+  Ember Scroll from the chest she leaves behind.
+- Follow the trail up from the beach and knock on the iron door. The scroll is used up when you
+  bring something back out.
+- What you find isn't yours until you're out. Leave whenever you like by the way you came in, or by
+  the lift behind the boss. If you're knocked out in there you lose what you'd found, but you keep
+  the scroll.
+- Every trip has an omen that changes the rules, like the lamps being out or a ghost following you.
+- There are two shrines on the way down. Each one offers three powers, and you can only take one.
+  They wear off when you leave.
+- Side rooms are optional. The vault needs a key, and the skulls on the map (M) say how bad a room is.
+- There are three bosses, and each one leaves a weapon you can't get anywhere else.
+
 ## Threat levels
 
 | Skulls | Waves | What's in the chest | How often |
@@ -65,6 +83,8 @@ Click these in Godot and look at the Inspector:
 | Threat levels: the waves, the rewards and how rare each one is | the files in `combat/threats/` |
 | Skeletons that guard treasure: health, speed, weapons | the files in `combat/foes/` |
 | Weapons: damage, speed, price | the files in `combat/gear/` |
+| The dungeon's powers and omens | the files in `dungeon/brands/` and `dungeon/omens/` |
+| Where the dungeon is, and what opens it | `dungeon/delves/mount_cinder.tres` |
 | Cannonballs, wood and cloth: price, how many you get and can carry | the files in `loot/supplies/` |
 | What things sell for | the files in `loot/goods/` |
 | Each ship's speed, turning, hull and shape | `ship/sloop.tres`, `brig.tres`, `galleon.tres` |
@@ -86,6 +106,8 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `ship/` builds, steers, floats and mends every ship, and thinks for the skeletons
 - `sea/` has the waves, floating loot, skeleton patrols and merchants
 - `combat/` has the cannons, your weapons, and the skeletons that climb out when you dig
+- `dungeon/` has the dungeon. `plan/` draws a new map from a random number, `cave.gd` carves it out
+  of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps
 - `loot/` has everything you can pick up, buy or sell
 - `people/` and `wildlife/` have everyone and everything that moves about
 - `sky/` has the time of day, wind and storms
@@ -106,3 +128,10 @@ godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 
 Add `-- voyage`, or the name of any other test in that file, to run just one. It has its own
 save file, so yours is safe.
+
+Another bot plays whole dungeons, to see how hard they are. `seeds` picks the maps, and `skill`
+goes from 0 to 1:
+
+```
+godot --headless --path . --fixed-fps 30 --script tests/delver.gd -- seeds=1,2,3 gear=axe,pistol skill=0.7
+```

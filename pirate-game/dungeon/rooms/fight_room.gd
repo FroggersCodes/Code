@@ -4,7 +4,7 @@ extends Room
 
 enum Stage { QUIET, FIGHTING, WON }
 
-const INSIDE := 3.4 # metres you have to come in before it starts
+const INSIDE := 4.2 # metres away from every door before it starts
 const PAUSE := 2.6 # seconds between waves
 const CHAMPION := preload("res://combat/foes/champion.tres")
 const WEAPONS: Array[Outfit.Item] = [Outfit.Item.AXE, Outfit.Item.CUTLASS, Outfit.Item.BONE_CLUB, Outfit.Item.FORGE_HAMMER]
@@ -41,7 +41,8 @@ func update(delta: float) -> void:
 	super(delta)
 	match stage:
 		Stage.QUIET:
-			if holds(dungeon.player.global_position, INSIDE):
+			var you := dungeon.player.global_position
+			if holds(you) and not is_near_door(spot_of(you), INSIDE):
 				tell(&"begin")
 		Stage.FIGHTING:
 			_send_them_in(delta)

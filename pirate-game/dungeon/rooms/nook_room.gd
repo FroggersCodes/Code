@@ -17,7 +17,7 @@ func _design() -> void:
 
 func _fill() -> void:
 	add_chest(2, _place)
-	add_pile(_place * Vector3(1.3, 0.0, 0.1), 1)
+	add_pile(_place * Vector3(1.6, 0.0, 0.35), 1)
 
 
 func _share_out(box: Strongbox) -> void:

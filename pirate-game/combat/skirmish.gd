@@ -104,7 +104,12 @@ func _on_landed(guardian: Guardian) -> void:
 	var to := _player.global_position - guardian.position
 	var flat := to * Vector3(1, 0, 1)
 	if guardian.foe.quakes and guardian.is_slamming():
-		quake(guardian.position - guardian.global_basis.z * guardian.foe.reach * 0.7, guardian.foe.damage * 0.75)
+		var where := guardian.position - guardian.global_basis.z * guardian.foe.reach * 0.7
+		quake(where, guardian.foe.damage * 0.75)
+		if guardian.foe.quakes_twice:
+			get_tree().create_timer(0.95, false).timeout.connect(func() -> void:
+				if not _is_over:
+					quake(where, guardian.foe.damage * 0.75))
 	if _is_over or flat.length() > guardian.foe.reach + 0.25 or absf(to.y) > 1.7 or flat.normalized().dot(-guardian.global_basis.z) < 0.5:
 		return
 	var damage := guardian.foe.damage * (1.5 if guardian.is_slamming() else 1.0)

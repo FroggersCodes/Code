@@ -250,6 +250,9 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 		is_melted = true
 		made_noise.emit("sizzle", 0.8)
 		_break(Vector3.UP * 2.0)
+	if is_standing() and mood != Mood.RISE and position.y < _ground.height_at(position) - 2.5: # it fell through something
+		position = _ground.nearest(position)
+		velocity = Vector3.ZERO
 	var you := player.global_position
 	_look_for(player, delta)
 	var to := (you - position) * Vector3(1, 0, 1)
@@ -514,9 +517,11 @@ func _walk_like(is_far: bool) -> void:
 	person.way = Vector2(step.x, -step.z)
 
 
-## Keeps out of your way, so you can never get stuck.
+## Keeps out of your way, so you can never get stuck. It can't back through a wall, though.
 func make_room(you: Vector3) -> void:
 	var apart := (position - you) * Vector3(1, 0, 1)
 	var room := 0.8 * foe.size
 	if mood not in [Mood.RISE, Mood.BROKEN, Mood.LEAVE, Mood.DIVE] and apart.length() < room and absf(position.y - you.y) < 1.8:
-		position += (apart.normalized() if apart != Vector3.ZERO else global_basis.z) * (room - apart.length())
+		var bump := move_and_collide((apart.normalized() if apart != Vector3.ZERO else global_basis.z) * (room - apart.length()))
+		if bump:
+			move_and_collide(bump.get_remainder().slide(bump.get_normal()))

@@ -47,7 +47,7 @@ func _ready() -> void:
 func _make_jet(side: float) -> CPUParticles3D:
 	var jet := CPUParticles3D.new()
 	jet.mesh = Smoke.square()
-	jet.material_override = Smoke.PUFF
+	jet.material_override = Smoke.BLAZE
 	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	jet.amount = 26
 	jet.lifetime = 0.42
@@ -68,7 +68,7 @@ func _make_jet(side: float) -> CPUParticles3D:
 	jet.scale_amount_curve.add_point(Vector2(1.0, 1.4))
 	jet.color_ramp = Gradient.new()
 	jet.color_ramp.offsets = PackedFloat32Array([0.0, 0.5, 0.85, 1.0])
-	jet.color_ramp.colors = PackedColorArray([Color(1.0, 0.95, 0.65, 0.95), Color(1.0, 0.7, 0.24, 0.95), Color(1.0, 0.42, 0.1, 0.7), Color(0.4, 0.16, 0.1, 0.0)])
+	jet.color_ramp.colors = PackedColorArray([Color(1.0, 0.0, 0.0, 0.95), Color(0.85, 0.0, 0.0, 0.95), Color(0.6, 0.0, 0.0, 0.7), Color(0.3, 0.0, 0.0, 0.0)])
 	jet.emitting = false
 	add_child(jet)
 	return jet

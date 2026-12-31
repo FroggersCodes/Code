@@ -257,6 +257,29 @@ func _survey() -> void:
 					is_shut = is_shut or spot.distance_to(Vector2(circle.x, circle.y)) < circle.z + 0.35
 			if is_shut:
 				_paths.set_point_solid(Vector2i(x, y))
+	_close_pockets()
+
+
+## Bits of floor behind the furniture that you can't walk to from any door. Nobody should come up there.
+func _close_pockets() -> void:
+	var reached: Dictionary[Vector2i, bool] = {}
+	var next: Array[Vector2i] = []
+	for door in plan.doors:
+		var cell := _open_cell(_cell(door.at - door.way * 2.0))
+		if not _paths.is_point_solid(cell):
+			reached[cell] = true
+			next.append(cell)
+	while next:
+		var cell: Vector2i = next.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var other := cell + step
+			if _paths.is_in_boundsv(other) and not reached.has(other) and not _paths.is_point_solid(other):
+				reached[other] = true
+				next.append(other)
+	for x in _paths.region.size.x:
+		for y in _paths.region.size.y:
+			if not reached.has(Vector2i(x, y)):
+				_paths.set_point_solid(Vector2i(x, y))
 
 
 func _walkable(spot: Vector2) -> float:
@@ -451,7 +474,7 @@ static func draw_pile(part: MeshMaker, rank: int) -> void:
 
 ## What's in a chest. Better ones have more in them, and so do deeper ones.
 func _share_out(box: Strongbox) -> void:
-	var most: Array[int] = [30, 65, 110, 180, 270]
+	var most: Array[int] = [20, 40, 65, 105, 160]
 	dungeon.find_gold(roundi(most[box.rank - 1] * random.randf_range(0.8, 1.2) * (1.0 + plan.depth * 0.5)))
 
 
@@ -514,7 +537,7 @@ func _on_told(what: StringName, value: Variant) -> void:
 				piles[value].hide()
 				Burst.coins(self, piles[value].position + Vector3.UP * 0.3, 16)
 				made_noise.emit("coins", piles[value].global_position, 0.9)
-				dungeon.find_gold(roundi(random.randi_range(30, 50) * (1.0 + plan.depth)))
+				dungeon.find_gold(roundi(random.randi_range(18, 30) * (1.0 + plan.depth)))
 		&"lit":
 			var light: Node3D = fires[value] if value < fires.size() else _lights[value - fires.size()]
 			if light in _cold:
@@ -537,7 +560,7 @@ func _empty_urn(which: int) -> void:
 	var where := urn.position + Vector3.UP * 0.4
 	if roll < 0.52:
 		Burst.coins(self, where, 7)
-		dungeon.find_gold(luck.randi_range(3, 8) + int(plan.depth * 7.0))
+		dungeon.find_gold(luck.randi_range(2, 5) + int(plan.depth * 4.0))
 	elif roll < 0.68:
 		Burst.glitter(self, where, Color("ff5a4a"), 0.7)
 		dungeon.heal(20.0)
@@ -588,21 +611,31 @@ func can_stand(point: Vector3) -> bool:
 	return not _paths.is_point_solid(_cell(spot_of(point)))
 
 
+func nearest(point: Vector3) -> Vector3:
+	return to_global(_on_top(_corner + Vector2(_open_cell(_cell(spot_of(point)), 60)) * CELL) + Vector3.UP * 0.1)
+
+
 func next_step(from: Vector3, to: Vector3) -> Vector3:
-	var start := _open_cell(_cell(spot_of(from)))
+	var here := spot_of(from)
+	var start := _open_cell(_cell(here))
 	var end := _open_cell(_cell(spot_of(to)))
-	if start == end or _is_clear(start, end):
+	if start == end or _is_clear(here, spot_of(to)):
 		return to
 	var path := _paths.get_id_path(start, end, true)
-	# Head for the furthest point on it that you can walk straight to.
-	var best := mini(1, path.size() - 1)
-	if best < 0:
+	if path.is_empty():
 		return to
+	# Head for the furthest point on it that you can walk straight to. If there isn't one, get back to
+	# the middle of the path first.
+	var best := 0 if here.distance_to(_middle_of(path[0])) > 0.25 else mini(1, path.size() - 1)
 	for i in range(mini(path.size() - 1, 12), best, -1):
-		if _is_clear(start, path[i]):
+		if _is_clear(here, _middle_of(path[i])):
 			best = i
 			break
-	return to_global(_on_top(_corner + Vector2(path[best]) * CELL))
+	return to_global(_on_top(_middle_of(path[best])))
+
+
+func _middle_of(cell: Vector2i) -> Vector2:
+	return _corner + Vector2(cell) * CELL
 
 
 func _on_top(spot: Vector2) -> Vector3:
@@ -613,11 +646,11 @@ func _cell(spot: Vector2) -> Vector2i:
 	return Vector2i(((spot - _corner) / CELL).round()).clamp(Vector2i.ZERO, _paths.region.size - Vector2i.ONE)
 
 
-## The closest one to this that isn't blocked.
-func _open_cell(cell: Vector2i) -> Vector2i:
+## The closest one to this that isn't blocked, if there's one this close.
+func _open_cell(cell: Vector2i, within := 4) -> Vector2i:
 	if not _paths.is_point_solid(cell):
 		return cell
-	for ring in range(1, 5):
+	for ring in range(1, within + 1):
 		for x in range(-ring, ring + 1):
 			for y in range(-ring, ring + 1):
 				var other := cell + Vector2i(x, y)
@@ -626,10 +659,13 @@ func _open_cell(cell: Vector2i) -> Vector2i:
 	return cell
 
 
-func _is_clear(from: Vector2i, to: Vector2i) -> bool:
-	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
+## True if somebody could walk straight there, shoulders and all.
+func _is_clear(from: Vector2, to: Vector2) -> bool:
+	var steps := ceili(from.distance_to(to) / 0.4)
+	var wide := (to - from).normalized().orthogonal() * 0.28
 	for i in range(1, steps):
-		if _paths.is_point_solid(Vector2i(Vector2(from).lerp(Vector2(to), float(i) / steps).round())):
+		var spot := from.lerp(to, float(i) / steps)
+		if _paths.is_point_solid(_cell(spot)) or _paths.is_point_solid(_cell(spot + wide)) or _paths.is_point_solid(_cell(spot - wide)):
 			return false
 	return true
 
@@ -639,8 +675,10 @@ func somewhere(away_from: Vector3, least := 5.0, near := Vector2.INF, within := 
 	var you := spot_of(away_from)
 	var best := Vector2.ZERO
 	var best_score := -INF
-	for attempt in 40:
+	for attempt in 60:
 		var cell := Vector2i(randi() % _paths.region.size.x, randi() % _paths.region.size.y)
+		if near != Vector2.INF and attempt < 45: # most of the tries are where you asked for
+			cell = _cell(near + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * minf(within, 14.0))
 		if _paths.is_point_solid(cell):
 			continue
 		var spot := _corner + Vector2(cell) * CELL

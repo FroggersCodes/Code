@@ -8,7 +8,7 @@ const NAMES: Array[String] = ["The Keeper", "Old Cinderjaw", "The Lamp Eater", "
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
 	prize_rank = 4
-	_invent_champion(NAMES[random.randi() % NAMES.size()], 1.7)
+	_invent_champion(NAMES[random.randi() % NAMES.size()], 1.3)
 
 
 func danger() -> int:

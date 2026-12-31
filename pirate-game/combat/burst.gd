@@ -161,7 +161,7 @@ static func coins(parent: Node3D, where: Vector3, count: int) -> void:
 
 ## A ball of fire that turns into black smoke. `size` is how many metres it reaches.
 static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
-	var burst := _make(20, 0.95, Smoke.square(), Smoke.PUFF)
+	var burst := _make(22, 1.15, Smoke.square(), Smoke.BLAZE)
 	burst.direction = Vector3.UP
 	burst.spread = 90.0
 	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -171,8 +171,8 @@ static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
 	burst.damping_min = 4.0
 	burst.damping_max = 8.0
 	burst.gravity = Vector3.UP * 2.4
-	burst._grow(size * 0.35, size * 1.05)
-	burst._fade([Color(1.0, 0.93, 0.6, 0.95), Color(1.0, 0.5, 0.14, 0.9), Color(0.24, 0.17, 0.14, 0.6), Color(0.2, 0.17, 0.16, 0.0)], [0.0, 0.22, 0.5, 1.0])
+	burst._grow(size * 0.45, size * 1.25)
+	burst._burn([0.95, 0.68, 0.3, 0.0], [0.9, 0.9, 0.7, 0.0], [0.0, 0.2, 0.48, 1.0])
 	burst._play(parent, where)
 	for i in 2:
 		var bits := _make(16, 0.8, _shape("ember", func(shape: MeshMaker) -> void:
@@ -190,7 +190,7 @@ static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
 
 ## A jet of flame straight up out of the ground.
 static func geyser(parent: Node3D, where: Vector3, size := 2.0) -> void:
-	var burst := _make(26, 0.9, Smoke.square(), Smoke.PUFF)
+	var burst := _make(34, 0.9, Smoke.square(), Smoke.BLAZE)
 	burst.explosiveness = 0.55
 	burst.direction = Vector3.UP
 	burst.spread = 9.0
@@ -199,8 +199,8 @@ static func geyser(parent: Node3D, where: Vector3, size := 2.0) -> void:
 	burst.initial_velocity_min = 3.0
 	burst.initial_velocity_max = 9.5
 	burst.gravity = Vector3.UP * 1.5
-	burst._grow(size * 0.35, size * 0.95)
-	burst._fade([Color(1.0, 0.9, 0.5, 0.95), Color(1.0, 0.45, 0.1, 0.85), Color(0.3, 0.12, 0.08, 0.35), Color(0.2, 0.15, 0.14, 0.0)], [0.0, 0.3, 0.7, 1.0])
+	burst._grow(size * 0.5, size * 1.15)
+	burst._burn([0.86, 0.66, 0.36, 0.05], [0.0, 0.85, 0.5, 0.0], [0.0, 0.08, 0.6, 1.0])
 	burst._play(parent, where)
 	_flash(burst, Color("ff7a2c"), 5.0, size * 5.0, 0.7)
 
@@ -289,6 +289,14 @@ func _fade(colors: Array[Color], times: Array[float]) -> void:
 	color_ramp = Gradient.new()
 	color_ramp.offsets = PackedFloat32Array(times)
 	color_ramp.colors = PackedColorArray(colors)
+
+
+## How hot and how thick a Smoke.BLAZE is, at these times.
+func _burn(heat: Array[float], thick: Array[float], times: Array[float]) -> void:
+	var list: Array[Color] = []
+	for i in heat.size():
+		list.append(Color(heat[i], 0.0, 0.0, thick[i]))
+	_fade(list, times)
 
 
 func _play(parent: Node3D, where: Vector3) -> void:

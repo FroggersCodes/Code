@@ -17,6 +17,7 @@ var _wall: Breakable
 var _gun_spot: Spot
 var _left := 0.0
 var _way_on: RoomPlan.Door
+var _objected := -1 # the last thing they got up to stop you taking
 
 
 func _design() -> void:
@@ -140,7 +141,8 @@ func _on_told(what: StringName, value: Variant) -> void:
 	super(what, value)
 	match what:
 		&"taken":
-			if standing().size() < 2:
+			if value > _objected: # only once for each, so you can put it down to fight
+				_objected = value
 				_wake(2)
 				dungeon.say("They don't like you touching that!", Hud.BAD)
 		&"loaded":

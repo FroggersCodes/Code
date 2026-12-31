@@ -38,6 +38,8 @@ extends Resource
 @export var bursts := false
 ## Its two-handed swings shake the ground. Jump over the wave.
 @export var quakes := false
+## The same, but there's a second wave right behind the first.
+@export var quakes_twice := false
 ## How often a swing is one of those, from 0 to 1.
 @export var slams := 0.0
 ## Gets a health bar at the top of the screen, and calls for help when it's half beaten.

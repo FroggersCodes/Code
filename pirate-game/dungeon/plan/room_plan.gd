@@ -133,6 +133,8 @@ func find_door(angle: float) -> Door:
 	if door.way.dot(look_way) < 0.5:
 		return null
 	door.height = _floor(door.at - door.way * 2.0)
+	if not is_dry(door.at - door.way * 2.0):
+		return null
 	for side: float in [-1.0, 1.0]:
 		var corner := door.at + door.way.orthogonal() * side * 2.4
 		if absf(_edge(corner)) > 0.55:

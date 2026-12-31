@@ -28,6 +28,15 @@ func _find(foe: Foe) -> Guardian:
 	return null
 
 
+## The next part of the fight. You get a breather, and so does he.
+func _turn_worse(who: Guardian, words: String) -> void:
+	who.reel(1.6)
+	dungeon.heal(30.0)
+	made_noise.emit("rumble", who.position, 0.65)
+	dungeon.player.shake(0.6)
+	dungeon.say(words, Hud.BAD, 3.5)
+
+
 ## Circles that you have to get out of. One's always where you're heading.
 func _rain(count: int, radius: float, seconds: float, damage: float, falls: bool) -> Array[Vector3]:
 	var spots: Array[Vector3] = []

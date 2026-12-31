@@ -56,7 +56,7 @@ func _fight_on(_delta: float) -> void:
 			foe.speed *= 1.2
 			foe.rest *= 0.6
 		_blade.wind_up *= 0.85
-		dungeon.say("They're getting desperate.", Hud.BAD)
+		_turn_worse(both[0], "They're getting desperate.")
 	dungeon.show_struggle("The Twins", _life / _full)
 
 

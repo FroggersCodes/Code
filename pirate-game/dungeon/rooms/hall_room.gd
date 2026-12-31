@@ -31,7 +31,7 @@ func choose(what: Goal) -> void:
 		Goal.TOTEMS:
 			_waves.append(dungeon.crew.pick(9, plan.depth * 0.85, random)) # they come up in this order
 		Goal.CHAMPION:
-			_invent_champion(NAMES[random.randi() % NAMES.size()], lerpf(0.8, 1.5, plan.depth))
+			_invent_champion(NAMES[random.randi() % NAMES.size()], lerpf(0.65, 1.2, plan.depth))
 	for wave in _waves:
 		cast.append_array(wave)
 

@@ -88,7 +88,7 @@ func _fill() -> void:
 		fire.hide()
 		_bowls.append(fire)
 		add_child(fire)
-		add_child(Spot.make("Light this fire", on_floor(_spots[i], 1.1), _try_to_light.bind(i), 2.0))
+		add_child(Spot.make("Light this fire", on_floor(_spots[i], 1.1), _try_to_light.bind(i), 2.4))
 		if i in wanted:
 			var pip := Props.glowing(Kit.mesh(&"pip", _draw_pip), Color("ff7a3c"))
 			var on_map := _spots[i].normalized() * ON_TABLE
@@ -98,7 +98,7 @@ func _fill() -> void:
 	var mark := Props.glowing(Kit.mesh(&"door_mark", _draw_door_mark), Color("ffd34d"))
 	mark.transform = table * Transform3D(Basis(Vector3.UP, atan2(door.x, door.y)), Vector3(door.x * 0.65, 1.0, door.y * 0.65))
 	add_child(mark)
-	add_child(Spot.make("Look at the map", on_floor(Vector2.ZERO, 1.0), _explain, 1.9))
+	add_child(Spot.make("Look at the map", on_floor(Vector2.ZERO, 1.0), _explain, 2.3))
 
 
 func _explain() -> void:

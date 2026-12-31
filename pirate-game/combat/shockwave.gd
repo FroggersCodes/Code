@@ -5,6 +5,8 @@ extends MeshInstance3D
 signal caught_you(where: Vector3)
 
 const SPEED := 9.5 # metres a second
+const GATHER := 0.32 # seconds before it runs, so jumping when the hammer lands is always soon enough
+const START := 0.6 # how big it is by then
 const SIDES := 64
 const SHADER := preload("res://combat/shockwave.gdshader")
 
@@ -13,7 +15,8 @@ static var _paint: ShaderMaterial
 
 var reach := 15.0
 
-var _grown := 0.6
+var _wait := GATHER
+var _grown := START
 var _player: Player
 var _has_hit := false
 
@@ -63,6 +66,10 @@ static func _draw() -> ArrayMesh:
 
 
 func _process(delta: float) -> void:
+	if _wait > 0.0:
+		_wait -= delta
+		_show()
+		return
 	var before := _grown
 	_grown += SPEED * delta
 	_show()
@@ -76,5 +83,11 @@ func _process(delta: float) -> void:
 
 
 func _show() -> void:
-	set_instance_shader_parameter("grown", _grown)
-	set_instance_shader_parameter("left", smoothstep(reach, reach * 0.7, _grown))
+	var ready_now := 1.0 - maxf(_wait, 0.0) / GATHER
+	set_instance_shader_parameter("grown", _grown * lerpf(0.25, 1.0, ready_now))
+	set_instance_shader_parameter("left", smoothstep(reach, reach * 0.7, _grown) * ready_now)
+
+
+## Seconds until it gets to somewhere this far from the middle. Less than 0 once it's gone past.
+func seconds_to(away: float) -> float:
+	return maxf(_wait, 0.0) + (away - _grown) / SPEED
