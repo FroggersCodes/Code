@@ -1,297 +1,325 @@
 @tool
 class_name Person
 extends Node3D
-## A person or a skeleton, built in code. They face -Z. Set `pose` to change what they're
-## doing. The same look_seed always gives the same face and clothes.
+## A person or a skeleton. They face -Z. Set `pose` to change what they're doing. The same
+## look_seed always gives the same face and clothes.
 
 signal struck # their hammer came down
 
-enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, CASTAWAY, SKELETON }
+const Kind := Outfit.Kind
+const Item := Outfit.Item
 enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT }
 
-const SKINS: Array[Color] = [Color("f0c8a0"), Color("dba571"), Color("b97f4f"), Color("8a5a36"), Color("5f3d26")]
-const HAIRS: Array[Color] = [Color("2a1f1a"), Color("4d3322"), Color("7a4a22"), Color("a8642c"), Color("c9a45c"), Color("9a9690")]
-const CLOTHS: Array[Color] = [Color("a94438"), Color("3f7ea6"), Color("e3d6b8"), Color("5d8a5a"), Color("c98a3a"), Color("6a5a86"), Color("7a6a58")]
-const TROUSERS: Array[Color] = [Color("4a4038"), Color("5c4a35"), Color("38424f"), Color("6b5b48")]
-const LEATHER := Color("3a2a1f")
-const BONE := Color("ddd8c0")
-const GHOST := Color("5dffb0")
-const DARK := Color("1c1a18")
+const Joint := Figure.Joint
+const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
+const SEE := 170.0 # metres
+const MOVE := 110.0
+const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7} # how many different ones there are, so they can share
 
 @export var kind := Kind.VILLAGER
 @export var look_seed := 1
 @export var pose := Pose.STAND
+## Only for skeletons: 1 is a deckhand and 5 is a captain.
+@export_range(1, 5) var rank := 1
+@export var holding := Item.NONE
 ## Metres per second, so the legs move at the right rate.
 var pace := 1.3
 ## Turns their head towards this place while `is_watching` is true.
 var watching := Vector3.ZERO
 var is_watching := false
+var is_talking := false
 
+var figure := Figure.new()
+
+var _skin := MeshInstance3D.new()
 var _random := RandomNumberGenerator.new()
 var _time := 0.0
 var _stride := 0.0
 var _beat := 0.0
-var _is_near := true
+var _away := 0.0 # metres from the camera
 var _next_look := 0.0
 var _glance := 0.0
-var _torso: Node3D
-var _head: Node3D
-var _arms: Array[Node3D] = [] # left, right
-var _legs: Array[Node3D] = []
+var _head_turn := Vector2.ZERO # up, and round
+var _waited := 0.0 # seconds since they last moved
 
-var _skin := Color.WHITE
-var _hair := Color.WHITE
-var _shirt := Color.WHITE
-var _trousers := Color.WHITE
-var _skirt := false
+# Drawing someone takes a while, so it happens on another thread. It's one person at a time,
+# whoever's closest first: Godot can get stuck when you quit if there's a queue of tasks left.
+# People who look the same share a mesh.
+static var _meshes: Dictionary[int, ArrayMesh] = {}
+static var _orders: Dictionary[int, Order] = {}
+static var _next := 0 # which one is being drawn
+static var _task := -1
+
+
+## Somebody who needs drawing.
+class Order:
+	var kind: Kind
+	var look_seed: int
+	var rank: int
+	var holding: Item
+	var away := 0.0 # metres from the camera
+	var result: SurfaceTool
+
+	func draw() -> void:
+		result = Person._draw(kind, look_seed, rank, holding)
 
 
 static func make(of_kind: Kind, with_seed: int, starting_pose := Pose.STAND) -> Person:
 	var person := Person.new()
 	person.kind = of_kind
-	person.look_seed = with_seed
+	person.look_seed = with_seed % LOOKS.get(of_kind, 1000000)
 	person.pose = starting_pose
+	if of_kind in [Kind.SHIPWRIGHT, Kind.SMITH]:
+		person.holding = Item.HAMMER
 	return person
+
+
+## Gets somebody drawn who'll be needed soon. `away` is how many metres from you they'll be.
+static func prepare(of_kind: Kind, with_seed: int, of_rank := 1, item := Item.NONE, away := 0.0) -> void:
+	var key := hash([of_kind, with_seed, of_rank, item])
+	if _meshes.has(key):
+		return
+	if not _orders.has(key):
+		var order := Order.new()
+		order.kind = of_kind
+		order.look_seed = with_seed
+		order.rank = of_rank
+		order.holding = item
+		_orders[key] = order
+	_orders[key].away = away
+
+
+## Collects whoever has just been drawn, and starts on the next one.
+static func _keep_drawing() -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_meshes[_next] = _orders[_next].result.commit()
+		_orders.erase(_next)
+		return
+	var closest := INF
+	for key in _orders:
+		if _orders[key].away < closest:
+			closest = _orders[key].away
+			_next = key
+	if closest < INF:
+		_task = WorkerThreadPool.add_task(_orders[_next].draw)
+
+
+static func _draw(of_kind: Kind, with_seed: int, of_rank: int, item: Item) -> SurfaceTool:
+	var model := MeshMaker.new(with_seed)
+	if of_kind == Kind.SKELETON:
+		SkeletonMaker.draw(model, with_seed, of_rank, item)
+	else:
+		BodyMaker.draw(model, Outfit.new(of_kind, with_seed), item)
+	return model.prepare()
 
 
 func _ready() -> void:
 	_random.seed = look_seed * 7919
 	_time = _random.randf() * 10.0
-	_skin = SKINS[_random.randi() % SKINS.size()]
-	_hair = HAIRS[_random.randi() % HAIRS.size()]
-	_shirt = CLOTHS[_random.randi() % CLOTHS.size()]
-	_trousers = TROUSERS[_random.randi() % TROUSERS.size()]
-	_skirt = kind == Kind.VILLAGER and _random.randf() < 0.45
-	if kind == Kind.SKELETON:
-		_skin = BONE
-	scale = Vector3.ONE * _random.randf_range(0.94, 1.05)
-
-	_torso = _add_part(self, "Torso", Vector3(0.0, 0.86, 0.0), _draw_torso)
-	_head = _add_part(_torso, "Head", Vector3(0.0, 0.54, 0.0), _draw_head)
-	for side: float in [-1.0, 1.0]:
-		_arms.append(_add_part(_torso, "Arm", Vector3(0.235 * side, 0.46, 0.0), _draw_arm))
-		_legs.append(_add_part(self, "Leg", Vector3(0.095 * side, 0.86, 0.0), _draw_leg))
+	scale = Vector3.ONE * (_random.randf_range(0.96, 1.05) if kind == Kind.SKELETON else Outfit.new(kind, look_seed).tall)
+	if rank >= 5:
+		scale *= 1.14
+	add_child(figure)
+	_skin.visibility_range_end = SEE
+	_skin.extra_cull_margin = 0.6
+	figure.add_child(_skin)
 	_animate(10.0)
 
 
 func _process(delta: float) -> void:
+	if not _orders.is_empty():
+		_keep_drawing()
 	_time += delta
+	_waited += delta
 	_next_look -= delta
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
 	if _next_look <= 0.0:
-		_next_look = _random.randf_range(0.6, 1.0)
-		var camera := get_viewport().get_camera_3d()
-		_is_near = camera == null or camera.global_position.distance_to(global_position) < 110.0
+		_next_look = _random.randf_range(0.5, 0.9)
+		_away = camera.global_position.distance_to(global_position)
 		if _random.randf() < 0.3:
 			_glance = _random.randf_range(-0.7, 0.7)
-	if _is_near:
-		_animate(delta)
+		if _skin.mesh == null and _away < SEE:
+			_get_dressed()
+	if _away > MOVE or _skin.mesh == null:
+		return
+	# Moving less often looks the same from far away, or when nobody can see them.
+	var is_seen := _away < 8.0 or camera.is_position_in_frustum(global_position + Vector3.UP)
+	if _waited >= (_away * 0.0009 if is_seen else 0.3):
+		_animate(_waited)
+		_waited = 0.0
+
+
+## Puts their body on if it's ready, or asks for it.
+func _get_dressed() -> void:
+	var key := hash([kind, look_seed, rank, holding])
+	if _meshes.has(key):
+		_skin.mesh = _meshes[key]
+		_skin.skeleton = NodePath("..")
+		return
+	prepare(kind, look_seed, rank, holding, _away)
+	_next_look = 0.05
+
+
+## Makes their body right now. Normally it happens by itself when you get close.
+func build() -> void:
+	var key := hash([kind, look_seed, rank, holding])
+	if not _meshes.has(key):
+		_meshes[key] = _draw(kind, look_seed, rank, holding).commit()
+	_get_dressed()
 
 
 # --- Moving ---------------------------------------------------------------------------
 
 func _animate(delta: float) -> void:
-	# Positive x swings a limb forwards. Positive z swings the right arm outwards.
-	var left_arm := Vector3(0.06 + 0.03 * sin(_time * 1.7), 0.0, -0.09)
-	var right_arm := Vector3(0.06 + 0.03 * sin(_time * 1.7 + 1.0), 0.0, 0.09)
-	var left_leg := 0.0
-	var right_leg := 0.0
-	var lean := 0.0
-	var height := 0.006 * sin(_time * 1.9)
+	figure.relax()
+	var quickness := 10.0
 	match pose:
+		Pose.STAND: _stand()
 		Pose.WALK:
-			_stride += delta * pace * 3.6
-			var swing := sin(_stride) * clampf(pace * 0.45, 0.2, 0.75)
-			left_leg = swing
-			right_leg = -swing
-			left_arm.x = -swing * 0.8
-			right_arm.x = swing * 0.8
-			lean = -0.05
-			height = 0.03 * absf(cos(_stride))
-		Pose.HAMMER:
-			var beat := fmod(_time * 1.1, 1.0)
-			if beat < _beat:
-				struck.emit()
-			_beat = beat
-			right_arm = Vector3(lerpf(0.9, 2.5, smoothstep(0.0, 0.7, beat)) if beat < 0.75 else lerpf(2.5, 0.9, (beat - 0.75) * 4.0), 0.0, 0.1)
-			left_arm = Vector3(0.8, 0.0, 0.15)
-			lean = -0.22
-		Pose.STEER:
-			var turn := 0.12 * sin(_time * 0.9)
-			left_arm = Vector3(1.35 + turn, 0.0, 0.18)
-			right_arm = Vector3(1.35 - turn, 0.0, -0.18)
-		Pose.HAUL:
-			var pull := sin(_time * 2.2)
-			left_arm = Vector3(1.5 + 0.35 * pull, 0.0, 0.2)
-			right_arm = Vector3(1.5 - 0.35 * pull, 0.0, -0.2)
-			lean = 0.1 + 0.08 * pull
+			_walk(delta)
+			quickness = 18.0
+		Pose.HAMMER: _hammer()
+		Pose.STEER: _steer()
+		Pose.HAUL: _haul()
 		Pose.WAVE:
-			right_arm = Vector3(0.0, 0.0, 2.65 + 0.28 * sin(_time * 9.0))
-		Pose.CHEER:
-			left_arm = Vector3(0.0, 0.0, -2.7 - 0.2 * sin(_time * 10.0))
-			right_arm = Vector3(0.0, 0.0, 2.7 + 0.2 * sin(_time * 10.0))
-			height = 0.16 * absf(sin(_time * 5.5))
-		Pose.SIT:
-			left_leg = 1.45
-			right_leg = 1.35
-			left_arm.x = 0.7
-			right_arm.x = 0.7
-			height = -0.52
+			_stand()
+			figure.reach(true, Vector3(0.44 + 0.15 * sin(_time * 7.5), 1.93, -0.12), Vector3(1.0, -0.3, 0.1))
+		Pose.CHEER: _cheer()
+		Pose.SIT: _sit()
+	figure.settle(1.0 - exp(-quickness * delta))
+	_look_around(delta)
 
-	var blend := 1.0 - exp(-10.0 * delta)
-	if pose == Pose.WALK:
-		blend = 1.0
-	_arms[0].rotation = _arms[0].rotation.lerp(left_arm, blend)
-	_arms[1].rotation = _arms[1].rotation.lerp(right_arm, blend)
-	_legs[0].rotation.x = lerpf(_legs[0].rotation.x, left_leg, blend)
-	_legs[1].rotation.x = lerpf(_legs[1].rotation.x, right_leg, blend)
+
+func _stand() -> void:
+	var sway := sin(_time * 0.8)
+	var breath := sin(_time * 1.8)
+	var slouch := 0.16 if kind == Kind.SKELETON else 0.0
+	figure.bend(Joint.HIPS, 0.0, 0.04 * sway, 0.018 * sway)
+	figure.bend(Joint.CHEST, -0.02 - slouch + 0.014 * breath, 0.0, -0.03 * sway)
+	figure.move_hips(Vector3(0.016 * sway, 0.0, 0.0))
+	figure.bend(Joint.LEG_L, 0.03 + slouch * 0.5, 0.0, -0.05)
+	figure.bend(Joint.LEG_R, -0.01 + slouch * 0.9, 0.0, 0.06)
+	figure.bend(Joint.KNEE_L, -0.06 - slouch)
+	figure.bend(Joint.KNEE_R, -0.04 - slouch * 1.6)
+	figure.flatten_feet()
+	figure.stand_on_feet()
+	figure.bend(Joint.ARM_L, 0.05 + slouch + 0.02 * breath, 0.0, -0.1)
+	figure.bend(Joint.ELBOW_L, 0.2 + slouch)
+	figure.bend(Joint.ARM_R, 0.03 + slouch + 0.02 * breath, 0.0, 0.1)
+	figure.bend(Joint.ELBOW_R, 0.24 + slouch)
+	if is_talking: # with their hands
+		figure.reach(true, Vector3(0.24 + 0.07 * sin(_time * 2.3), 1.13 + 0.09 * sin(_time * 3.4), -0.32), Vector3(0.6, -1.0, 0.2))
+	elif holding != Item.NONE:
+		figure.reach(true, Vector3(0.27, 0.95, -0.2), Vector3(0.4, -0.6, 1.0))
+
+
+func _walk(delta: float) -> void:
+	# How far the legs swing depends on the pace, and how fast depends on both, so that feet
+	# don't slide along the ground.
+	var swing := clampf(0.25 + pace * 0.12, 0.25, 0.7)
+	_stride = fposmod(_stride + delta * TAU * pace / (3.68 * sin(swing)), TAU)
+	var run := smoothstep(2.0, 4.0, pace)
 	for i in 2:
-		_legs[i].position.y = 0.86 + minf(height, 0.0) + (height if pose == Pose.CHEER else 0.0)
-	_torso.rotation.x = lerpf(_torso.rotation.x, lean, blend)
-	_torso.position.y = 0.86 + height
-
-	var turn_head := _glance
-	var nod := 0.0
-	if is_watching:
-		var to := to_local(watching) - Vector3(0.0, 1.5, 0.0)
-		turn_head = clampf(atan2(-to.x, -to.z), -1.2, 1.2)
-		nod = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.5, 0.5)
-	_head.rotation.y = lerp_angle(_head.rotation.y, turn_head, 1.0 - exp(-4.0 * delta))
-	_head.rotation.x = lerpf(_head.rotation.x, nod - lean, 1.0 - exp(-4.0 * delta))
-
-
-# --- Building -------------------------------------------------------------------------
-
-func _add_part(parent: Node3D, part_name: String, where: Vector3, draw: Callable) -> Node3D:
-	var shape := LowPoly.new(look_seed)
-	draw.call(shape)
-	var part := shape.add_to(parent, part_name)
-	part.position = where
-	part.visibility_range_end = 170.0
-	return part
+		var turn := _stride + i * PI
+		var leg := Joint.LEG_L if i == 0 else Joint.LEG_R
+		figure.bend(leg, swing * sin(turn) + 0.08 + 0.12 * run, 0.0, -0.03 if i == 0 else 0.03)
+		figure.bend(leg + 1, -0.12 - 0.1 * run - (0.85 + 0.6 * run) * pow(maxf(cos(turn - 0.25), 0.0), 1.4))
+	var beat := sin(_stride)
+	figure.bend(Joint.HIPS, -0.03 - 0.1 * run, 0.09 * beat, 0.03 * cos(_stride))
+	figure.bend(Joint.CHEST, -0.04 - 0.09 * run - (0.12 if kind == Kind.SKELETON else 0.0), -0.2 * beat, -0.03 * cos(_stride))
+	figure.flatten_feet(0.8)
+	figure.stand_on_feet(0.05 * run * absf(cos(_stride)))
+	var arms := swing * (0.85 + 0.3 * run)
+	figure.bend(Joint.ARM_L, -arms * beat, 0.0, -0.1)
+	figure.bend(Joint.ELBOW_L, 0.28 + 1.0 * run + 0.25 * maxf(-beat, 0.0))
+	if holding == Item.NONE:
+		figure.bend(Joint.ARM_R, arms * beat, 0.0, 0.1)
+		figure.bend(Joint.ELBOW_R, 0.28 + 1.0 * run + 0.25 * maxf(beat, 0.0))
+	else:
+		figure.reach(true, Vector3(0.27, 0.98 + 0.03 * beat, -0.2 + 0.08 * beat), Vector3(0.4, -0.6, 1.0))
 
 
-func _draw_torso(shape: LowPoly) -> void:
-	shape.place = Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.66)), Vector3.ZERO)
-	if kind == Kind.SKELETON:
-		shape.ball(Vector3(0.0, 0.0, 0.0), Vector3(0.3, 0.13, 0.26), BONE, 6)
-		shape.spar(Vector3(0.0, 0.0, 0.05), Vector3(0.0, 0.52, 0.05), 0.035, 0.03, BONE, 5)
-		for i in 4:
-			var y := 0.2 + i * 0.075
-			shape.spar(Vector3(0.0, y, 0.0), Vector3(0.0, y + 0.04, 0.0), 0.12 + 0.016 * i, 0.13 + 0.016 * i, BONE.darkened(0.04 * (i % 2)), 8)
-		shape.spar(Vector3(-0.22, 0.48, 0.0), Vector3(0.22, 0.48, 0.0), 0.035, 0.035, BONE, 5)
-		if _random.randf() < 0.6: # what's left of a waistcoat
-			var rag := Color("4a2f35") if _random.randf() < 0.5 else Color("2f3a45")
-			for side: float in [-1.0, 1.0]:
-				shape.box(Vector3(0.13 * side, 0.3, 0.02), Vector3(0.1, 0.36, 0.38), rag)
-		return
-	shape.spar(Vector3.ZERO, Vector3(0.0, 0.5, 0.0), 0.165, 0.205, _shirt, 8)
-	shape.spar(Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.56, 0.0), 0.2, 0.09, _shirt, 8)
-	shape.spar(Vector3(0.0, -0.03, 0.0), Vector3(0.0, 0.05, 0.0), 0.185, 0.185, LEATHER, 8)
-	shape.box(Vector3(0.0, 0.01, -0.18), Vector3(0.07, 0.06, 0.03), Color("d9a441"))
-	if _skirt:
-		shape.spar(Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.6, 0.0), 0.175, 0.31, _trousers.lerp(_shirt, 0.5), 9)
-	match kind:
-		Kind.TRADER:
-			shape.box(Vector3(0.0, 0.08, -0.19), Vector3(0.28, 0.66, 0.04), Color("e8dcc0"))
-		Kind.MAP_SELLER:
-			shape.spar(Vector3(0.0, 0.52, 0.0), Vector3(0.0, -0.7, 0.0), 0.23, 0.34, Color("5b3f74"), 9)
-		Kind.SHIPWRIGHT:
-			shape.box(Vector3(0.0, 0.12, -0.19), Vector3(0.27, 0.62, 0.04), Color("6b4a30"))
-		Kind.SAILOR:
-			if _random.randf() < 0.6:
-				var vest := Color("2f3a45") if _random.randf() < 0.5 else Color("5a2f2a")
-				for side: float in [-1.0, 1.0]:
-					shape.box(Vector3(0.135 * side, 0.27, 0.0), Vector3(0.13, 0.46, 0.43), vest)
+func _hammer() -> void:
+	var beat := fmod(_time * 1.1, 1.0)
+	if beat < _beat:
+		struck.emit()
+	_beat = beat
+	var up := smoothstep(0.0, 0.7, beat) if beat < 0.75 else 1.0 - (beat - 0.75) * 4.0
+	figure.bend(Joint.HIPS, -0.08)
+	figure.bend(Joint.CHEST, -0.2 + 0.1 * up, 0.14 * up)
+	figure.bend(Joint.LEG_L, 0.32, 0.0, -0.06)
+	figure.bend(Joint.LEG_R, -0.1, 0.0, 0.08)
+	figure.bend(Joint.KNEE_L, -0.35)
+	figure.bend(Joint.KNEE_R, -0.12)
+	figure.flatten_feet()
+	figure.stand_on_feet()
+	figure.reach(true, Vector3(0.13, 1.02, -0.46).lerp(Vector3(0.3, 1.6, -0.16), up), Vector3(1.0, -0.6, 0.5))
+	figure.reach(false, Vector3(-0.13, 1.0, -0.42), Vector3(0.8, -0.8, 0.3))
 
 
-func _draw_head(shape: LowPoly) -> void:
-	if kind == Kind.SKELETON:
-		shape.ball(Vector3(0.0, 0.2, 0.0), Vector3(0.28, 0.28, 0.3), BONE, 8)
-		shape.box(Vector3(0.0, 0.07, -0.05), Vector3(0.17, 0.09, 0.17), BONE.darkened(0.06))
-		for side: float in [-1.0, 1.0]:
-			shape.box(Vector3(0.062 * side, 0.19, -0.125), Vector3(0.075, 0.08, 0.05), DARK)
-			shape.glow = 1.0
-			shape.box(Vector3(0.062 * side, 0.19, -0.14), Vector3(0.036, 0.036, 0.04), GHOST)
-			shape.glow = 0.0
-		shape.box(Vector3(0.0, 0.125, -0.145), Vector3(0.03, 0.05, 0.02), DARK)
-		match _random.randi() % 3:
-			0: _draw_bandana(shape, Color("7a2a2a"))
-			1: _draw_tricorn(shape, Color("26282c"))
-		return
-
-	shape.spar(Vector3(0.0, -0.02, 0.0), Vector3(0.0, 0.08, 0.0), 0.06, 0.06, _skin, 6)
-	shape.ball(Vector3(0.0, 0.19, 0.0), Vector3(0.27, 0.32, 0.29), _skin, 8)
-	shape.ball(Vector3(0.0, 0.17, -0.15), Vector3(0.06, 0.08, 0.08), _skin.darkened(0.08), 5)
+## Hands on a ship's wheel in front of them.
+func _steer() -> void:
+	_stand()
+	var turn := 0.25 * sin(_time * 0.7)
 	for side: float in [-1.0, 1.0]:
-		shape.box(Vector3(0.058 * side, 0.215, -0.132), Vector3(0.03, 0.042, 0.02), DARK)
-		shape.box(Vector3(0.058 * side, 0.252, -0.13), Vector3(0.055, 0.016, 0.02), _hair)
-	if not _skirt and (kind == Kind.CASTAWAY or _random.randf() < 0.45):
-		var long := 0.34 if kind == Kind.CASTAWAY else 0.2
-		shape.ball(Vector3(0.0, 0.1 - long * 0.2, -0.075), Vector3(0.23, long, 0.17), _hair, 7, 0.06)
-	shape.ball(Vector3(0.0, 0.245, 0.045), Vector3(0.31, 0.29, 0.29), _hair, 8, 0.03)
-	if _skirt:
-		shape.ball(Vector3(0.0, 0.1, 0.12), Vector3(0.27, 0.36, 0.15), _hair, 7, 0.04)
-
-	match kind:
-		Kind.SAILOR:
-			if _random.randf() < 0.75:
-				_draw_bandana(shape, CLOTHS[_random.randi() % CLOTHS.size()])
-		Kind.TRADER: _draw_straw_hat(shape)
-		Kind.SHIPWRIGHT: _draw_bandana(shape, Color("3d5a70"))
-		Kind.MAP_SELLER:
-			shape.ball(Vector3(0.0, 0.2, 0.07), Vector3(0.37, 0.44, 0.33), Color("5b3f74"), 8)
-		Kind.VILLAGER:
-			var luck := _random.randf()
-			if luck < 0.3:
-				_draw_straw_hat(shape)
-			elif luck < 0.45:
-				_draw_bandana(shape, CLOTHS[_random.randi() % CLOTHS.size()])
+		var angle := 1.0 * side + turn
+		var spot := Vector3(sin(angle) * WHEEL.x, WHEEL.y + cos(angle) * WHEEL.x, WHEEL.z)
+		figure.reach(side > 0.0, spot / scale.y, Vector3(0.7, -1.0, 0.2))
 
 
-func _draw_bandana(shape: LowPoly, color: Color) -> void:
-	shape.ball(Vector3(0.0, 0.28, 0.01), Vector3(0.32, 0.23, 0.33), color, 8)
-	shape.box(Vector3(0.0, 0.22, 0.17), Vector3(0.07, 0.14, 0.05), color.darkened(0.12))
+func _haul() -> void:
+	var pull := sin(_time * 2.2)
+	figure.bend(Joint.HIPS, 0.06 + 0.05 * pull)
+	figure.bend(Joint.CHEST, 0.05 + 0.09 * pull, 0.14 * pull)
+	figure.bend(Joint.LEG_L, 0.3, 0.0, -0.08)
+	figure.bend(Joint.LEG_R, -0.22, 0.0, 0.1)
+	figure.bend(Joint.KNEE_L, -0.42 + 0.1 * pull)
+	figure.bend(Joint.KNEE_R, -0.14)
+	figure.flatten_feet()
+	figure.stand_on_feet()
+	figure.reach(true, Vector3(0.05, 1.42 + 0.2 * pull, -0.42), Vector3(1.0, -0.7, 0.2))
+	figure.reach(false, Vector3(-0.01, 1.2 - 0.2 * pull, -0.4), Vector3(1.0, -0.7, 0.2))
 
 
-func _draw_straw_hat(shape: LowPoly) -> void:
-	const STRAW := Color("d9bd74")
-	shape.spar(Vector3(0.0, 0.295, 0.0), Vector3(0.0, 0.32, 0.0), 0.29, 0.27, STRAW, 10)
-	shape.spar(Vector3(0.0, 0.31, 0.0), Vector3(0.0, 0.43, 0.0), 0.155, 0.12, STRAW.lightened(0.06), 9)
+func _cheer() -> void:
+	var hop := absf(sin(_time * 5.5))
+	_stand()
+	for leg: int in [Joint.LEG_L, Joint.LEG_R]:
+		figure.bend(leg, 0.45 * (1.0 - hop), 0.0, -0.07 if leg == Joint.LEG_L else 0.07)
+		figure.bend(leg + 1, -0.85 * (1.0 - hop))
+	figure.flatten_feet(1.0 - 0.5 * hop)
+	figure.stand_on_feet(0.18 * hop)
+	for right: bool in [false, true]:
+		var side := 1.0 if right else -1.0
+		figure.reach(right, Vector3(0.3 * side, 1.86 + 0.16 * hop, -0.08 + 0.06 * sin(_time * 11.0 + side)), Vector3(1.0, -0.4, 0.2))
 
 
-func _draw_tricorn(shape: LowPoly, color: Color) -> void:
-	shape.ball(Vector3(0.0, 0.32, 0.0), Vector3(0.3, 0.2, 0.32), color, 8)
-	for i in 3: # three turned-up brims
-		var turn := Basis(Vector3.UP, TAU * i / 3.0 + PI)
-		shape.quad(turn * Vector3(-0.21, 0.27, 0.1), turn * Vector3(0.21, 0.27, 0.1), turn * Vector3(0.15, 0.4, 0.2), turn * Vector3(-0.15, 0.4, 0.2),
-				color.lightened(0.05), turn * Vector3.BACK)
+func _sit() -> void:
+	var breath := sin(_time * 1.8)
+	figure.move_hips(Vector3(0.0, -0.47, 0.06))
+	figure.bend(Joint.HIPS, 0.1)
+	figure.bend(Joint.CHEST, -0.32 + 0.015 * breath)
+	for side: float in [-1.0, 1.0]:
+		var leg := Joint.LEG_R if side > 0.0 else Joint.LEG_L
+		figure.bend(leg, 1.48 + 0.06 * side, 0.0, 0.16 * side)
+		figure.bend(leg + 1, -1.62)
+		figure.reach(side > 0.0, Vector3(0.13 * side, 0.52, -0.36), Vector3(1.0, -0.6, 0.2))
+	figure.flatten_feet()
 
 
-func _draw_arm(shape: LowPoly) -> void:
-	if kind == Kind.SKELETON:
-		shape.spar(Vector3.ZERO, Vector3(0.0, -0.26, 0.0), 0.028, 0.024, BONE, 5)
-		shape.spar(Vector3(0.0, -0.26, 0.0), Vector3(0.0, -0.5, -0.02), 0.026, 0.02, BONE, 5)
-		shape.ball(Vector3(0.0, -0.54, -0.02), Vector3(0.08, 0.1, 0.07), BONE, 5)
-		return
-	var sleeve := Color("5b3f74") if kind == Kind.MAP_SELLER else _shirt
-	shape.spar(Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.3, 0.0), 0.072, 0.06, sleeve, 6)
-	shape.spar(Vector3(0.0, -0.28, 0.0), Vector3(0.0, -0.5, -0.02), 0.046, 0.04, _skin, 6)
-	shape.ball(Vector3(0.0, -0.54, -0.02), Vector3(0.095, 0.11, 0.09), _skin, 5)
-	if kind == Kind.SHIPWRIGHT and _arms.size() == 1: # a hammer in the right hand
-		shape.spar(Vector3(0.0, -0.56, 0.1), Vector3(0.0, -0.56, -0.3), 0.016, 0.016, Color("93704a"), 5)
-		shape.box(Vector3(0.0, -0.56, -0.3), Vector3(0.06, 0.16, 0.07), Color("5a5f66"))
-
-
-func _draw_leg(shape: LowPoly) -> void:
-	if kind == Kind.SKELETON:
-		shape.spar(Vector3.ZERO, Vector3(0.0, -0.42, 0.0), 0.034, 0.028, BONE, 5)
-		shape.spar(Vector3(0.0, -0.42, 0.0), Vector3(0.0, -0.82, 0.0), 0.03, 0.024, BONE, 5)
-		shape.box(Vector3(0.0, -0.83, -0.05), Vector3(0.08, 0.06, 0.22), BONE)
-		return
-	shape.spar(Vector3.ZERO, Vector3(0.0, -0.52, 0.0), 0.098, 0.075, _trousers, 6)
-	if kind == Kind.CASTAWAY:
-		shape.spar(Vector3(0.0, -0.5, 0.0), Vector3(0.0, -0.82, 0.0), 0.05, 0.042, _skin, 6)
-		shape.box(Vector3(0.0, -0.825, -0.05), Vector3(0.1, 0.07, 0.23), _skin)
-		return
-	shape.spar(Vector3(0.0, -0.46, 0.0), Vector3(0.0, -0.8, 0.0), 0.088, 0.075, LEATHER, 6)
-	shape.box(Vector3(0.0, -0.81, -0.045), Vector3(0.13, 0.1, 0.25), LEATHER)
+func _look_around(delta: float) -> void:
+	var to := Vector2(0.0, _glance)
+	if is_watching:
+		var place := to_local(watching) - Vector3(0.0, 1.62, 0.0)
+		to = Vector2(clampf(atan2(place.y, Vector2(place.x, place.z).length()), -0.5, 0.5), clampf(atan2(-place.x, -place.z), -1.15, 1.15))
+	_head_turn = _head_turn.lerp(to, 1.0 - exp(-4.0 * delta))
+	var body := figure.lean() # so they keep looking ahead when they lean
+	figure.turn(Joint.HEAD, Quaternion.from_euler(Vector3(_head_turn.x - body, _head_turn.y, 0.0)))
+	if kind == Kind.SKELETON: # teeth chattering
+		figure.turn(Joint.JAW, Quaternion(Vector3.RIGHT, -0.06 - 0.16 * maxf(sin(_time * 2.1 + look_seed), 0.0) * absf(sin(_time * 17.0))))

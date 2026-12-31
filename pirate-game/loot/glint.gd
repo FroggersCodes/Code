@@ -14,11 +14,11 @@ static func make(where: Vector3) -> Glint:
 
 
 func _ready() -> void:
-	var star := LowPoly.new()
+	var star := MeshMaker.new()
 	for i in 4:
 		var out := Vector3.UP.rotated(Vector3.BACK, i * PI * 0.5)
 		var side := out.cross(Vector3.BACK) * 0.09
-		star.triangle(side, -side, out, Color.WHITE, Vector3.BACK)
+		star.triangle(side, -side, out, Vector3.BACK)
 	mesh = star.build()
 	var shine := StandardMaterial3D.new()
 	shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

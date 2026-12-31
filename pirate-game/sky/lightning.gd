@@ -29,7 +29,7 @@ func update(delta: float) -> void:
 func strike(eye: Vector3) -> void:
 	var away := randf_range(280.0, 900.0)
 	position = Vector3(eye.x, 0.0, eye.z) + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * away
-	var bolt := LowPoly.new(randi())
+	var bolt := MeshMaker.new(randi())
 	_draw_fork(bolt, Vector3(0.0, 230.0, 0.0), 230.0, 2.2, 2)
 	mesh = bolt.build()
 	_shown = 0.2
@@ -38,14 +38,14 @@ func strike(eye: Vector3) -> void:
 
 
 ## A jagged line down from a point. Smaller forks split off it.
-func _draw_fork(bolt: LowPoly, from: Vector3, length: float, width: float, forks: int) -> void:
+func _draw_fork(bolt: MeshMaker, from: Vector3, length: float, width: float, forks: int) -> void:
 	var steps := 8
 	var lean := Vector3(randf_range(-0.35, 0.35), -1.0, randf_range(-0.35, 0.35))
 	for i in steps:
 		var jag := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * length * 0.045
 		var to := from + lean * length / steps + jag
 		var thick := width * (1.0 - 0.6 * i / steps)
-		bolt.spar(from, to, thick, thick * 0.9, Color.WHITE, 4)
+		bolt.spar(from, to, thick, thick * 0.9, 5)
 		if forks > 0 and i in [2, 4]:
 			_draw_fork(bolt, to, length * 0.38, width * 0.5, forks - 1)
 		from = to

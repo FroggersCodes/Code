@@ -25,6 +25,14 @@ var light := 1.0
 ## For shade that changes across a part: a function that takes a point and returns how much
 ## light it gets. Leave it empty to light the whole part the same.
 var shade_by := Callable()
+## For colour that changes across a part: a function that takes a point and returns a colour to
+## multiply the paint by.
+var paint_by := Callable()
+## For models with joints: which bone moves the next parts. -1 is for models without any.
+var bone := -1
+## For parts that stretch over a joint: a function that takes a point and returns two bones, and
+## how much the second one moves it, packed in a Vector3.
+var bones_by := Callable()
 ## Makes the texture bigger or smaller.
 var grain := 1.0
 ## Which way the grain runs. Leave it at zero to follow the longest side.
@@ -38,6 +46,8 @@ var _normals := PackedVector3Array()
 var _uvs := PackedVector2Array()
 var _colors := PackedColorArray()
 var _extras := PackedFloat32Array() # surface, sway and glow, packed into one number for every corner
+var _bones := PackedInt32Array() # four of these for every corner, if the model has joints
+var _weights := PackedFloat32Array()
 
 
 func _init(random_seed := 1) -> void:
@@ -57,8 +67,12 @@ func use(surface: int, color: Color) -> MeshMaker:
 ## Turns everything so far into a mesh. Pass a mesh to add this to it as another surface.
 func build(into: ArrayMesh = null, material: Material = SOLID) -> ArrayMesh:
 	var mesh := into if into else ArrayMesh.new()
-	if _points.is_empty():
-		return mesh
+	return mesh if _points.is_empty() else prepare(material).commit(mesh)
+
+
+## Does the slow part of build(). Unlike the rest, this can run on another thread. Call commit()
+## on the result to get the mesh, back on the main thread.
+func prepare(material: Material = SOLID) -> SurfaceTool:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -66,11 +80,14 @@ func build(into: ArrayMesh = null, material: Material = SOLID) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_CUSTOM0] = _extras
+	if _bones:
+		arrays[Mesh.ARRAY_BONES] = _bones
+		arrays[Mesh.ARRAY_WEIGHTS] = _weights
 	var tool := SurfaceTool.new() # shares corners between triangles, which draws faster
 	tool.create_from_arrays(arrays)
 	tool.index()
 	tool.set_material(material)
-	return tool.commit(mesh)
+	return tool
 
 
 ## Builds the mesh and wraps it in a node.
@@ -88,11 +105,16 @@ func add_to(parent: Node3D, part_name: String) -> MeshInstance3D:
 	return instance
 
 
-## Adds a copy of another model. It's much quicker than drawing the same thing twice.
-func stamp(other: MeshMaker, where := Transform3D.IDENTITY) -> void:
+## Adds a copy of another model, which is much quicker than drawing the same thing twice. Its
+## colours get multiplied by `tint`.
+func stamp(other: MeshMaker, where := Transform3D.IDENTITY, tint := Color.WHITE) -> void:
 	where = place * where
 	_append(where, other._points, other._normals, other._uvs)
 	var colors := other._colors
+	if tint != Color.WHITE:
+		colors = colors.duplicate()
+		for i in colors.size():
+			colors[i] *= tint
 	var extras := other._extras
 	if where.basis.determinant() < 0.0:
 		colors = colors.duplicate()
@@ -610,6 +632,9 @@ func _add(points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVe
 	if shade_by.is_valid():
 		for i in points.size():
 			paint[i].a = light * shade_by.call(points[i])
+	if paint_by.is_valid():
+		for i in points.size():
+			paint[i] *= paint_by.call(points[i])
 	_append(place, points, normals, uvs)
 	if place.basis.determinant() < 0.0:
 		paint.reverse()
@@ -632,3 +657,17 @@ func _append(where: Transform3D, points: PackedVector3Array, normals: PackedVect
 	_points.append_array(points)
 	_normals.append_array(normals)
 	_uvs.append_array(uvs)
+	if bones_by.is_valid():
+		for point in points:
+			var pull: Vector3 = bones_by.call(point)
+			_bones.append_array(PackedInt32Array([int(pull.x), int(pull.y), 0, 0]))
+			_weights.append_array(PackedFloat32Array([1.0 - pull.z, pull.z, 0.0, 0.0]))
+	elif bone >= 0:
+		var bones := PackedInt32Array()
+		bones.resize(points.size() * 4)
+		bones.fill(bone)
+		_bones.append_array(bones)
+		var weights := PackedFloat32Array()
+		weights.resize(points.size() * 4)
+		weights.fill(0.25)
+		_weights.append_array(weights)

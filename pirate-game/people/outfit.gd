@@ -1,0 +1,135 @@
+@tool
+class_name Outfit
+extends RefCounted
+## What somebody looks like and wears. Worked out from their job and a number, so the same
+## number always gives the same person.
+
+enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON }
+enum Item { NONE, HAMMER } # what they're holding
+enum Face { BROAD, FINE, OLD }
+enum Hair { SHORT, LONG, TIED, BUN, SHAGGY, BALD }
+enum Beard { NONE, STUBBLE, MOUSTACHE, GOATEE, FULL, LONG }
+enum Hat { NONE, BANDANA, STRAW, TRICORN, HOOD, SCARF }
+enum Legs { BREECHES, TROUSERS, TORN, SKIRT }
+enum Feet { SHOES, BOOTS, BARE }
+enum Over { NONE, VEST, COAT, APRON, ROBE }
+
+const SKINS: Array[Color] = [Color("dfb596"), Color("c89a76"), Color("a3785a"), Color("7b5743"), Color("543b2f")]
+const HAIRS: Array[Color] = [Color("231a16"), Color("44301f"), Color("6e4526"), Color("94592b"), Color("b8924f"), Color("8b867d")]
+const CLOTHS: Array[Color] = [Color("8f4a40"), Color("466c86"), Color("cfc2a4"), Color("5c7a57"), Color("a87c46"), Color("665b78"), Color("77695a")]
+const TROUSERS: Array[Color] = [Color("4b4138"), Color("5d4c39"), Color("3b4550"), Color("6e5f4c")]
+const COATS: Array[Color] = [Color("2f3a48"), Color("5c2f2a"), Color("3f4a33"), Color("54422f")]
+const LINEN := Color("dccfb3")
+
+var face := Face.BROAD
+var skin := Color.WHITE
+var hair := Hair.SHORT
+var hair_color := Color.WHITE
+var beard := Beard.NONE
+var hat := Hat.NONE
+var hat_color := Color.WHITE
+var shirt := Color.WHITE
+var has_shirt := true
+var rolled_sleeves := false
+var legs := Legs.BREECHES
+var legs_color := Color.WHITE
+var feet := Feet.SHOES
+var over := Over.NONE
+var over_color := Color.WHITE
+var sash := Color.TRANSPARENT # no sash, just a belt
+var neckerchief := Color.TRANSPARENT
+var eye_color := Color("4a3324")
+var earring := false
+var stout := 1.0 # how wide they are
+var tall := 1.0
+
+
+func _init(kind: Kind, look_seed: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = look_seed * 7919
+	var pick := func(from: Array[Color]) -> Color: return from[random.randi() % from.size()]
+	face = [Face.BROAD, Face.FINE, Face.BROAD, Face.FINE, Face.OLD][random.randi() % 5]
+	skin = pick.call(SKINS)
+	hair_color = pick.call(HAIRS)
+	if face == Face.OLD:
+		hair_color = hair_color.lerp(Color("b5b0a6"), 0.75)
+	eye_color = [Color("4a3324"), Color("4a3324"), Color("40586b"), Color("51603a")][random.randi() % 4]
+	shirt = LINEN if random.randf() < 0.45 else pick.call(CLOTHS)
+	legs_color = pick.call(TROUSERS)
+	hat_color = pick.call(CLOTHS)
+	tall = random.randf_range(0.94, 1.05)
+	stout = random.randf_range(0.93, 1.1)
+	if face != Face.FINE:
+		beard = [Beard.NONE, Beard.STUBBLE, Beard.FULL, Beard.MOUSTACHE, Beard.GOATEE, Beard.FULL][random.randi() % 6]
+	hair = [Hair.SHORT, Hair.SHORT, Hair.TIED, Hair.SHAGGY, Hair.BALD][random.randi() % 5] if face != Face.FINE else [Hair.LONG, Hair.TIED, Hair.BUN, Hair.LONG, Hair.SHORT][random.randi() % 5]
+	rolled_sleeves = random.randf() < 0.4
+	var luck := random.randf()
+
+	match kind:
+		Kind.SAILOR:
+			hat = Hat.BANDANA if luck < 0.65 else Hat.NONE
+			over = Over.VEST if random.randf() < 0.6 else Over.NONE
+			over_color = pick.call(COATS)
+			sash = pick.call(CLOTHS) if random.randf() < 0.6 else Color.TRANSPARENT
+			neckerchief = pick.call(CLOTHS) if random.randf() < 0.5 else Color.TRANSPARENT
+			feet = Feet.BARE if random.randf() < 0.35 else Feet.SHOES
+			earring = random.randf() < 0.5
+		Kind.VILLAGER:
+			if face == Face.FINE and random.randf() < 0.75 or face == Face.OLD and random.randf() < 0.4:
+				legs = Legs.SKIRT
+				legs_color = pick.call(CLOTHS)
+				shirt = LINEN if random.randf() < 0.7 else shirt
+				beard = Beard.NONE
+				hair = [Hair.LONG, Hair.BUN, Hair.TIED][random.randi() % 3]
+				hat = Hat.SCARF if luck < 0.3 else Hat.STRAW if luck < 0.5 else Hat.NONE
+				over = Over.APRON if random.randf() < 0.5 else Over.VEST
+				over_color = LINEN.darkened(0.1) if over == Over.APRON else legs_color.darkened(0.35)
+			else:
+				legs = Legs.TROUSERS if random.randf() < 0.5 else Legs.BREECHES
+				hat = Hat.STRAW if luck < 0.35 else Hat.BANDANA if luck < 0.45 else Hat.NONE
+				over = Over.VEST if random.randf() < 0.45 else Over.NONE
+				over_color = pick.call(COATS)
+		Kind.TRADER:
+			stout = random.randf_range(1.16, 1.28)
+			hat = Hat.STRAW
+			rolled_sleeves = true
+			over = Over.APRON
+			over_color = LINEN
+			neckerchief = pick.call(CLOTHS)
+		Kind.MAP_SELLER:
+			face = Face.OLD
+			beard = Beard.LONG
+			hair = Hair.SHAGGY
+			hair_color = Color("c2bdb2")
+			hat = Hat.HOOD
+			over = Over.ROBE
+			over_color = Color("43385a")
+			hat_color = over_color
+			feet = Feet.BOOTS
+		Kind.SHIPWRIGHT:
+			hat = Hat.BANDANA
+			hat_color = Color("3d5a70")
+			rolled_sleeves = true
+			over = Over.APRON
+			over_color = Color("7a5433")
+			feet = Feet.BOOTS
+		Kind.SMITH:
+			face = Face.BROAD
+			hair = Hair.BALD
+			beard = Beard.FULL
+			stout = random.randf_range(1.14, 1.24)
+			tall = 1.05
+			shirt = Color("6f665a")
+			rolled_sleeves = true
+			over = Over.APRON
+			over_color = Color("4a372a")
+			feet = Feet.BOOTS
+		Kind.CASTAWAY:
+			face = Face.BROAD
+			hair = Hair.SHAGGY
+			hair_color = Color("6a5238")
+			beard = Beard.LONG
+			has_shirt = false
+			legs = Legs.TORN
+			feet = Feet.BARE
+			stout = 0.92

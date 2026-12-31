@@ -310,10 +310,12 @@ func _add_crew() -> void:
 		var person := Person.make(kind, first_seed + i, Person.Pose.HAUL if i == 1 else Person.Pose.STAND)
 		person.position = model.crew_spots[i]
 		person.rotation.y = -PI * 0.5 * signf(person.position.x) + 0.4 * i if i != 1 else 0.0
+		person.rank = 1 + i % 2
 		people.append(person)
 	if has_helmsman:
 		var helmsman := Person.make(kind, first_seed + 9, Person.Pose.STEER)
-		helmsman.position = model.eye + Vector3(0.0, -ShipModel.EYE_HEIGHT, -0.5)
+		helmsman.position = model.eye + Vector3(0.0, -ShipModel.EYE_HEIGHT, -0.65)
+		helmsman.rank = 4
 		people.append(helmsman)
 	for person in people:
 		add_child(person)

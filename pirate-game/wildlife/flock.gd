@@ -27,7 +27,9 @@ static func make(count: int, reach: float, height: float, of_kind := Kind.GULL) 
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = true
 	many.use_custom_data = true
-	many.mesh = _draw_bird(of_kind)
+	var bird := MeshMaker.new()
+	AnimalMaker.bird(bird, of_kind == Kind.GULL)
+	many.mesh = bird.build()
 	many.instance_count = count
 	for i in count:
 		many.set_instance_transform(i, Transform3D.IDENTITY)
@@ -67,25 +69,3 @@ func somewhere_up_there() -> Vector3:
 ## They fly up and away, and don't come back.
 func scatter() -> void:
 	_scattering = true
-
-
-## White paint gets coloured in by each bird, which is how parrots get their colours.
-static func _draw_bird(kind: Kind) -> Mesh:
-	var bird := LowPoly.new()
-	var paint := Color("f4f4f0") if kind == Kind.GULL else Color.WHITE
-	var tips := Color("8f979c") if kind == Kind.GULL else Color(0.55, 0.6, 0.75)
-	var beak := Color("e8a33a") if kind == Kind.GULL else Color("2b2b2b")
-	bird.spar(Vector3(0, 0, -0.42), Vector3(0, 0, 0.05), 0.07, 0.13, paint, 6)
-	bird.spar(Vector3(0, 0, 0.05), Vector3(0, 0.02, 0.5), 0.13, 0.03, paint, 6)
-	bird.spar(Vector3(0, -0.01, -0.62), Vector3(0, 0, -0.42), 0.0, 0.05, beak, 4)
-	bird.triangle(Vector3(0, 0.02, 0.35), Vector3(-0.16, 0.03, 0.75), Vector3(0.16, 0.03, 0.75), paint.darkened(0.06), Vector3.UP)
-	for side: float in [-1.0, 1.0]:
-		var root_front := Vector3(0.08 * side, 0.04, -0.2)
-		var root_back := Vector3(0.08 * side, 0.04, 0.16)
-		var bend_front := Vector3(0.62 * side, 0.04, -0.3)
-		var bend_back := Vector3(0.62 * side, 0.04, 0.08)
-		var tip := Vector3(1.3 * side, 0.04, 0.08)
-		bird.triangle(root_front, bend_front, bend_back, paint, Vector3.UP)
-		bird.triangle(root_front, bend_back, root_back, paint, Vector3.UP)
-		bird.triangle(bend_front, tip, bend_back, tips, Vector3.UP)
-	return bird.build()

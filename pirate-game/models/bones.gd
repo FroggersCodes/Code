@@ -5,17 +5,22 @@ class_name Bones
 
 const BONE := Color("cfc6ac")
 const OLD_BONE := Color("a79f88")
+const PALE := 0.92
 
-static var _skulls: Dictionary[Vector3, MeshMaker] = {}
+static var _skulls: Dictionary[Vector2, MeshMaker] = {} # nearly white, so they can be tinted
+static var _lock := Mutex.new() # skeletons get drawn on several threads at once
 
 
 ## A skull `size` metres tall without its jaw. The middle is at the brush. Give big ones more
 ## `detail`, up to 2, and a smaller `grain` so the texture isn't blown up.
 static func skull(model: MeshMaker, size := 0.24, color := BONE, detail := 1.0, grain := 1.0) -> void:
-	var look := Vector3(detail, color.to_rgba32(), grain)
+	var look := Vector2(detail, grain)
+	_lock.lock()
 	if look not in _skulls:
-		_skulls[look] = _sculpt(detail, color, grain)
-	model.stamp(_skulls[look], Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
+		_skulls[look] = _sculpt(detail, grain)
+	var white := _skulls[look]
+	_lock.unlock()
+	model.stamp(white, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO), color * Color(1.0 / PALE, 1.0 / PALE, 1.0 / PALE))
 
 
 ## The lower jaw. It turns around the brush, which goes where `hinge()` says. `missing` lists
@@ -95,85 +100,43 @@ static func crossed(model: MeshMaker, reach: float, thick: float, color := BONE)
 
 
 # --- Sculpting a skull ----------------------------------------------------------------
-# A skull is a few solid shapes melted together, with the eyes and nose carved out. `_solid`
-# says how far a point is from the surface, so walking inwards along a line until that gets to
-# zero finds where the bone is.
+# A skull is a few solid shapes melted together, with the eyes and nose carved out.
 
-static func _sculpt(detail: float, color: Color, grain: float) -> MeshMaker:
+static func _sculpt(detail: float, grain: float) -> MeshMaker:
 	var columns := int(20 * detail) * 2
-	var ups: Array[float] = [90.0, 74.0, 59.0, 45.0, 33.0, 23.0, 15.0, 9.0, 4.0, -1.0, -6.0, -11.0, -16.0, -21.0, -26.0, -31.0, -36.0, -41.0, -46.0, -51.0, -57.0, -64.0, -74.0, -90.0]
+	var ups := PackedFloat32Array([90.0, 74.0, 59.0, 45.0, 33.0, 23.0, 15.0, 9.0, 4.0, -1.0, -6.0, -11.0, -16.0, -21.0, -26.0, -31.0, -36.0, -41.0, -46.0, -51.0, -57.0, -64.0, -74.0, -90.0])
 	if detail < 0.8:
-		ups = [90.0, 68.0, 47.0, 30.0, 17.0, 8.0, 0.0, -8.0, -16.0, -24.0, -32.0, -40.0, -48.0, -56.0, -68.0, -90.0]
+		ups = PackedFloat32Array([90.0, 68.0, 47.0, 30.0, 17.0, 8.0, 0.0, -8.0, -16.0, -24.0, -32.0, -40.0, -48.0, -56.0, -68.0, -90.0])
 	elif detail > 1.2:
 		for i in range(ups.size() - 1, 0, -1):
 			ups.insert(i, (ups[i - 1] + ups[i]) * 0.5)
-	var rows: Array[PackedVector3Array] = []
-	for degrees in ups:
-		var row := PackedVector3Array()
-		var up := deg_to_rad(degrees)
-		for j in columns / 2 + 1: # one half, from the back to the front, with more points on the face
-			var around := PI * pow(1.0 - 2.0 * j / columns, 1.5)
-			var out := Vector3(sin(around) * cos(up), sin(up), -cos(around) * cos(up))
-			var away := 0.85
-			for i in 24:
-				var gap := _solid(out * away)
-				if gap < 0.0015:
-					break
-				away -= gap * 0.75
-			row.append(out * away)
-		for j in range(columns / 2 - 1, -1, -1):
-			row.append(row[j] * Vector3(-1, 1, 1))
-		rows.append(row)
+	var rows := Clay.sculpt(_solid, columns, ups)
 	var bone := MeshMaker.new(3)
 	bone.grain = grain
 	bone.shade_by = func(point: Vector3) -> float: # dark inside the holes
 		var side := Vector3(absf(point.x), point.y, point.z)
 		return 1.0 - 0.94 * smoothstep(0.0, 0.085, -_whole(side)) - 0.55 * smoothstep(-0.3, -0.5, point.y) * smoothstep(-0.3, -0.1, point.z)
-	bone.use(Surface.BONE, color).shell(rows)
+	bone.use(Surface.BONE, Color(PALE, PALE, PALE)).shell(rows) # not quite as white as the teeth
 	bone.shade_by = Callable()
-	teeth(bone, color, -1.0)
+	teeth(bone, Color.WHITE, -1.0)
 	return bone
 
 
 ## Everything before the holes are carved out. Only works for the +X half.
 static func _whole(point: Vector3) -> float:
-	var gap := _egg(point, Vector3(0.0, 0.13, 0.07), Vector3(0.37, 0.355, 0.455))
-	gap = _melt(gap, _egg(point, Vector3(0.0, 0.02, -0.18), Vector3(0.3, 0.23, 0.245)), 0.08) # forehead
-	gap = _melt(gap, _egg(point, Vector3(0.0, -0.13, 0.13), Vector3(0.25, 0.22, 0.29)), 0.1) # base
-	gap = _melt(gap, _block(point, Vector3(0.0, -0.28, -0.245), Vector3(0.105, 0.115, 0.1), 0.07), 0.07) # upper jaw
-	gap = _melt(gap, _bar(point, Vector3(0.185, -0.17, -0.335), Vector3(0.335, -0.115, -0.06), 0.052), 0.05) # cheeks
-	gap = _melt(gap, _bar(point, Vector3(0.06, 0.05, -0.415), Vector3(0.26, 0.055, -0.335), 0.035), 0.06) # brows
+	var gap := Clay.egg(point, Vector3(0.0, 0.13, 0.07), Vector3(0.37, 0.355, 0.455))
+	gap = Clay.melt(gap, Clay.egg(point, Vector3(0.0, 0.02, -0.18), Vector3(0.3, 0.23, 0.245)), 0.08) # forehead
+	gap = Clay.melt(gap, Clay.egg(point, Vector3(0.0, -0.13, 0.13), Vector3(0.25, 0.22, 0.29)), 0.1) # base
+	gap = Clay.melt(gap, Clay.block(point, Vector3(0.0, -0.28, -0.245), Vector3(0.105, 0.115, 0.1), 0.07), 0.07) # upper jaw
+	gap = Clay.melt(gap, Clay.bar(point, Vector3(0.185, -0.17, -0.335), Vector3(0.335, -0.115, -0.06), 0.052), 0.05) # cheeks
+	gap = Clay.melt(gap, Clay.bar(point, Vector3(0.06, 0.05, -0.415), Vector3(0.26, 0.055, -0.335), 0.035), 0.06) # brows
 	return gap
 
 
 static func _solid(point: Vector3) -> float:
 	var side := Vector3(absf(point.x), point.y, point.z)
 	var gap := _whole(side)
-	gap = _carve(gap, _egg(side, Vector3(0.152, -0.045, -0.415), Vector3(0.105, 0.092, 0.16)), 0.025) # eyes
-	gap = _carve(gap, _egg(side, Vector3(0.022, -0.2, -0.4), Vector3(0.036, 0.075, 0.11)), 0.02) # nose
-	gap = _carve(gap, _egg(side, Vector3(0.27, -0.33, -0.27), Vector3(0.1, 0.105, 0.14)), 0.05) # under the cheeks
-	return _carve(gap, _egg(side, Vector3(0.43, 0.0, -0.2), Vector3(0.09, 0.13, 0.17)), 0.06) # temples
-
-
-static func _egg(point: Vector3, middle: Vector3, size: Vector3) -> float:
-	var near := ((point - middle) / size).length()
-	return near * (near - 1.0) / maxf(((point - middle) / (size * size)).length(), 0.0001)
-
-
-static func _block(point: Vector3, middle: Vector3, half: Vector3, rounded: float) -> float:
-	var out := (point - middle).abs() - half
-	return out.max(Vector3.ZERO).length() + minf(out[out.max_axis_index()], 0.0) - rounded
-
-
-static func _bar(point: Vector3, from: Vector3, to: Vector3, thick: float) -> float:
-	return point.distance_to(Geometry3D.get_closest_point_to_segment(point, from, to)) - thick
-
-
-## Joins two shapes with a soft edge.
-static func _melt(a: float, b: float, soft: float) -> float:
-	var mix := clampf(0.5 + 0.5 * (b - a) / soft, 0.0, 1.0)
-	return lerpf(b, a, mix) - soft * mix * (1.0 - mix)
-
-
-static func _carve(gap: float, hole: float, soft: float) -> float:
-	return -_melt(-gap, hole, soft)
+	gap = Clay.carve(gap, Clay.egg(side, Vector3(0.152, -0.045, -0.415), Vector3(0.105, 0.092, 0.16)), 0.025) # eyes
+	gap = Clay.carve(gap, Clay.egg(side, Vector3(0.022, -0.2, -0.4), Vector3(0.036, 0.075, 0.11)), 0.02) # nose
+	gap = Clay.carve(gap, Clay.egg(side, Vector3(0.27, -0.33, -0.27), Vector3(0.1, 0.105, 0.14)), 0.05) # under the cheeks
+	return Clay.carve(gap, Clay.egg(side, Vector3(0.43, 0.0, -0.2), Vector3(0.09, 0.13, 0.17)), 0.06) # temples

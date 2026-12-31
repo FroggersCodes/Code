@@ -19,6 +19,7 @@ const FLEE: Dictionary[Kind, float] = {Kind.CRAB: 3.4, Kind.CHICKEN: 3.8}
 const SHY: Dictionary[Kind, float] = {Kind.CRAB: 4.0, Kind.CHICKEN: 2.4} # how close you can get
 const ROAM: Dictionary[Kind, float] = {Kind.CRAB: 7.0, Kind.CHICKEN: 8.0}
 const NEAR := 75.0
+const HENS: Array[Color] = [Color.WHITE, Color(0.72, 0.49, 0.33), Color(0.5, 0.33, 0.24), Color(0.3, 0.27, 0.27)]
 
 var kind := Kind.CRAB
 var island: Island
@@ -38,10 +39,17 @@ static func make(of_kind: Kind, on_island: Island, spots: Array[Vector3]) -> Cri
 	critters._highest = 1.9 if of_kind == Kind.CRAB else 5.0
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = _draw_crab() if of_kind == Kind.CRAB else _draw_chicken()
+	many.use_colors = true
+	var model := MeshMaker.new()
+	if of_kind == Kind.CRAB:
+		AnimalMaker.crab(model)
+	else:
+		AnimalMaker.hen(model)
+	many.mesh = model.build()
 	many.instance_count = spots.size()
+	for i in spots.size():
+		many.set_instance_color(i, HENS.pick_random() if of_kind == Kind.CHICKEN else Color.WHITE.darkened(randf() * 0.3))
 	critters.multimesh = many
-	critters.material_override = LowPoly.PAINT
 	critters.visibility_range_end = NEAR + island_width(on_island)
 	for where in spots:
 		var critter := Critter.new()
@@ -130,37 +138,3 @@ func _show(i: int) -> void:
 	else:
 		where.y += 0.05 * absf(sin(critter.clock * 9.0))
 	multimesh.set_instance_transform(i, Transform3D(turned.scaled(Vector3.ONE * critter.size), where))
-
-
-static func _draw_crab() -> Mesh:
-	const RED := Color("d2562f")
-	var crab := LowPoly.new(5)
-	crab.ball(Vector3(0, 0.13, 0), Vector3(0.36, 0.16, 0.26), RED, 7)
-	for side: float in [-1.0, 1.0]:
-		for i in 3:
-			var z := -0.05 + i * 0.07
-			var knee := Vector3(0.26 * side, 0.18, z * 1.6)
-			crab.spar(Vector3(0.14 * side, 0.12, z), knee, 0.018, 0.016, RED.darkened(0.1), 4)
-			crab.spar(knee, Vector3(0.34 * side, 0.0, z * 2.0), 0.016, 0.006, RED.darkened(0.2), 4)
-		crab.spar(Vector3(0.13 * side, 0.13, -0.08), Vector3(0.2 * side, 0.15, -0.22), 0.025, 0.025, RED, 5)
-		crab.ball(Vector3(0.2 * side, 0.17, -0.28), Vector3(0.11, 0.1, 0.16), RED.lightened(0.08), 5)
-		crab.spar(Vector3(0.05 * side, 0.18, -0.1), Vector3(0.06 * side, 0.26, -0.13), 0.01, 0.01, RED, 4)
-		crab.ball(Vector3(0.06 * side, 0.27, -0.13), Vector3.ONE * 0.045, Color("1c1a18"), 5)
-	return crab.build()
-
-
-static func _draw_chicken() -> Mesh:
-	const FEATHERS := Color("f1ead9")
-	var hen := LowPoly.new(6)
-	hen.ball(Vector3(0, 0.3, 0.02), Vector3(0.24, 0.26, 0.38), FEATHERS, 7)
-	hen.triangle(Vector3(-0.06, 0.36, 0.16), Vector3(0.06, 0.36, 0.16), Vector3(0, 0.54, 0.32), FEATHERS.darkened(0.12), Vector3.BACK)
-	hen.spar(Vector3(0, 0.36, -0.12), Vector3(0, 0.52, -0.19), 0.075, 0.055, FEATHERS, 6)
-	hen.ball(Vector3(0, 0.55, -0.21), Vector3(0.12, 0.13, 0.14), FEATHERS, 6)
-	hen.spar(Vector3(0, 0.54, -0.27), Vector3(0, 0.52, -0.34), 0.025, 0.0, Color("e0a030"), 4)
-	hen.box(Vector3(0, 0.62, -0.2), Vector3(0.02, 0.06, 0.09), Color("c9382c"))
-	hen.box(Vector3(0, 0.47, -0.27), Vector3(0.02, 0.05, 0.03), Color("c9382c"))
-	for side: float in [-1.0, 1.0]:
-		hen.ball(Vector3(0.12 * side, 0.32, 0.04), Vector3(0.05, 0.17, 0.26), FEATHERS.darkened(0.08), 5)
-		hen.spar(Vector3(0.05 * side, 0.2, 0.02), Vector3(0.05 * side, 0.0, 0.0), 0.012, 0.012, Color("e0a030"), 4)
-		hen.box(Vector3(0.05 * side, 0.01, -0.03), Vector3(0.07, 0.015, 0.1), Color("e0a030"))
-	return hen.build()

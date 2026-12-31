@@ -5,8 +5,8 @@ extends Local
 
 const PACE := 1.3
 const HURRY := 3.0
-const NAMES: Array[String] = ["Marta", "Old Tom", "Ines", "Bram", "Nell", "Jory", "Pilar", "Finn", "Odette", "Silas",
-		"Wren", "Hugo", "Tamsin", "Abel", "Rosa", "Kit", "Greta", "Moss"]
+const NAMES: Array[String] = ["Bram", "Jory", "Finn", "Silas", "Hugo", "Abel", "Moss", "Kit", "Tom"]
+const SKIRT_NAMES: Array[String] = ["Marta", "Ines", "Nell", "Pilar", "Odette", "Wren", "Tamsin", "Rosa", "Greta"]
 
 var village: Village
 var spot: Spot
@@ -42,7 +42,12 @@ func _ready() -> void:
 	_body.add_child(collider)
 	_body.sync_to_physics = false
 	add_child(_body)
-	spot = Spot.make("Talk to %s" % NAMES[person.look_seed % NAMES.size()], Vector3.UP, _talk, 2.3)
+	var outfit := Outfit.new(person.kind, person.look_seed)
+	var names := SKIRT_NAMES if outfit.legs == Outfit.Legs.SKIRT else NAMES
+	var called := names[person.look_seed % names.size()]
+	if outfit.face == Outfit.Face.OLD:
+		called = "Old " + called
+	spot = Spot.make("Talk to %s" % called, Vector3.UP, _talk, 2.3)
 	add_child(spot)
 
 

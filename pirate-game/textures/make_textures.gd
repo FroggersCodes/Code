@@ -33,7 +33,7 @@ func _initialize() -> void:
 			_material.set_shader_parameter("pixels", float(SIDE))
 			var image := await _photograph()
 			image.convert(Image.FORMAT_RGB8)
-			_save(image, picture, 0.94 if picture != "emblems" else 1.0)
+			_save(image, picture, 0.94 if picture == "ripples" else 1.0) # the shaders magnify any flaws in the other two
 	quit()
 
 

@@ -12,17 +12,11 @@ var _tail: Node3D
 
 
 func _ready() -> void:
-	const BACK := Color("3b4a58")
-	var body := LowPoly.new(8)
-	body.ball(Vector3(0, 0, 0), Vector3(4.6, 3.6, 13.0), BACK, 10)
-	body.spar(Vector3(0, 0.1, 4.5), Vector3(0, 0.2, 10.5), 1.35, 0.42, BACK, 9)
-	body.triangle(Vector3(0, 1.5, 2.6), Vector3(0, 1.3, 4.1), Vector3(0, 2.3, 4.2), BACK.darkened(0.12), Vector3.RIGHT)
-	body.triangle(Vector3(0, 1.5, 2.6), Vector3(0, 1.3, 4.1), Vector3(0, 2.3, 4.2), BACK.darkened(0.12), Vector3.LEFT)
+	var body := MeshMaker.new(8)
+	AnimalMaker.whale(body)
 	body.add_to(self, "Body")
-	var flukes := LowPoly.new()
-	for side: float in [-1.0, 1.0]:
-		flukes.quad(Vector3(0, 0, 0), Vector3(1.6 * side, 0.05, 0.5), Vector3(3.0 * side, 0.1, 2.1), Vector3(0.25 * side, 0, 1.5), BACK.darkened(0.1), Vector3.UP)
-		flukes.quad(Vector3(0, -0.1, 0), Vector3(1.6 * side, -0.05, 0.5), Vector3(3.0 * side, 0.0, 2.1), Vector3(0.25 * side, -0.1, 1.5), BACK.lightened(0.2), Vector3.DOWN)
+	var flukes := MeshMaker.new()
+	AnimalMaker.flukes(flukes)
 	_tail = flukes.add_to(self, "Tail")
 	_tail.position = Vector3(0, 0.2, 10.2)
 

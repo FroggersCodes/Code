@@ -27,19 +27,8 @@ static func make(ship: Ship, side: float, place: int) -> Dolphin:
 
 
 func _ready() -> void:
-	const BACK := Color("4f6b7f")
-	const BELLY := Color("c9d6da")
-	var body := LowPoly.new()
-	body.spar(Vector3(0, 0, -0.5), Vector3(0, 0, 0.3), 0.27, 0.26, BACK, 8)
-	body.spar(Vector3(0, -0.03, -0.95), Vector3(0, 0, -0.5), 0.12, 0.27, BACK, 8)
-	body.spar(Vector3(0, -0.07, -1.25), Vector3(0, -0.05, -0.92), 0.045, 0.08, BACK.lightened(0.1), 6)
-	body.spar(Vector3(0, 0, 0.3), Vector3(0, 0.03, 1.2), 0.26, 0.06, BACK, 8)
-	body.ball(Vector3(0, -0.12, -0.25), Vector3(0.4, 0.34, 1.5), BELLY, 7)
-	body.triangle(Vector3(0, 0.22, -0.2), Vector3(0, 0.22, 0.25), Vector3(0, 0.55, 0.32), BACK.darkened(0.1), Vector3.RIGHT)
-	body.triangle(Vector3(0, 0.22, -0.2), Vector3(0, 0.22, 0.25), Vector3(0, 0.55, 0.32), BACK.darkened(0.1), Vector3.LEFT)
-	for side: float in [-1.0, 1.0]:
-		body.triangle(Vector3(0, 0.03, 1.1), Vector3(0.42 * side, 0.03, 1.5), Vector3(0, 0.03, 1.32), BACK.darkened(0.1), Vector3.UP)
-		body.triangle(Vector3(0.2 * side, -0.1, -0.45), Vector3(0.55 * side, -0.26, -0.05), Vector3(0.2 * side, -0.1, -0.15), BACK.darkened(0.1), Vector3.UP)
+	var body := MeshMaker.new()
+	AnimalMaker.dolphin(body)
 	var part := body.add_to(self, "Body")
 	part.scale = Vector3.ONE * 1.25
 

@@ -1,8 +1,16 @@
+@tool
 class_name Loot
 extends Node3D
 ## Something floating in the sea that's worth grabbing. To invent new loot, duplicate one of
 ## the scenes in this folder and change these numbers in the Inspector.
 
+enum Look { CHEST, CRATE, BOTTLE, PLANKS }
+
+@export var look := Look.CHEST:
+	set(value):
+		look = value
+		if is_node_ready():
+			_draw()
 @export var gold_min := 0
 @export var gold_max := 0
 ## Hull repaired when you pick it up.
@@ -15,10 +23,15 @@ extends Node3D
 var good: Good # the one that's in this crate
 var was_spotted := false # your lookout has called it out
 
-var _gulls := Flock.make(3, 7.0, 8.0)
+var _gulls: Flock
+var _body: MeshInstance3D
 
 
 func _ready() -> void:
+	_draw()
+	if Engine.is_editor_hint():
+		return
+	_gulls = Flock.make(3, 7.0, 8.0)
 	if goods:
 		good = goods.pick_random()
 	rotation.y = randf() * TAU
@@ -39,3 +52,41 @@ func fly_to(target: Vector3) -> void:
 	tween.tween_property(self, "position", target, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.05, 0.45).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(queue_free)
+
+
+func _draw() -> void:
+	if _body:
+		_body.queue_free()
+	var model := MeshMaker.new()
+	match look:
+		Look.CHEST:
+			model.place = Transform3D(Basis(Vector3.RIGHT, 0.2).scaled(Vector3.ONE * 1.5), Vector3(0.0, -0.32, 0.1))
+			Riches.chest(model)
+		Look.CRATE:
+			model.place = Transform3D(Basis.from_euler(Vector3(0.16, 0.0, 0.12)), Vector3(0.0, 0.2, 0.0))
+			Buildings.crate(model, Vector3.ZERO, 1.25)
+		Look.BOTTLE:
+			model.place = Transform3D(Basis.from_euler(Vector3(0.45, 0.0, 0.5)).scaled(Vector3.ONE * 1.8), Vector3(0.0, -0.35, 0.0))
+			Riches.bottle(model)
+		Look.PLANKS:
+			_draw_planks(model)
+	model.place = Transform3D.IDENTITY
+	_body = model.add_to(self, "Body")
+
+
+func _draw_planks(model: MeshMaker) -> void:
+	for i in 5:
+		var turned := Basis(Vector3.UP, 0.05 * sin(i * 4.0))
+		model.place = Transform3D(turned, Vector3((i - 2) * 0.4, 0.05 + 0.02 * (i % 2), 0.12 * sin(i * 2.6)))
+		model.use(Surface.WOOD, Color("9b7850").darkened(0.05 * (i % 3))).box(Vector3.ZERO, Vector3(0.34, 0.09, 2.4), 0.012)
+	model.place = Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.15, 0.17, -0.1))
+	model.use(Surface.WOOD, Color("a98a5f")).box(Vector3.ZERO, Vector3(0.3, 0.08, 2.0), 0.012)
+	model.place = Transform3D.IDENTITY
+	for z: float in [-0.7, 0.75]: # tied together
+		var loop := PackedVector3Array()
+		for step: Vector2 in [Vector2(-1.02, 0.0), Vector2(-1.0, 0.12), Vector2(-0.3, 0.16), Vector2(0.3, 0.2), Vector2(1.0, 0.13), Vector2(1.02, 0.0), Vector2(0.9, -0.05), Vector2(-0.9, -0.05), Vector2(-1.02, 0.0)]:
+			loop.append(Vector3(step.x, step.y, z + 0.05 * step.x))
+		var radii := PackedFloat32Array()
+		radii.resize(loop.size())
+		radii.fill(0.028)
+		model.use(Surface.ROPE, Buildings.ROPE).tube(loop, radii, 7, false)

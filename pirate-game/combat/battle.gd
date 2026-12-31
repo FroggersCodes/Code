@@ -35,8 +35,8 @@ var _ball_mesh: ArrayMesh
 
 
 func _ready() -> void:
-	var shape := LowPoly.new()
-	shape.ball(Vector3.ZERO, Vector3.ONE * 0.42, Color("1d1f22"), 7)
+	var shape := MeshMaker.new()
+	shape.use(Surface.IRON, Color("33363b")).ball(Vector3.ZERO, Vector3.ONE * 0.42, 14)
 	_ball_mesh = shape.build()
 
 
@@ -91,7 +91,6 @@ func _fire(shot: Shot) -> void:
 	ball.damage = shot.damage
 	ball.node = MeshInstance3D.new()
 	ball.node.mesh = _ball_mesh
-	ball.node.material_override = LowPoly.PAINT
 	ball.node.position = from
 	add_child(ball.node)
 	_balls.append(ball)

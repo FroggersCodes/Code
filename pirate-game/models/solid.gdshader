@@ -16,6 +16,7 @@ const int POLISHED = 11;
 const int WINDOW = 24;
 const int GEM = 25;
 const int PAINTED = 26;
+const int FEATHERS = 27;
 
 varying flat int kind;
 varying float glowing;
@@ -56,6 +57,20 @@ vec3 bend(vec3 normal, vec3 spot, vec2 uv, vec2 tilt) {
 	return normalize(normal + (u * tilt.x + v * tilt.y) * size * side);
 }
 
+// Rows of round-tipped feathers, each lying over the next. Gives how far along its feather a
+// point is, how far from the feather's middle, and how far from the tip of the one on top.
+vec3 feather(vec2 spot) {
+	float row = floor(spot.x);
+	float along = spot.x - row;
+	float odd = 0.5 * mod(row, 2.0);
+	float side = fract(spot.y + 0.5 - odd) - 0.5; // the row on top reaches into this one
+	float tip = 0.85 * sqrt(max(1.0 - 4.0 * side * side, 0.0));
+	if (along < tip) {
+		return vec3((along + 1.0) / (tip + 1.0), side, 1.0);
+	}
+	return vec3(along * 0.55, fract(spot.y + odd) - 0.5, along - tip);
+}
+
 void fragment() {
 	vec3 normal = normalize(NORMAL);
 	vec3 look;
@@ -74,10 +89,19 @@ void fragment() {
 		vec3 tilt = vec3(0.0, x.y - 0.5, x.x - 0.5) * share.x + vec3(y.x - 0.5, 0.0, y.y - 0.5) * share.y + vec3(z.x - 0.5, z.y - 0.5, 0.0) * share.z;
 		normal = normalize(turn * normalize(n + tilt * 2.0));
 	} else {
-		float picture = kind == PAINTED ? 2.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks
+		float picture = kind == PAINTED ? 2.0 : kind == FEATHERS ? 22.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks and 22 is hair
 		look = texture(surfaces, vec3(UV, picture)).rgb;
 		vec3 bump = texture(bumps, vec3(UV, picture)).rgb;
 		rough = bump.z;
+		if (kind == FEATHERS) {
+			vec2 spot = UV * vec2(9.0, 10.0);
+			vec3 at = feather(spot);
+			float clear = 1.0 - smoothstep(0.25, 0.8, max(fwidth(UV.x) * 9.0, fwidth(UV.y) * 10.0)); // too small to see from further away
+			float shine = mix(0.8, 1.12, smoothstep(0.35, 1.0, at.x)) * mix(0.62, 1.0, smoothstep(0.0, 0.22, at.z)) * (1.0 - 0.14 * smoothstep(0.05, 0.0, abs(at.y)));
+			look = mix(vec3(0.5), look, 0.3) * mix(0.94, shine, clear);
+			bump.xy = mix(vec2(0.5), bump.xy, 0.35) + vec2(-0.1, at.y * 0.45) * clear;
+			rough = 0.62;
+		}
 		if (kind == PAINTED) { // it fills in most of the grain and shines a little
 			look = mix(vec3(0.47), look, 0.5);
 			bump.xy = mix(vec2(0.5), bump.xy, 0.7);
