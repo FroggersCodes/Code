@@ -112,8 +112,8 @@ static func weak_wall(model: MeshMaker) -> void:
 				continue
 			model.use(Surface.ROCK, Color("5d5751").lightened(model.random.randf() * 0.12).darkened(model.random.randf() * 0.1))
 			model.ball(Vector3(x + model.random.randf_range(-0.06, 0.06), y, model.random.randf_range(-0.08, 0.08)), Vector3(4.1 / count, high, model.random.randf_range(0.66, 0.9)), 9, 0.14)
-	model.glow = 0.16
-	model.use(Surface.MAGMA, Color("a8542a"))
+	model.glow = 0.045
+	model.use(Surface.MAGMA, Color("8a4a2a"))
 	model.box(Vector3(0.0, 1.8, -0.02), Vector3(3.8, 3.5, 0.05), 0.0)
 	model.glow = 0.0
 
@@ -172,19 +172,52 @@ static func omen_stone(model: MeshMaker) -> void:
 	model.place = before
 
 
-static var _rune_paint: ShaderMaterial
-
-
 ## A mark that glows in any colour. How bright it is goes in the colour's alpha.
 static func glowing(mark: Mesh, color: Color) -> MeshInstance3D:
-	if not _rune_paint:
-		_rune_paint = ShaderMaterial.new()
-		_rune_paint.shader = preload("res://dungeon/props/rune.gdshader")
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://dungeon/props/rune.gdshader")
+	paint.set_shader_parameter("tint", color)
 	var part := MeshInstance3D.new()
 	part.mesh = mark
-	part.material_override = _rune_paint
+	part.material_override = paint
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	part.set_instance_shader_parameter("tint", color)
+	return part
+
+
+# --- The way out ----------------------------------------------------------------------
+
+## A round platform on chains that go up into the dark.
+static func lift(model: MeshMaker) -> void:
+	model.use(Surface.PLANKS, Fittings.BLACK_WOOD.lightened(0.2))
+	model.lathe(Vector3.UP * 0.02, PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.42, 0.0), Vector2(1.42, 0.12), Vector2(0.0, 0.12)]), 24)
+	model.use(Surface.IRON, Fittings.RUST)
+	model.lathe(Vector3.ZERO, PackedVector2Array([Vector2(1.4, 0.0), Vector2(1.52, 0.0), Vector2(1.52, 0.18), Vector2(1.4, 0.18), Vector2(1.4, 0.0)]), 24)
+	for i in 4:
+		var out := Vector3(cos(TAU * (i + 0.5) / 4.0), 0.0, sin(TAU * (i + 0.5) / 4.0))
+		model.use(Surface.IRON, Fittings.IRON).ball(out * 1.44 + Vector3.UP * 0.22, Vector3.ONE * 0.18, 8)
+		Fittings.chain(model, out * 1.44 + Vector3.UP * 0.22, out * 0.16 + Vector3.UP * 4.2, 0.24)
+	model.use(Surface.IRON, Fittings.IRON).ball(Vector3.UP * 4.3, Vector3(0.44, 0.3, 0.44), 10)
+	Fittings.chain(model, Vector3.UP * 4.3, Vector3.UP * 10.5, 0.4)
+
+
+## A shaft of light from above.
+static func beam(high: float, wide: float, color: Color) -> MeshInstance3D:
+	var cone := CylinderMesh.new()
+	cone.height = high
+	cone.top_radius = wide * 0.62
+	cone.bottom_radius = wide
+	cone.radial_segments = 28
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://dungeon/props/beam.gdshader")
+	paint.set_shader_parameter("tint", color)
+	paint.set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+	var part := MeshInstance3D.new()
+	part.mesh = cone
+	part.material_override = paint
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.position.y = high * 0.5
 	return part
 
 
@@ -246,6 +279,21 @@ static func powder_keg(model: MeshMaker) -> void:
 	Buildings.barrel(model, Vector3.ZERO, 0.52, POWDER)
 
 
+## Enough of the roof to fill a doorway.
+static func rubble_plug(model: MeshMaker) -> void:
+	var random := model.random
+	for i in 64:
+		var high := random.randf()
+		var wide := lerpf(2.5, 1.75, high)
+		var spot := Vector3(random.randf_range(-wide, wide), 0.1 + high * 3.9, random.randf_range(-0.5, 0.35) + (1.0 - high) * random.randf_range(0.0, 1.3))
+		var size := random.randf_range(0.55, 1.25) * lerpf(1.0, 0.8, high)
+		model.use(Surface.ROCK, Color("6b635c").lerp(Color("4d4744"), random.randf()))
+		model.ball(spot, Vector3(size, size * random.randf_range(0.6, 0.9), size * random.randf_range(0.7, 1.0)), 9, 0.22)
+	model.use(Surface.WOOD, Fittings.BLACK_WOOD.lightened(0.08))
+	model.spar(Vector3(-1.9, 0.2, 1.3), Vector3(0.7, 2.9, 0.25), 0.15, 0.13, 7)
+	model.spar(Vector3(1.8, 0.1, 1.0), Vector3(0.3, 2.1, 0.7), 0.13, 0.12, 7)
+
+
 static func cannonball(model: MeshMaker) -> void:
 	model.use(Surface.IRON, Color("2f3032")).ball(Vector3(0.0, 0.13, 0.0), Vector3.ONE * 0.26, 14)
 
@@ -260,7 +308,7 @@ static func step_stone(model: MeshMaker) -> void:
 		var top := 0.0 if i == 0 else -0.03 * (i % 3)
 		model.use(Surface.ROCK, Color("3a3230").lightened(model.random.randf() * 0.05))
 		model.spar(out * 0.92 + Vector3.DOWN * 3.4, out + Vector3.UP * top, 0.35, 0.385, 6)
-	model.glow = 0.75
+	model.glow = 0.35
 	model.use(Surface.MAGMA, Color("ff7a2c")) # you can see it glowing between them
 	model.lathe(Vector3.DOWN * 3.0, PackedVector2Array([Vector2(0.7, 0.0), Vector2(0.7, 2.86), Vector2(0.0, 2.86)]), 12)
 	model.glow = 0.0

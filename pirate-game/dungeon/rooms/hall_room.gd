@@ -5,9 +5,7 @@ extends FightRoom
 enum Goal { WAVES, TOTEMS, CHAMPION }
 
 const AT_ONCE := 4 # skeletons that can be up while the totems stand
-const CHAMPION := preload("res://combat/foes/champion.tres")
 const NAMES: Array[String] = ["Old Grist", "Bonesaw Meg", "The Drowned Smith", "Red Tobias", "The Quartermaster", "Mother Marrow", "Iron Pell", "Nine-Finger Knox"]
-const WEAPONS: Array[Outfit.Item] = [Outfit.Item.AXE, Outfit.Item.CUTLASS, Outfit.Item.BONE_CLUB, Outfit.Item.FORGE_HAMMER]
 
 var goal := Goal.WAVES
 
@@ -17,7 +15,6 @@ var _break := 0.0
 var _totem_spots: Array[Vector2] = []
 var _totems: Array[Totem] = []
 var _next_call := 0.0
-var _champion: Foe
 
 
 # --- Getting it ready -----------------------------------------------------------------
@@ -34,14 +31,7 @@ func choose(what: Goal) -> void:
 		Goal.TOTEMS:
 			_waves.append(dungeon.crew.pick(9, plan.depth * 0.85, random)) # they come up in this order
 		Goal.CHAMPION:
-			_champion = CHAMPION.duplicate()
-			_champion.title = NAMES[random.randi() % NAMES.size()]
-			_champion.weapons = [WEAPONS[random.randi() % WEAPONS.size()]]
-			_champion.health *= lerpf(0.8, 1.5, plan.depth) * dungeon.omen.health
-			_champion.quakes = _champion.weapons[0] == Outfit.Item.FORGE_HAMMER or random.randf() < 0.4
-			_champion.is_boss = true
-			_waves.append([_champion])
-			_waves.append(dungeon.crew.pick(2 if plan.depth < 0.5 else 3, plan.depth * 0.8, random))
+			_invent_champion(NAMES[random.randi() % NAMES.size()], lerpf(0.8, 1.5, plan.depth))
 	for wave in _waves:
 		cast.append_array(wave)
 
@@ -99,7 +89,7 @@ func _fight_on(delta: float) -> void:
 	match goal:
 		Goal.WAVES: _run_waves(delta)
 		Goal.TOTEMS: _run_totems(delta)
-		Goal.CHAMPION: _run_champion()
+		Goal.CHAMPION: _fight_champion()
 
 
 func _run_waves(delta: float) -> void:
@@ -138,22 +128,6 @@ func _run_totems(delta: float) -> void:
 	dungeon.show_struggle("%d totem%s left" % [up.size(), "" if up.size() == 1 else "s"])
 
 
-func _run_champion() -> void:
-	var big: Guardian = null
-	for guardian in standing():
-		if guardian.foe == _champion:
-			big = guardian
-	if not big:
-		tell(&"won")
-		return
-	if _wave == 0 and big.health < _champion.health * 0.6:
-		_wave = 1
-		call_in(_waves[1])
-		made_noise.emit("toll", big.position, 0.8)
-		dungeon.say("%s whistles for help." % _champion.title, Hud.BAD)
-	dungeon.show_struggle(_champion.title, big.health / _champion.health)
-
-
 func _on_told(what: StringName, value: Variant) -> void:
 	super(what, value)
 	if what == &"totem":
@@ -162,8 +136,8 @@ func _on_told(what: StringName, value: Variant) -> void:
 		dungeon.player.shake(0.3)
 
 
-func _share_out() -> void:
-	super()
+func _share_out(box: Strongbox) -> void:
+	super(box)
 	dungeon.find_good(preload("res://loot/goods/ruby.tres") if plan.depth > 0.5 else preload("res://loot/goods/pearl.tres"))
 	if dungeon.key_room == self:
 		dungeon.find_key()

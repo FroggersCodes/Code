@@ -46,6 +46,8 @@ var haul := Haul.new()
 var brands: Array[Brand] = []
 var powers := Powers.new()
 var has_key := false
+## You've beaten whoever's at the bottom.
+var is_beaten := false
 ## The room with the vault's key in it, if there's a vault.
 var key_room: Room
 ## The room you're locked in.
@@ -72,6 +74,7 @@ func set_up(weather: Weather, with_player: Player, with_fighter: Fighter, with_h
 func _ready() -> void:
 	fight.top_level = true # so that it's in the same place as the world
 	fight.made_noise.connect(made_noise.emit)
+	fight.broke.connect(func(_guardian: Guardian) -> void: haul.broken += 1)
 	add_child(fight)
 
 
@@ -93,6 +96,7 @@ func prepare(with_seed: int, with_omen: Omen = null) -> void:
 		room.set_up(each, self)
 		rooms.append(room)
 	_choose_fights(random)
+	_choose_brands(random)
 	for each in plan.tunnels:
 		passages.append(Passage.make(each, self))
 	var all: Array[Node3D] = []
@@ -112,6 +116,21 @@ func _new_room(each: RoomPlan) -> Room:
 		RoomPlan.Kind.HALL: return HallRoom.new()
 		RoomPlan.Kind.CROSSING: return CrossingRoom.new()
 		RoomPlan.Kind.GAUNTLET: return GauntletRoom.new()
+		RoomPlan.Kind.RIDDLE:
+			match each.variant:
+				RoomShapes.Riddle.BRAZIERS: return BrazierRoom.new()
+				RoomShapes.Riddle.BELLS: return BellRoom.new()
+			return CannonRoom.new()
+		RoomPlan.Kind.SHRINE: return ShrineRoom.new()
+		RoomPlan.Kind.VAULT: return VaultRoom.new()
+		RoomPlan.Kind.NOOK: return NookRoom.new()
+		RoomPlan.Kind.LAIR: return LairRoom.new()
+		RoomPlan.Kind.ARENA:
+			match each.variant:
+				RoomShapes.Boss.FORGEMASTER: return ForgemasterRoom.new()
+				RoomShapes.Boss.TWINS: return TwinsRoom.new()
+			return CaptainRoom.new()
+		RoomPlan.Kind.HOARD: return HoardRoom.new()
 	return Room.new()
 
 
@@ -139,6 +158,17 @@ func _choose_fights(random: RandomNumberGenerator) -> void:
 	for room in rooms:
 		if room is FightRoom:
 			Skirmish.prepare(room.cast, 5.0 + room.plan.depth * 100.0)
+
+
+## Three different ones for every shrine.
+func _choose_brands(random: RandomNumberGenerator) -> void:
+	var left := BRANDS.duplicate()
+	for room in rooms:
+		if room is ShrineRoom:
+			var three: Array[Brand] = []
+			for i in 3:
+				three.append(left.pop_at(random.randi() % left.size()))
+			room.offer(three)
 
 
 ## True when you could go in without seeing any gaps.
@@ -203,9 +233,11 @@ func enter() -> void:
 	is_on = true
 	clock = 0.0
 	haul = Haul.new()
+	haul.rooms_in_all = rooms.size()
 	brands.clear()
 	_use(Powers.new())
 	has_key = false
+	is_beaten = false
 	busy = null
 	fight.start_again()
 	_oddities = Oddities.new()
@@ -240,6 +272,7 @@ func update(delta: float) -> void:
 	if not is_on:
 		return
 	clock += delta
+	haul.seconds = clock
 	_sore -= delta
 	var now := _whats_at(player.global_position)
 	if now and now != here:
@@ -275,6 +308,7 @@ func _go_to(where: Node3D) -> void:
 	if not here.is_known:
 		here.is_known = true
 		if here is Room:
+			haul.rooms += 1
 			if here.plan.title != "":
 				hud.say(here.plan.title, Hud.GOLD, 2.6)
 			here.meet()
@@ -338,7 +372,11 @@ func _gloom() -> Weather.Gloom:
 		Hollow.Look.MINE: light = Weather.Gloom.new(Color(0.47, 0.48, 0.51), Color(0.45, 0.39, 0.33), Color(0.085, 0.085, 0.09), 80.0)
 		Hollow.Look.FOUNDRY: light = Weather.Gloom.new(Color(0.51, 0.47, 0.44), Color(0.54, 0.41, 0.31), Color(0.13, 0.09, 0.07), 85.0)
 		_: light = Weather.Gloom.new(Color(0.57, 0.49, 0.51), Color(0.65, 0.42, 0.31), Color(0.15, 0.065, 0.05), 80.0)
-	if omen.is_dark:
+	var kind: RoomPlan.Kind = here.plan.kind if here is Room else RoomPlan.Kind.MOUTH
+	if kind == RoomPlan.Kind.ARENA: # you have to see what's coming
+		light.above *= 1.7
+		light.below *= 1.5
+	elif omen.is_dark and kind not in Room.ALWAYS_LIT:
 		light.above *= 0.5
 		light.below *= 0.55
 	return light
@@ -357,7 +395,7 @@ func explain(text: String, seconds := 8.0) -> void:
 
 ## The panel at the top. `boss` is somebody's health, from 0 to 1.
 func show_struggle(text: String, boss := -1.0) -> void:
-	hud.show_struggle(text, clampi(1 + int(here.plan.depth * 4.99) if here is Room else 1, 1, 5), boss)
+	hud.show_struggle(text, here.danger() if here is Room else 1, boss)
 
 
 ## Its number in the list, for the mark on the stone.

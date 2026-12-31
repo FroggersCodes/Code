@@ -16,4 +16,5 @@ wind_up = 0.7
 rest = 0.6
 poise = 60.0
 shoots = true
+load_seconds = 1.9
 is_boss = true

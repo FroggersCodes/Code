@@ -21,6 +21,7 @@ const int FEATHERS = 27;
 const int HORN = 28;
 const int CHARRED = 29;
 const int MAGMA = 30;
+const int COINS = 31;
 
 varying flat int kind;
 varying float glowing;
@@ -75,6 +76,23 @@ vec3 feather(vec2 spot) {
 	return vec3(along * 0.55, fract(spot.y + odd) - 0.5, along - tip);
 }
 
+// Coins lying every which way, over and under each other. Gives which way the one you can see
+// leans, how far you are from its middle (1 is its edge), and its luck, which is 0 in the gaps.
+vec4 coins(vec2 spot) {
+	vec4 seen = vec4(0.0, 0.0, 1.0, 0.0);
+	vec2 cell = floor(spot);
+	for (int i = 0; i < 9; i++) {
+		vec2 at = cell + vec2(float(i % 3), float(i / 3)) - 1.0;
+		vec3 luck = fract(sin(vec3(dot(at, vec2(127.1, 311.7)), dot(at, vec2(269.5, 183.3)), dot(at, vec2(419.2, 371.9)))) * 43758.5453);
+		vec2 to = spot - at - luck.xy;
+		float far = length(to) / 0.78;
+		if (far < 1.0 && luck.z > seen.w) {
+			seen = vec4((luck.yx - 0.5) * 1.1 + to * smoothstep(0.7, 1.0, far) * 1.2, far, luck.z);
+		}
+	}
+	return seen;
+}
+
 void fragment() {
 	vec3 normal = normalize(NORMAL);
 	vec3 look;
@@ -102,6 +120,21 @@ void fragment() {
 			float wide = texture(surfaces, vec3((p.xz + p.y) * 0.13, 0.0)).g;
 			embers = smoothstep(0.045, 0.0, abs(cloud - 0.5)) * smoothstep(0.47, 0.6, wide) * (0.75 + 0.25 * sin(TIME * 1.1 + wide * 40.0));
 		}
+	} else if (kind == COINS) { // looked at from whichever side it faces most
+		vec3 n = normalize(local_normal);
+		vec3 faces = abs(n);
+		bool is_flat = faces.y > max(faces.x, faces.z) * 0.8;
+		bool is_side = faces.x > faces.z;
+		vec4 coin = coins((is_flat ? local.xz : is_side ? local.zy : local.xy) / 0.056);
+		float clear = 1.0 - smoothstep(0.3, 1.1, length(fwidth(local)) / 0.056); // too small to see from further away
+		vec3 lean = is_flat ? vec3(coin.x, 0.0, coin.y) : is_side ? vec3(0.0, coin.y, coin.x) : vec3(coin.xy, 0.0);
+		normal = normalize(turn * normalize(n + lean * clear));
+		float seen = coin.w == 0.0 ? 0.12 : mix(0.45, 1.12, coin.w) * (1.0 - 0.5 * smoothstep(0.84, 0.97, coin.z)) * (1.0 - 0.2 * smoothstep(0.1, 0.0, abs(coin.z - 0.7)));
+		look = vec3(0.5) * mix(0.72, seen, clear);
+		if (fract(coin.w * 37.0) < 0.12) { // the odd silver one
+			look *= mix(vec3(1.0), vec3(0.82, 1.08, 2.6), clear);
+		}
+		rough = 0.36;
 	} else {
 		float picture = kind == PAINTED || kind == CHARRED ? 2.0 : kind == FEATHERS ? 22.0 : kind == HORN ? 14.0 : kind < WINDOW ? float(kind) : 0.0; // 2 is planks, 22 is hair and 14 is skin
 		look = texture(surfaces, vec3(UV, picture)).rgb;
@@ -142,7 +175,7 @@ void fragment() {
 	}
 	vec3 color = kind == PAINTED ? COLOR.rgb * coat : COLOR.rgb;
 	vec3 paint = real(color * look * 2.0);
-	float metal = kind == POLISHED ? 0.95 - 0.5 * how_colourful(paint) : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
+	float metal = kind == POLISHED || kind == COINS ? 0.95 - 0.5 * how_colourful(paint) : kind == IRON ? 0.75 * (1.0 - smoothstep(0.55, 0.85, rough)) : 0.0;
 	vec3 lit = real(COLOR.rgb) * glowing * mix(0.35, 3.2, night);
 	if (kind == WINDOW) { // dark and shiny by day, lit from inside at night
 		paint *= 0.05;

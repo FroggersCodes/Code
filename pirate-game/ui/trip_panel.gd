@@ -6,7 +6,7 @@ const GOLD := Color("ffcc54")
 const PAPER := Color("f7edd6")
 const EDGE := Color(0.045, 0.105, 0.135, 0.85)
 const LEFT := 28.0
-const TOP := 82.0
+const TOP := 96.0
 
 var _dungeon: Dungeon
 var _shown := 0.0 # the gold on the screen, on its way to the real number

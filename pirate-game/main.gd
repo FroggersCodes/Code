@@ -65,6 +65,8 @@ var _held := 0.0 # seconds you've held E
 @onready var shops: Array[Shop] = [market, map_shop, armory, shipyard]
 @onready var pause_menu: PauseMenu = $UI/PauseMenu
 @onready var map_screen: MapScreen = $UI/MapScreen
+@onready var dungeon_map: DungeonMap = $UI/DungeonMap
+@onready var trip_report: TripReport = $UI/TripReport
 @onready var curtain: ColorRect = $UI/Curtain
 
 
@@ -130,7 +132,8 @@ func _ready() -> void:
 	for shop in shops:
 		shop.changed.connect(_save)
 		shop.closed.connect(_resume_playing)
-	map_screen.closed.connect(func() -> void: pause_menu.allowed = true)
+	for page: PaperScreen in [map_screen, dungeon_map, trip_report]:
+		page.closed.connect(func() -> void: pause_menu.allowed = true)
 	pause_menu.respawn_pressed.connect(open_spawn_menu)
 	graphics.struggling.connect(func() -> void:
 		hud.say("The game's running slowly. Press Esc to turn the graphics down.", Hud.PLAIN, 8.0))
@@ -339,8 +342,8 @@ func _tie_up(village: Village) -> void:
 	player.go_ashore(village.arrival(ship.type), rad_to_deg(village.island.global_rotation.y))
 
 
-## Fades out, does something, and fades back in.
-func _behind_curtain(change: Callable) -> void:
+## Fades out, does something, and fades back in. `after` happens once you can see again.
+func _behind_curtain(change: Callable, after := Callable()) -> void:
 	player.frozen = true
 	var tween := create_tween()
 	tween.tween_property(curtain, "modulate:a", 1.0, 0.35)
@@ -348,6 +351,8 @@ func _behind_curtain(change: Callable) -> void:
 	tween.tween_interval(0.15)
 	tween.tween_property(curtain, "modulate:a", 0.0, 0.45)
 	tween.parallel().tween_callback(func() -> void: player.frozen = false)
+	if after:
+		tween.tween_callback(after)
 
 
 # --- Fighting -------------------------------------------------------------------------
@@ -428,24 +433,30 @@ func _show_world(is_seen: bool) -> void:
 
 ## Back out into the daylight, with whatever's in your sack.
 func _leave_dungeon() -> void:
+	if player.frozen:
+		return # you're on your way already
+	var haul := dungeon.haul
+	if haul.is_empty():
+		_behind_curtain(func() -> void:
+			_come_out()
+			hud.say("You leave with nothing.", Hud.PLAIN, 4.0))
+		return
+	var sold := 0
+	for good in haul.goods:
+		if captain.hold_used() < captain.hold_size():
+			captain.stow(good)
+		else:
+			sold += good.value
+	for gear in haul.gear:
+		if gear not in captain.gear:
+			captain.gear.append(gear)
+	captain.gold += haul.gold + sold
 	_behind_curtain(func() -> void:
-		var haul := dungeon.haul
 		_come_out()
-		if haul.is_empty():
-			hud.say("You leave with nothing.", Hud.PLAIN, 4.0)
-			return
-		var sold := 0
-		for good in haul.goods:
-			if captain.hold_used() < captain.hold_size():
-				captain.stow(good)
-			else:
-				sold += good.value
-		for gear in haul.gear:
-			if gear not in captain.gear:
-				captain.gear.append(gear)
-		captain.gold += haul.gold + sold
-		_save()
-		hud.say("You carry out %s." % haul.describe(), Hud.GOLD, 8.0))
+		_save(), func() -> void:
+		pause_menu.allowed = false
+		sounds.play("treasure")
+		trip_report.open(haul, sold))
 
 
 ## Puts you down in front of the iron door.
@@ -749,10 +760,13 @@ func _update_gangplank() -> void:
 # --- Menus ----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen and not dungeon.is_on:
+	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
 		pause_menu.allowed = false
 		sounds.play("paper")
-		map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())
+		if dungeon.is_on:
+			dungeon_map.open(dungeon, player.global_position, _bearing())
+		else:
+			map_screen.open(world, captain, player.global_position, _bearing(), ship.position, player.is_aboard())
 
 
 func _open_market(village: Village) -> void:

@@ -114,8 +114,8 @@ static func chest_lid(model: MeshMaker, rank := 1) -> void:
 ## A heap of coins, with better things in it for higher ranks.
 static func pile(model: MeshMaker, middle: Vector3, size: Vector2, high: float, rank := 1) -> void:
 	var random := model.random
-	model.use(Surface.POLISHED, GOLD.darkened(0.25))
-	model.ball(middle, Vector3(size.x, high * 1.15, size.y), 14, 0.06)
+	model.use(Surface.COINS, GOLD)
+	model.ball(middle, Vector3(size.x, high * 1.15, size.y), 16, 0.07)
 	for i in 46 + rank * 8:
 		var out := Vector2.from_angle(i * 2.4) * sqrt((i + 0.5) / 80.0)
 		var lift := high * 0.56 * sqrt(maxf(1.0 - out.length_squared(), 0.0))
@@ -132,6 +132,20 @@ static func pile(model: MeshMaker, middle: Vector3, size: Vector2, high: float, 
 			model.place = before * Transform3D(Basis.from_euler(Vector3(-0.35, 0.4, 0.3)), middle + Vector3(size.x * -0.22, high * 0.5, 0.0))
 			crown(model)
 		model.place = before
+
+
+## A heap on the floor, with some that's slid off it.
+static func heap(model: MeshMaker, size: Vector2, high: float, rank := 1) -> void:
+	var random := model.random
+	pile(model, Vector3.ZERO, size, high, rank)
+	model.use(Surface.COINS, GOLD)
+	for i in 4:
+		var out := Vector2.from_angle(TAU * i / 4.0 + random.randf()) * random.randf_range(0.34, 0.46)
+		var lump := random.randf_range(0.42, 0.62)
+		model.ball(Vector3(out.x * size.x, 0.0, out.y * size.y), Vector3(size.x * lump, high * lump * 1.1, size.y * lump), 12, 0.08)
+	for i in 34:
+		var out := Vector2.from_angle(i * 2.4) * random.randf_range(0.5, 0.92)
+		coin(model, Vector3(out.x * size.x, 0.004, out.y * size.y), Basis.from_euler(Vector3(random.randf_range(-0.12, 0.12), 0.0, random.randf_range(-0.12, 0.12))), SILVER if i % 9 == 4 else GOLD)
 
 
 static func coin(model: MeshMaker, where: Vector3, turned := Basis.IDENTITY, color := GOLD) -> void:

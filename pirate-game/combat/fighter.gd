@@ -72,6 +72,11 @@ func swap() -> void:
 	take(_last if _last or gear else _captain.gear[0])
 
 
+## Everything you've got.
+func owned() -> Array[Gear]:
+	return _captain.gear
+
+
 func is_holding(item: Outfit.Item) -> bool:
 	return gear != null and gear.item == item
 

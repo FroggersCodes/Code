@@ -1,0 +1,128 @@
+class_name HoardRoom
+extends Room
+## Everything they ever took. A lift goes straight up the old chimney and out.
+
+## What the one you've just beaten was holding.
+const WEAPONS: Dictionary[RoomShapes.Boss, Gear] = {
+	RoomShapes.Boss.FORGEMASTER: preload("res://combat/gear/forge_hammer.tres"),
+	RoomShapes.Boss.TWINS: preload("res://combat/gear/twin_pistol.tres"),
+	RoomShapes.Boss.CAPTAIN: preload("res://combat/gear/cinder_cutlass.tres"),
+}
+
+var weapon: Gear
+
+var _lift := Vector2.ZERO
+var _stand := Transform3D.IDENTITY
+var _boxes: Array[Transform3D] = []
+var _heaps: Array[Vector2] = []
+var _shown: Node3D
+var _take_spot: Spot
+
+
+func _design() -> void:
+	Strongbox.draft(5)
+	for rank in [1, 2, 3]:
+		Kit.draft("pile%d" % rank, Room.draw_pile.bind(rank))
+	Kit.draft(&"lift", Props.lift)
+	for room in dungeon.plan.rooms:
+		if room.kind == RoomPlan.Kind.ARENA:
+			weapon = WEAPONS[room.variant as RoomShapes.Boss]
+	Kit.draft(_weapon_title(), ItemMaker.draw.bind(weapon.item))
+	var door := plan.doors[0]
+	var ahead := -door.way
+	var side := ahead.orthogonal()
+	_lift = clearest_spot(door.at + ahead * 12.5, 1.9)
+	take(_lift, 2.0, false)
+	model.place = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(door.at + ahead * 7.4))
+	_stand = model.place
+	Props.pedestal(model)
+	model.place = Transform3D.IDENTITY
+	add_post(_stand.origin, 0.5, 1.1)
+	take(door.at + ahead * 7.4, 0.9)
+	for away: float in [-1.0, 1.0]:
+		var spot := clearest_spot(door.at + ahead * 8.6 + side * away * 3.8, 0.9)
+		take(spot, 1.0)
+		var to := door.at + ahead * 5.0 - spot
+		_boxes.append(Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), on_floor(spot)))
+	for i in 5:
+		var spot := clearest_spot(Vector2.from_angle(i * 2.1 + 0.4) * 4.6, 0.8)
+		take(spot, 0.9, false)
+		_heaps.append(spot)
+	for i in 5: # and more that's just for show, right up against the walls
+		var angle := random.randf() * TAU
+		var spot := Vector2(sin(angle), -cos(angle)) * (plan.wall_towards(angle) - 1.3)
+		if not is_near_door(spot, 3.0) and is_free(spot, 0.6):
+			model.place = Transform3D(Basis(Vector3.UP, angle), on_floor(spot))
+			Riches.heap(model, Vector2(2.1, 1.7), 1.0, 3)
+			take(spot, 1.0)
+	model.place = Transform3D.IDENTITY
+	add_lamp(on_floor(Vector2.ZERO, 4.0), 12.0, 2.4, Color("ffd98a"))
+
+
+func _fill() -> void:
+	for place in _boxes:
+		add_chest(5, place)
+	for i in _heaps.size():
+		add_pile(on_floor(_heaps[i]), 1 + i % 3)
+	_shown = Node3D.new()
+	_shown.transform = _stand.translated_local(Vector3.UP * 1.7)
+	var part := Kit.part(_weapon_title(), ItemMaker.draw.bind(weapon.item))
+	part.rotation = Vector3(0.0, 0.0, -0.9)
+	part.scale = Vector3.ONE * 1.15
+	_shown.add_child(part)
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffb35a")
+	light.omni_range = 5.0
+	light.light_energy = 2.0
+	light.position = Vector3(0.0, 0.5, 0.8)
+	_shown.add_child(light)
+	add_child(_shown)
+	_take_spot = Spot.make("Take the %s" % weapon.title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
+	add_child(_take_spot)
+	var lift := Node3D.new()
+	lift.position = on_floor(_lift)
+	lift.add_child(Kit.part(&"lift", Props.lift))
+	lift.add_child(Props.beam(11.0, 1.7, Color("bcd9ff")))
+	var sky := OmniLight3D.new()
+	sky.light_color = Color("cfe4ff")
+	sky.light_energy = 2.2
+	sky.omni_range = 9.0
+	sky.position.y = 3.6
+	lift.add_child(sky)
+	add_child(lift)
+	var up := Spot.make("Ride the lift back up", on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
+	up.hold = 1.0
+	add_child(up)
+
+
+func _weapon_title() -> StringName:
+	return StringName("weapon%d" % weapon.item)
+
+
+func meet() -> void:
+	made_noise.emit("treasure", dungeon.player.global_position, 0.8)
+	dungeon.explain("Take everything you can carry. The lift goes straight back up to daylight.", 9.0)
+
+
+## Everybody gets one, so it's only up to you.
+func _take() -> void:
+	_shown.hide()
+	_take_spot.enabled = false
+	Burst.glitter(self, _shown.position, Color("ffb35a"), 1.4)
+	made_noise.emit("power", _shown.global_position, 1.1)
+	if weapon in dungeon.fighter.owned():
+		dungeon.say("You've got one of those, but the rubies in this one's handle come off.", Hud.GOLD, 5.0)
+		for i in 3:
+			dungeon.find_good(preload("res://loot/goods/ruby.tres"))
+	else:
+		dungeon.find_gear(weapon)
+
+
+func _share_out(box: Strongbox) -> void:
+	super(box)
+	dungeon.find_good(preload("res://loot/goods/idol.tres") if box == chests[0] else preload("res://loot/goods/ruby.tres"))
+
+
+func update(delta: float) -> void:
+	super(delta)
+	_shown.rotation.y += delta * 0.7

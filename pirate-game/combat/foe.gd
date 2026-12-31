@@ -30,6 +30,8 @@ extends Resource
 @export var parry := 0.0
 ## Stays back and fires a pistol.
 @export var shoots := false
+## Seconds it takes to load its pistol again.
+@export var load_seconds := 3.4
 ## Stays back and throws bombs.
 @export var throws := false
 ## Its heart bursts into flames a moment after you break it.

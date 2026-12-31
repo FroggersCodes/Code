@@ -9,12 +9,13 @@ signal fired(guardian: Guardian)
 signal broke(guardian: Guardian)
 signal called_for_help
 
-enum Mood { RISE, CHASE, WIND_UP, STRIKE, RECOVER, AIM, RELOAD, REEL, BROKEN, LEAVE, CHEER }
+enum Mood { RISE, CHASE, WIND_UP, STRIKE, RECOVER, AIM, RELOAD, REEL, BROKEN, LEAVE, CHEER, DIVE }
 
 const RISE_SECONDS := 1.9
 const STRIKE_SECONDS := 0.32
 const AIM_SECONDS := 1.35
-const LOAD_SECONDS := 3.4
+const DIVE_SECONDS := 0.9
+const UNDER_SECONDS := 0.8 # before it comes back up
 const BURN_SECONDS := 3.0
 const BURN_DAMAGE := 5.0 # every second
 const GRAVITY := 15.0
@@ -57,6 +58,7 @@ var _detour := 0.0
 var _detour_side := 1.0
 var _next_look := 0.0 # seconds until it checks where you are again
 var _route := Vector3.ZERO # where it's walking to right now
+var _dive_to := Vector3.ZERO
 var _sees_you := true
 var _shape := CollisionShape3D.new()
 
@@ -157,7 +159,7 @@ func hurt(amount: float, push: Vector3, burns := false, can_parry := false) -> b
 
 ## Knocks it off balance.
 func reel(seconds: float) -> void:
-	if mood in [Mood.BROKEN, Mood.LEAVE, Mood.RISE]:
+	if mood in [Mood.BROKEN, Mood.LEAVE, Mood.RISE, Mood.DIVE]:
 		return
 	has_turn = false
 	_reeling = seconds
@@ -219,9 +221,21 @@ func leave() -> void:
 
 
 func cheer() -> void:
-	if is_standing() and mood != Mood.RISE:
+	if is_standing() and mood not in [Mood.RISE, Mood.DIVE]:
 		has_turn = false
 		_start(Mood.CHEER)
+
+
+## Sinks into the floor and comes up somewhere else. Nothing can hurt it until it's back.
+func dive(to: Vector3) -> void:
+	if not is_standing():
+		return
+	has_turn = false
+	is_safe = true
+	collision_layer = 0
+	_dive_to = to
+	_start(Mood.DIVE)
+	made_noise.emit("dig", 0.8)
 
 
 # --- Every frame ----------------------------------------------------------------------
@@ -251,7 +265,7 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 		Mood.RELOAD:
 			person.pose = Person.Pose.RELOAD
 			_move(Vector3.ZERO, others, delta)
-			if _time > LOAD_SECONDS:
+			if _time > foe.load_seconds:
 				_loaded = true
 				_start(Mood.CHASE)
 		Mood.REEL:
@@ -270,12 +284,13 @@ func update(player: Player, others: Array[Guardian], delta: float) -> void:
 		Mood.CHEER:
 			person.pose = Person.Pose.CHEER
 			_move(Vector3.ZERO, others, delta)
+		Mood.DIVE: _sink()
 
 
 ## Checks where you are, and works out how to get there.
 func _look_for(player: Player, delta: float) -> void:
 	_next_look -= delta
-	if _next_look > 0.0 or mood in [Mood.RISE, Mood.BROKEN, Mood.LEAVE]:
+	if _next_look > 0.0 or mood in [Mood.RISE, Mood.BROKEN, Mood.LEAVE, Mood.DIVE]:
 		return
 	_next_look = randf_range(0.18, 0.3)
 	var you := player.global_position
@@ -296,10 +311,23 @@ func _rise() -> void:
 	person.position.y = -FightMoves.buried(person.progress) * foe.size
 	if person.progress > 0.35:
 		collision_layer = 2
+		is_safe = false
 	if person.progress >= 1.0:
 		person.position.y = 0.0
 		_rest = randf_range(0.1, 0.9)
 		_start(Mood.CHASE)
+
+
+func _sink() -> void:
+	person.pose = Person.Pose.RISE
+	person.progress = 1.0 - minf(_time / DIVE_SECONDS, 1.0)
+	person.position.y = -FightMoves.buried(person.progress) * foe.size
+	if _time > DIVE_SECONDS + UNDER_SECONDS:
+		position = _dive_to
+		velocity = Vector3.ZERO
+		_shove = Vector3.ZERO
+		made_noise.emit("dig", 0.65)
+		_start(Mood.RISE)
 
 
 ## Comes after you, then waits just out of reach until it's its turn.
@@ -490,5 +518,5 @@ func _walk_like(is_far: bool) -> void:
 func make_room(you: Vector3) -> void:
 	var apart := (position - you) * Vector3(1, 0, 1)
 	var room := 0.8 * foe.size
-	if mood not in [Mood.RISE, Mood.BROKEN, Mood.LEAVE] and apart.length() < room and absf(position.y - you.y) < 1.8:
+	if mood not in [Mood.RISE, Mood.BROKEN, Mood.LEAVE, Mood.DIVE] and apart.length() < room and absf(position.y - you.y) < 1.8:
 		position += (apart.normalized() if apart != Vector3.ZERO else global_basis.z) * (room - apart.length())

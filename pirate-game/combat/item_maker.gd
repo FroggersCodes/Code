@@ -53,8 +53,8 @@ static func draw(model: MeshMaker, item: Item) -> void:
 			_embers(model)
 		Item.TWIN_PISTOL:
 			_pistol(model)
-			model.glow = 0.9
-			model.use(Surface.PLAIN, Color("ff7a24"))
+			model.glow = 0.45
+			model.use(Surface.PLAIN, Color("ff6a1c"))
 			for i in 4: # rings of hot iron round the barrel
 				model.spar(Vector3(0.0, 0.088, -0.16 - i * 0.045), Vector3(0.0, 0.088, -0.168 - i * 0.045), 0.0165, 0.0165, 10)
 			model.glow = 0.0
@@ -274,9 +274,13 @@ static func _forge_hammer(model: MeshMaker) -> void:
 	for z: float in [-0.13, 0.11]:
 		model.box(Vector3(0.0, 0.54, z), Vector3(0.135, 0.15, 0.045), 0.012)
 	model.use(Surface.IRON, BRASS.darkened(0.3)).box(Vector3(0.0, 0.612, -0.01), Vector3(0.05, 0.03, 0.06), 0.008)
-	model.glow = 0.9
+	model.glow = 0.3
+	model.use(Surface.IRON, Color("ff5a1c"))
+	model.box(Vector3(0.0, 0.54, -0.155), Vector3(0.104, 0.119, 0.012), 0.005) # the face that does the hitting
+	model.glow = 0.5
+	model.use(Surface.IRON, Color("ff9440"))
+	model.box(Vector3(0.0, 0.54, -0.158), Vector3(0.066, 0.077, 0.01), 0.005) # it's hottest in the middle
 	model.use(Surface.PLAIN, Color("ff7a24"))
-	model.box(Vector3(0.0, 0.54, -0.155), Vector3(0.1, 0.115, 0.012), 0.005) # the face that does the hitting
 	for side: float in [-1.0, 1.0]:
 		model.box(Vector3(side * 0.058, 0.54, -0.01), Vector3(0.004, 0.012, 0.15), 0.001)
 		for i in 3:
@@ -286,8 +290,8 @@ static func _forge_hammer(model: MeshMaker) -> void:
 
 ## Cracks of fire along a cutlass.
 static func _embers(model: MeshMaker) -> void:
-	model.glow = 1.0
-	model.use(Surface.PLAIN, Color("ff7a24"))
+	model.glow = 0.5
+	model.use(Surface.PLAIN, Color("ff6a1c"))
 	for i in 12:
 		var up := 0.12 + i * 0.05
 		var bend := 0.085 * pow((up - 0.05) / 0.7, 2.0)

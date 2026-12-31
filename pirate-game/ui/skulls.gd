@@ -21,11 +21,11 @@ func _draw() -> void:
 ## Draws the row on anything, starting from the middle of its left side.
 static func draw_row(canvas: CanvasItem, at: Vector2, high: float, how_many: int, color: Color, hole: Color) -> void:
 	for i in Threat.HIGHEST:
-		_draw_skull(canvas, at + Vector2((i + 0.5) * high * 1.05, 0.0), high * 0.48, color if i < how_many else Color(color, 0.0), hole)
+		draw_one(canvas, at + Vector2((i + 0.5) * high * 1.05, 0.0), high * 0.48, color if i < how_many else Color(color, 0.0), hole)
 
 
 ## Without a colour it's only an outline.
-static func _draw_skull(canvas: CanvasItem, middle: Vector2, big: float, color: Color, hole: Color) -> void:
+static func draw_one(canvas: CanvasItem, middle: Vector2, big: float, color: Color, hole: Color) -> void:
 	if _outline.is_empty():
 		for i in 15:
 			var angle := lerpf(PI * 0.95, PI * 2.05, i / 14.0)

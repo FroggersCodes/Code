@@ -49,11 +49,14 @@ static func _draw() -> ArrayMesh:
 	return model.build()
 
 
-func shut() -> void:
+func shut(is_quiet := false) -> void:
 	if is_shut:
 		return
 	is_shut = true
 	_shape.set_deferred("disabled", false)
+	if is_quiet: # it was like that when you got here
+		_bars.position.y = 0.0
+		return
 	_start().tween_property(_bars, "position:y", 0.0, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_slide.tween_callback(func() -> void:
 		made_noise.emit("clang", global_position + Vector3.UP, 0.9)

@@ -1,14 +1,7 @@
 class_name MapScreen
-extends Control
-## Your sea chart, with the scrolls you're carrying next to it. The game waits while it's open.
+extends PaperScreen
+## Your sea chart, with the scrolls you're carrying next to it.
 
-signal closed
-
-const INK := Color("4a3420")
-const FAINT := Color(0.29, 0.2, 0.125, 0.4)
-const RED := Color("b3261e")
-const BLUE := Color("1f5f8a")
-const PAPER := Color("e6d2a2")
 const PAGE := Vector2(1180, 660)
 const CHART := Rect2(28, 28, 604, 604)
 const CARD := Rect2(660, 28, 492, 192)
@@ -21,14 +14,11 @@ var _your_bearing := 0.0 # degrees clockwise from north
 var _your_ship := Vector3.ZERO
 var _aboard := false
 
-@onready var _page: Control = %Page
 @onready var _land: ColorRect = %Land # the big chart
-@onready var _marks: Control = %Marks # everything drawn on top
 
 
 func _ready() -> void:
-	_page.draw.connect(_draw_paper)
-	_marks.draw.connect(_draw_marks)
+	super()
 	for i in Captain.MAX_SCROLLS: # one little map for each scroll
 		var land: ColorRect = _land.duplicate()
 		land.material = _land.material.duplicate()
@@ -51,21 +41,7 @@ func open(world: World, captain: Captain, you: Vector3, bearing: float, ship: Ve
 		if land.visible:
 			var island := world.island_named(captain.scrolls[i].island)
 			_show_land(land, Rect2(_card(i).position + CARD_MAP.position, CARD_MAP.size), island.position, island.chart_width())
-	get_tree().paused = true
-	show()
-	_marks.queue_redraw()
-
-
-func close() -> void:
-	hide()
-	get_tree().paused = false
-	closed.emit()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("map") or event.is_action_pressed("pause") or event.is_action_pressed("use")):
-		get_viewport().set_input_as_handled()
-		close()
+	_unfold()
 
 
 func _show_land(land: ColorRect, where: Rect2, center: Vector3, width: float) -> void:
@@ -83,20 +59,7 @@ func _card(i: int) -> Rect2:
 
 
 func _draw_paper() -> void:
-	var random := RandomNumberGenerator.new()
-	random.seed = 12
-	var edge := PackedVector2Array()
-	for side in 4: # torn edges
-		var from: Vector2 = [Vector2.ZERO, Vector2(PAGE.x, 0), PAGE, Vector2(0, PAGE.y)][side]
-		var to: Vector2 = [Vector2(PAGE.x, 0), PAGE, Vector2(0, PAGE.y), Vector2.ZERO][side]
-		var steps := int(from.distance_to(to) / 26.0)
-		for i in steps:
-			edge.append(from.lerp(to, float(i) / steps) + Vector2(random.randf_range(-4, 4), random.randf_range(-4, 4)))
-	_page.draw_colored_polygon(edge, PAPER)
-	_page.draw_polyline(edge + PackedVector2Array([edge[0]]), Color("a98a54"), 5.0, true)
-	for i in 26: # stains
-		_page.draw_circle(Vector2(random.randf_range(60, PAGE.x - 60), random.randf_range(60, PAGE.y - 60)),
-				random.randf_range(8, 55), Color(0.55, 0.4, 0.2, 0.035))
+	super()
 	_page.draw_rect(CHART, Color(0.42, 0.56, 0.56, 0.2))
 	for i in range(1, 6):
 		var step := CHART.size.x * i / 6.0
@@ -121,8 +84,7 @@ func _draw_marks() -> void:
 		var is_village := island.harbor
 		_write_middle(island.display_name, at + Vector2(0, island.radius * CHART.size.x / (World.EDGE * 2.0) + 20.0), 16 if is_village else 14, INK)
 		if is_village:
-			var roof := at + Vector2(0, -2)
-			_marks.draw_colored_polygon([roof + Vector2(-6, 6), roof + Vector2(-6, 0), roof + Vector2(0, -6), roof + Vector2(6, 0), roof + Vector2(6, 6)], RED)
+			_draw_house(at)
 
 	# A compass rose in the corner.
 	var rose := CHART.position + Vector2(48, 548)
@@ -135,7 +97,7 @@ func _draw_marks() -> void:
 		_draw_cross(_on_chart(_world.island_named(scroll.island).to_global(scroll.spot)), 6.0, 3.0)
 	if not _aboard:
 		_draw_boat(_on_chart(_your_ship))
-	_draw_arrow(_on_chart(_you), 11.0)
+	_draw_arrow(_on_chart(_you), 11.0, _your_bearing)
 
 	for i in _captain.scrolls.size():
 		_draw_scroll(_captain.scrolls[i], _card(i))
@@ -165,7 +127,7 @@ func _draw_scroll(scroll: Scroll, card: Rect2) -> void:
 	var to := island.position - _you
 	var away := _flat(to).length()
 	if away < island.chart_width() * 0.5:
-		_draw_arrow(middle - _flat(to) * to_card, 9.0)
+		_draw_arrow(middle - _flat(to) * to_card, 9.0, _your_bearing)
 		_write("You're here. Find the red X", text + Vector2(0, 34), 17, INK)
 		_write("in the ground and hold E to dig.", text + Vector2(0, 58), 17, INK)
 	else:
@@ -187,29 +149,6 @@ func _on_chart(point: Vector3) -> Vector2:
 	return (CHART.get_center() + spot).clamp(CHART.position + Vector2(8, 8), CHART.end - Vector2(8, 8))
 
 
-func _draw_cross(at: Vector2, reach: float, width: float) -> void:
-	_marks.draw_line(at + Vector2(-reach, -reach), at + Vector2(reach, reach), RED, width, true)
-	_marks.draw_line(at + Vector2(reach, -reach), at + Vector2(-reach, reach), RED, width, true)
-
-
-## Points the way you're facing.
-func _draw_arrow(at: Vector2, reach: float) -> void:
-	var shape := PackedVector2Array()
-	for corner: Vector2 in [Vector2(0, -1), Vector2(0.62, 0.8), Vector2(0, 0.4), Vector2(-0.62, 0.8)]:
-		shape.append(at + (corner * reach).rotated(deg_to_rad(_your_bearing)))
-	_marks.draw_colored_polygon(shape, BLUE)
-	_marks.draw_polyline(shape + PackedVector2Array([shape[0]]), Color("f7edd6"), 1.5, true)
-
-
 func _draw_boat(at: Vector2) -> void:
 	_marks.draw_colored_polygon([at + Vector2(0, -9), at + Vector2(7, 0), at + Vector2(0, 0)], INK)
 	_marks.draw_colored_polygon([at + Vector2(-8, 2), at + Vector2(8, 2), at + Vector2(5, 7), at + Vector2(-5, 7)], INK)
-
-
-func _write(text: String, at: Vector2, font_size: int, color: Color) -> void:
-	_marks.draw_string(get_theme_default_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-
-
-func _write_middle(text: String, at: Vector2, font_size: int, color: Color) -> void:
-	var width := get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	_write(text, at - Vector2(width * 0.5, 0), font_size, color)

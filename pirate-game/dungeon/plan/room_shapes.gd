@@ -181,9 +181,9 @@ static func _arena(room: RoomPlan, random: RandomNumberGenerator) -> void:
 			room.outline = [Blob.circle(Vector2.ZERO, 21.0)]
 			room.high = 9.0
 			room.dome = 9.0
-			room.lava = -1.5
+			room.lava = -0.75 # high enough to see
 			room.add_ledge(Blob.circle(Vector2.ZERO, 30.0), -4.0, 0.9)
-			room.add_ledge(Blob.circle(Vector2.ZERO, 15.0), 0.0, 1.0)
+			room.add_ledge(Blob.circle(Vector2.ZERO, 14.5), 0.0, 1.0)
 			room.add_ledge(Blob.box(Vector2.ZERO, Vector2(6.0, 50.0), 0.5), 0.0, 1.0) # to the doors
 		Boss.TWINS:
 			room.is_built = true

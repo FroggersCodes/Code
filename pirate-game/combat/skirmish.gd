@@ -197,9 +197,10 @@ func is_near_you(where: Vector3, radius: float) -> bool:
 
 
 ## A circle on the floor that goes off after `seconds`.
-func add_blast(where: Vector3, ground: Footing, radius: float, seconds: float, to_you: float, to_them: float, is_vent := false) -> Blast:
+func add_blast(where: Vector3, ground: Footing, radius: float, seconds: float, to_you: float, to_them: float, is_vent := false, falls := false) -> Blast:
 	var blast := Blast.make(ground, Vector3(where.x, ground.height_at(where), where.z), radius, seconds, to_you, to_them)
 	blast.is_vent = is_vent
+	blast.falls = falls
 	blast.went_off.connect(func(done: Blast) -> void:
 		if done.is_vent:
 			erupt(done)

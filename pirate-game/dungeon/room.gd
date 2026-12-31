@@ -19,6 +19,8 @@ const URNS := {RoomPlan.Kind.MOUTH: 3, RoomPlan.Kind.HALL: 7, RoomPlan.Kind.RIDD
 const KEGS := {RoomPlan.Kind.HALL: 2, RoomPlan.Kind.LAIR: 1, RoomPlan.Kind.ARENA: 2}
 const PEARL := preload("res://loot/goods/pearl.tres")
 const WEAK_WALL := 40.0 # how much hitting it takes
+## Here the lamps never go out.
+const ALWAYS_LIT: Array[RoomPlan.Kind] = [RoomPlan.Kind.SHRINE, RoomPlan.Kind.ARENA, RoomPlan.Kind.HOARD]
 
 var plan: RoomPlan
 var dungeon: Dungeon
@@ -27,6 +29,9 @@ var random := RandomNumberGenerator.new()
 var model: MeshMaker
 var fires: Array[Fire] = []
 var gates: Dictionary[RoomPlan.Door, Gate] = {}
+## Chests and heaps of gold, in the order they were added.
+var chests: Array[Strongbox] = []
+var piles: Array[Node3D] = []
 var is_built := false
 ## True once you've been in.
 var is_known := false
@@ -286,16 +291,17 @@ func build() -> void:
 	furniture.name = "Furniture"
 	furniture.mesh = _still.commit()
 	add_child(furniture)
+	var bright := 1.3 if plan.look == Hollow.Look.HEART else 1.0 # it's all black rock down there
 	for flame in _flames:
 		var fire := Fire.new()
 		fire.size = flame.size
-		fire.strength = flame.strength
+		fire.strength = flame.strength * bright
 		fire.color = dungeon.flame
 		fire.position = flame.at
 		fires.append(fire)
 		add_child(fire)
 	for lamp in _lamps:
-		var light := Lamp.make(lamp.at, lamp.reach, lamp.brightness)
+		var light := Lamp.make(lamp.at, lamp.reach, lamp.brightness * bright)
 		light.light_color = lamp.color
 		_lights.append(light)
 		add_child(light)
@@ -350,7 +356,7 @@ func _add_things() -> void:
 			wall.broken.connect(tell.bind(&"secret", i))
 			_weak_walls[i] = wall
 			add_child(wall)
-	if dungeon.omen.is_dark:
+	if dungeon.omen.is_dark and plan.kind not in ALWAYS_LIT:
 		for fire in fires:
 			_put_out(fire)
 		for light in _lights:
@@ -392,14 +398,78 @@ func is_way_on(door: RoomPlan.Door) -> bool:
 	return door.tunnel != null and door.tunnel.from == plan and not door.tunnel.to.is_side
 
 
-func shut_gates() -> void:
+func shut_gates(is_quiet := false) -> void:
 	for gate: Gate in gates.values():
-		gate.shut()
+		gate.shut(is_quiet)
 
 
 func lift_gates() -> void:
 	for gate: Gate in gates.values():
 		gate.lift()
+
+
+# --- Things to find, and who's guarding them ------------------------------------------
+
+## The open spot closest to somewhere, with this much room round it.
+func clearest_spot(near: Vector2, around: float) -> Vector2:
+	for ring in 24:
+		for i in 16:
+			var spot := near + Vector2.from_angle(TAU * i / 16.0 + ring) * ring * 0.6
+			if is_free(spot, around) and not is_near_door(spot, 4.5) and plan.room_at(spot) > around + 0.6:
+				return spot
+	return near
+
+
+## Standing at a spot in here and turned towards you.
+func facing_you(spot: Vector2) -> Transform3D:
+	var to := spot_of(dungeon.player.global_position) - spot
+	return Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), on_floor(spot))
+
+
+func add_chest(rank: int, where: Transform3D) -> Strongbox:
+	var box := Strongbox.make(rank, where)
+	box.opened.connect(tell.bind(&"opened", chests.size()))
+	chests.append(box)
+	add_child(box)
+	return box
+
+
+## A heap of gold that you can scoop up.
+func add_pile(where: Vector3, rank: int) -> void:
+	var pile := Node3D.new()
+	pile.position = where
+	pile.rotation.y = where.x * 5.0
+	pile.add_child(Kit.part("pile%d" % rank, draw_pile.bind(rank)))
+	pile.add_child(Spot.make("Scoop up the gold", Vector3.UP * 0.3, tell.bind(&"scooped", piles.size()), 2.4))
+	piles.append(pile)
+	add_child(pile)
+
+
+static func draw_pile(part: MeshMaker, rank: int) -> void:
+	Riches.heap(part, Vector2(1.0, 0.9) * (0.8 + rank * 0.25), 0.4 + rank * 0.15, rank)
+
+
+## What's in a chest. Better ones have more in them, and so do deeper ones.
+func _share_out(box: Strongbox) -> void:
+	var most: Array[int] = [30, 65, 110, 180, 270]
+	dungeon.find_gold(roundi(most[box.rank - 1] * random.randf_range(0.8, 1.2) * (1.0 + plan.depth * 0.5)))
+
+
+## How many skulls it's worth, from 1 to 5.
+func danger() -> int:
+	return clampi(1 + int(plan.depth * 4.99), 1, 5)
+
+
+## The skeletons that are up and about in this room.
+func standing() -> Array[Guardian]:
+	return dungeon.fight.standing().filter(func(guardian: Guardian) -> bool: return guardian.ground() == self)
+
+
+func bring_in(foe: Foe, where: Vector3) -> Guardian:
+	var guardian := dungeon.fight.add(foe, self, where)
+	Burst.clods(dungeon.fight, guardian.position, Color("5d5148"))
+	made_noise.emit("dig", guardian.position, 0.65)
+	return guardian
 
 
 # --- While you're here ----------------------------------------------------------------
@@ -435,6 +505,16 @@ func _on_told(what: StringName, value: Variant) -> void:
 	match what:
 		&"urn": _empty_urn(value)
 		&"secret": _open_secret(value)
+		&"opened":
+			chests[value].open()
+			made_noise.emit("treasure", chests[value].global_position, 1.0)
+			_share_out(chests[value])
+		&"scooped":
+			if piles[value].visible:
+				piles[value].hide()
+				Burst.coins(self, piles[value].position + Vector3.UP * 0.3, 16)
+				made_noise.emit("coins", piles[value].global_position, 0.9)
+				dungeon.find_gold(roundi(random.randi_range(30, 50) * (1.0 + plan.depth)))
 		&"lit":
 			var light: Node3D = fires[value] if value < fires.size() else _lights[value - fires.size()]
 			if light in _cold:

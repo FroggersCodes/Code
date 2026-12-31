@@ -13,7 +13,6 @@ var edge := 9.0 # how far from the middle dry land starts
 var _spots: Array[Dictionary] = []
 var _guards: Array[Foe] = []
 var _are_up := false
-var _prize: Strongbox
 var _prize_stone := Vector2.ZERO
 
 
@@ -85,9 +84,7 @@ func _fill() -> void:
 			add_child(slab)
 	if plan.room_at(_prize_stone) > 1.2:
 		add_child(FloatStone.make(Vector3(_prize_stone.x, -0.1, _prize_stone.y), 1.35, false))
-		_prize = Strongbox.make(2, Transform3D(Basis(Vector3.UP, -signf(_prize_stone.x) * PI * 0.5), Vector3(_prize_stone.x + signf(_prize_stone.x) * 0.55, -0.1, _prize_stone.y)))
-		_prize.opened.connect(tell.bind(&"opened"))
-		add_child(_prize)
+		add_chest(2, Transform3D(Basis(Vector3.UP, -signf(_prize_stone.x) * PI * 0.5), Vector3(_prize_stone.x + signf(_prize_stone.x) * 0.55, -0.1, _prize_stone.y)))
 
 
 # --- While you're here ----------------------------------------------------------------
@@ -109,17 +106,7 @@ func update(delta: float) -> void:
 
 func _on_told(what: StringName, value: Variant) -> void:
 	super(what, value)
-	match what:
-		&"guards":
-			_are_up = true
-			for foe in _guards:
-				var where := somewhere(dungeon.player.global_position, 7.0, Vector2(0.0, -edge - 4.0), 5.0)
-				var guardian := dungeon.fight.add(foe, self, where)
-				Burst.clods(dungeon.fight, guardian.position, Color("5d5148"))
-				made_noise.emit("dig", guardian.position, 0.65)
-		&"opened":
-			_prize.open()
-			made_noise.emit("treasure", _prize.global_position, 1.0)
-			dungeon.find_gold(random.randi_range(25, 45) + int(plan.depth * 40.0))
-			if random.randf() < 0.5:
-				dungeon.find_good(PEARL)
+	if what == &"guards" and not _are_up:
+		_are_up = true
+		for foe in _guards:
+			bring_in(foe, somewhere(dungeon.player.global_position, 7.0, Vector2(0.0, -edge - 4.0), 5.0))

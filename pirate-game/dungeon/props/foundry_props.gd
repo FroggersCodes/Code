@@ -116,11 +116,12 @@ static func crucible(model: MeshMaker, top := 6.0) -> void:
 	model.use(Surface.IRON, Fittings.RUST).lathe(foot + Vector3.UP * 0.62, PackedVector2Array([Vector2(0.78, 0.0), Vector2(0.84, 0.0), Vector2(0.86, 0.12), Vector2(0.8, 0.12)]), 20)
 	model.glow = 1.0
 	model.use(Surface.PLAIN, Color("ffa43a")).lathe(foot + Vector3.UP * 1.0, PackedVector2Array([Vector2(WIDE - 0.1, 0.0), Vector2(0.4, 0.015), Vector2(0.0, 0.02)]), 20)
+	model.glow = 0.4
 	for i in 3: # it's run down the side
 		var angle := 0.9 + i * 0.5
 		var out := Vector3(cos(angle), 0.0, sin(angle))
 		model.use(Surface.PLAIN, Color("ff6a1c"))
-		model.tube(PackedVector3Array([foot + out * 0.8 + Vector3.UP * 1.18, foot + out * 0.95 + Vector3.UP * 1.17, foot + out * 0.9 + Vector3.UP * 0.9, foot + out * 0.85 + Vector3.UP * (0.7 - i * 0.1)]), PackedFloat32Array([0.05, 0.06, 0.045, 0.015]), 6)
+		model.tube(PackedVector3Array([foot + out * 0.8 + Vector3.UP * 1.18, foot + out * 0.95 + Vector3.UP * 1.17, foot + out * 0.9 + Vector3.UP * 0.9, foot + out * 0.85 + Vector3.UP * (0.7 - i * 0.1)]), PackedFloat32Array([0.035, 0.045, 0.03, 0.01]), 6)
 	model.glow = 0.0
 	for i in 3:
 		var angle := PI * 0.5 + TAU * i / 3.0

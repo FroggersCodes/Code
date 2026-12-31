@@ -208,7 +208,7 @@ func _arrive(sound: Dictionary) -> void:
 	player.volume_linear = MIX[sound.title].x * sound.loudness
 	player.unit_size = MIX[sound.title].y
 	player.max_distance = player.unit_size * 14.0
-	player.pitch_scale = sound.pitch * randf_range(0.94, 1.06)
+	player.pitch_scale = sound.pitch * (randf_range(0.94, 1.06) if sound.title != "chime" else 1.0) # bells stay in tune
 	player.finished.connect(player.queue_free)
 	player.position = sound.where
 	add_child(player)

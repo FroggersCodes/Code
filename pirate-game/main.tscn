@@ -20,6 +20,8 @@
 [ext_resource type="PackedScene" path="res://ui/market.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://ui/map_shop.tscn" id="19"]
 [ext_resource type="PackedScene" path="res://ui/map_screen.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://ui/dungeon_map.tscn" id="ui_dungeon_map"]
+[ext_resource type="PackedScene" path="res://ui/trip_report.tscn" id="ui_trip_report"]
 [ext_resource type="Script" path="res://combat/battle.gd" id="21"]
 [ext_resource type="Script" path="res://combat/gunner.gd" id="22"]
 [ext_resource type="Script" path="res://sea/skeleton_fleet.gd" id="23"]
@@ -208,6 +210,12 @@ visible = false
 graphics = NodePath("../../Graphics")
 
 [node name="MapScreen" parent="UI" instance=ExtResource("20")]
+visible = false
+
+[node name="DungeonMap" parent="UI" instance=ExtResource("ui_dungeon_map")]
+visible = false
+
+[node name="TripReport" parent="UI" instance=ExtResource("ui_trip_report")]
 visible = false
 
 [node name="Curtain" type="ColorRect" parent="UI"]

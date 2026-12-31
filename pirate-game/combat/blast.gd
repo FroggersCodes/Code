@@ -18,9 +18,14 @@ var damage := 20.0
 var to_them := 0.0
 ## A jet of flame out of the floor, instead of an explosion.
 var is_vent := false
+## Something red hot falls out of the roof onto it.
+var falls := false
 
 var _time := 0.0
 var _disc := MeshInstance3D.new()
+var _lump: MeshInstance3D
+
+static var _lump_mesh: ArrayMesh
 
 
 static func make(ground: Footing, where: Vector3, how_wide: float, seconds: float, hurts: float, hurts_them := 0.0) -> Blast:
@@ -74,7 +79,20 @@ func _ready() -> void:
 	_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_disc.set_instance_shader_parameter("metres", radius)
 	add_child(_disc)
+	if falls:
+		if not _lump_mesh:
+			_lump_mesh = _draw_lump()
+		_lump = MeshInstance3D.new()
+		_lump.mesh = _lump_mesh
+		add_child(_lump)
 	_glow()
+
+
+static func _draw_lump() -> ArrayMesh:
+	var model := MeshMaker.new(4)
+	model.glow = 0.5
+	model.use(Surface.MAGMA, Color("ff8a34")).ball(Vector3.ZERO, Vector3(0.95, 1.15, 0.95), 10, 0.16)
+	return model.build()
 
 
 func _process(delta: float) -> void:
@@ -89,5 +107,10 @@ func _process(delta: float) -> void:
 func _glow() -> void:
 	var share := clampf(_time / warning, 0.0, 1.0)
 	_disc.set_instance_shader_parameter("filled", lerpf(0.12, 1.0, share))
+	if _lump: # it only drops at the end
+		var drop := clampf((share - 0.5) / 0.5, 0.0, 1.0)
+		_lump.visible = drop > 0.0
+		_lump.position.y = lerpf(13.0, 0.3, drop * drop)
+		_lump.rotation = Vector3(_time * 5.0, _time * 3.0, 0.0)
 	var flicker := 1.0 + 0.25 * sin(_time * lerpf(9.0, 34.0, share)) * share
 	_disc.set_instance_shader_parameter("tint", Color(color, minf(_time * 5.0, 1.0) * lerpf(0.4, 1.0, share) * flicker))

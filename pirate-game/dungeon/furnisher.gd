@@ -38,11 +38,11 @@ static func pieces(look: Look) -> Array[Piece]:
 
 
 static func furnish(room: Room) -> void:
-	if room.plan.kind == Kind.HALL and room.plan.variant == RoomShapes.Hall.PILLARS:
+	if room.plan.kind == Kind.HALL and room.plan.variant == RoomShapes.Hall.PILLARS or room.plan.kind == Kind.ARENA and room.plan.variant == RoomShapes.Boss.TWINS:
 		_add_columns(room)
 	var walls := _walk_round(room)
 	_add_lamps(room, walls)
-	if room.plan.kind not in [Kind.GAUNTLET, Kind.VAULT, Kind.NOOK]:
+	if room.plan.kind not in [Kind.GAUNTLET, Kind.VAULT, Kind.NOOK, Kind.SHRINE]:
 		_line_the_walls(room, walls)
 	if not room.plan.is_built:
 		_add_drips(room)
@@ -206,10 +206,12 @@ static func _add_columns(room: Room) -> void:
 			room.model.place = Transform3D.IDENTITY
 			room.add_post(room.on_floor(spot), 0.62, top)
 			room.take(spot, 0.75)
-	room.model.place = Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, 0.0))
-	Fittings.chandelier(room.model, room.plan.ceiling_at(Vector2.ZERO) - 3.6)
+	for i in roundi(half.y / 12.0) * 2 - 1:
+		var z := (i - roundi(half.y / 12.0) + 1) * 9.5
+		room.model.place = Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, z))
+		Fittings.chandelier(room.model, room.plan.ceiling_at(Vector2(0.0, z)) - 3.6)
+		room.add_lamp(Vector3(0.0, 3.3, z), 14.0, 2.6)
 	room.model.place = Transform3D.IDENTITY
-	room.add_lamp(Vector3(0.0, 3.3, 0.0), 14.0, 2.6)
 
 
 static func _column(model: MeshMaker, top: float) -> void:

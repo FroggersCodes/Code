@@ -6,10 +6,11 @@ enum Stage { QUIET, FIGHTING, WON }
 
 const INSIDE := 3.4 # metres you have to come in before it starts
 const PAUSE := 2.6 # seconds between waves
+const CHAMPION := preload("res://combat/foes/champion.tres")
+const WEAPONS: Array[Outfit.Item] = [Outfit.Item.AXE, Outfit.Item.CUTLASS, Outfit.Item.BONE_CLUB, Outfit.Item.FORGE_HAMMER]
 
 var stage := Stage.QUIET
 ## The chest you win, and where it comes up.
-var prize: Strongbox
 var prize_rank := 2
 var prize_spot := Vector2.ZERO
 ## Everyone who's going to be in this fight, so they can be drawn in good time.
@@ -17,6 +18,9 @@ var cast: Array[Foe] = []
 
 var _coming: Array[Foe] = []
 var _next_one := 0.0
+var _champion: Foe # somebody with a name, who calls for help
+var _has_called := false
+var _helpers: Array[Foe] = []
 
 
 # --- Getting it ready -----------------------------------------------------------------
@@ -25,16 +29,6 @@ func _design() -> void:
 	Strongbox.draft(prize_rank)
 	prize_spot = clearest_spot(Vector2(0.0, -2.0), 1.4)
 	take(prize_spot, 1.1, false)
-
-
-## The open spot closest to somewhere, with this much room round it.
-func clearest_spot(near: Vector2, around: float) -> Vector2:
-	for ring in 24:
-		for i in 16:
-			var spot := near + Vector2.from_angle(TAU * i / 16.0 + ring) * ring * 0.6
-			if is_free(spot, around) and not is_near_door(spot, 4.5) and plan.room_at(spot) > around + 0.6:
-				return spot
-	return near
 
 
 func _has_gate(door: RoomPlan.Door) -> bool:
@@ -63,11 +57,6 @@ func is_calm() -> bool:
 	return stage != Stage.FIGHTING
 
 
-## The skeletons that are up and about in this room.
-func standing() -> Array[Guardian]:
-	return dungeon.fight.standing().filter(func(guardian: Guardian) -> bool: return guardian.ground() == self)
-
-
 func call_in(foes: Array) -> void:
 	_coming.append_array(foes)
 
@@ -78,13 +67,6 @@ func _send_them_in(delta: float) -> void:
 		return
 	_next_one = randf_range(0.3, 0.6)
 	bring_in(_coming.pop_front(), somewhere(dungeon.player.global_position, 6.0))
-
-
-func bring_in(foe: Foe, where: Vector3) -> Guardian:
-	var guardian := dungeon.fight.add(foe, self, where)
-	Burst.clods(dungeon.fight, guardian.position, Color("5d5148"))
-	made_noise.emit("dig", guardian.position, 0.65)
-	return guardian
 
 
 func _on_told(what: StringName, value: Variant) -> void:
@@ -103,9 +85,36 @@ func _on_told(what: StringName, value: Variant) -> void:
 				dungeon.hud.show_struggle("")
 				lift_gates()
 				_finish()
-		&"opened":
-			prize.open()
-			_share_out()
+
+
+## Thinks up somebody with a name.
+func _invent_champion(title: String, toughness: float) -> void:
+	_champion = CHAMPION.duplicate()
+	_champion.title = title
+	_champion.weapons = [WEAPONS[random.randi() % WEAPONS.size()]]
+	_champion.health *= toughness * dungeon.omen.health
+	_champion.quakes = _champion.weapons[0] == Outfit.Item.FORGE_HAMMER or random.randf() < 0.4
+	_champion.is_boss = true
+	_helpers = dungeon.crew.pick(2 if plan.depth < 0.5 else 3, plan.depth * 0.8, random)
+	cast.append(_champion)
+	cast.append_array(_helpers)
+
+
+## One frame of a fight with them. It's over when they are.
+func _fight_champion() -> void:
+	var big: Guardian = null
+	for guardian in standing():
+		if guardian.foe == _champion:
+			big = guardian
+	if not big:
+		tell(&"won")
+		return
+	if not _has_called and big.health < _champion.health * 0.6:
+		_has_called = true
+		call_in(_helpers)
+		made_noise.emit("toll", big.position, 0.8)
+		dungeon.say("%s whistles for help." % _champion.title, Hud.BAD)
+	dungeon.show_struggle(_champion.title, big.health / _champion.health)
 
 
 ## What happens first.
@@ -123,24 +132,4 @@ func _finish() -> void:
 		guardian.crumble()
 	dungeon.heal(40.0)
 	dungeon.player.shake(0.3)
-	add_prize()
-	prize.rise()
-
-
-func add_prize() -> void:
-	prize = Strongbox.make(prize_rank, transform.affine_inverse() * facing_you(prize_spot))
-	prize.opened.connect(tell.bind(&"opened"))
-	add_child(prize)
-
-
-## Standing at a spot and turned towards you.
-func facing_you(spot: Vector2) -> Transform3D:
-	var here := to_global(on_floor(spot))
-	var to := (dungeon.player.global_position - here) * Vector3(1, 0, 1)
-	return Transform3D(Basis(Vector3.UP, atan2(to.x, to.z)), here)
-
-
-## What's in the chest.
-func _share_out() -> void:
-	made_noise.emit("treasure", prize.global_position, 1.0)
-	dungeon.find_gold(random.randi_range(45, 75) + int(plan.depth * 70.0))
+	add_chest(prize_rank, facing_you(prize_spot)).rise()
