@@ -1,6 +1,0 @@
-[gd_resource type="ShaderMaterial" format=3 uid="uid://doa6d7j1a44cf"]
-
-[ext_resource type="Shader" path="res://models/painted.gdshader" id="1"]
-
-[resource]
-shader = ExtResource("1")

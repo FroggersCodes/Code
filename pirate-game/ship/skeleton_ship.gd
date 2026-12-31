@@ -82,18 +82,18 @@ func _pick(targets: Array[Ship]) -> Ship:
 	return best
 
 
-## Turns side-on to them, drifting in or out to stay at a good range, and fires.
+## Drifts in or out to a good range while the guns are loading, then turns side-on and fires.
 func _fight(away: float, world: World, battle: Battle, delta: float) -> void:
 	var to := (prey.position - position) * Vector3(1, 0, 1) / maxf(away, 0.1)
-	var side_on := to.cross(Vector3.UP)
+	var lead := ((prey.position + prey.velocity() * away / Battle.SPEED - position) * Vector3(1, 0, 1)).normalized()
+	var side_on := lead.cross(Vector3.UP)
 	if side_on.dot(forward()) < 0.0:
 		side_on = -side_on
-	var course := side_on + to * clampf((away - GOOD_RANGE) / 45.0, -0.8, 0.8)
-	_sail_for(position + course.normalized() * 70.0, 0.8, world, delta)
+	var drift := clampf((away - GOOD_RANGE) / 45.0, -0.8, 0.8) if _loading > 1.5 or away > GUN_RANGE else 0.0
+	_sail_for(position + (side_on + to * drift).normalized() * 70.0, 0.8 if drift <= 0.0 else 1.0, world, delta)
 
 	var right := forward().cross(Vector3.UP)
-	var lead := prey.position + prey.velocity() * away / Battle.SPEED - position
-	var off_beam := absf(asin(clampf((lead * Vector3(1, 0, 1)).normalized().dot(forward()), -1.0, 1.0)))
+	var off_beam := absf(asin(clampf(lead.dot(forward()), -1.0, 1.0)))
 	if _loading <= 0.0 and off_beam < ARC:
 		_loading = reload * randf_range(0.9, 1.25)
 		battle.broadside(self, signf(right.dot(to)), prey.position + Vector3.UP * prey.type.deck_height * 0.7, prey.velocity(), damage, spread)
