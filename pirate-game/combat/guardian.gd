@@ -20,7 +20,6 @@ const BURN_DAMAGE := 5.0 # every second
 const GRAVITY := 15.0
 const SHOOT_FROM := Vector2(7.0, 14.0) # metres
 const RING := 3.5 # how far away they wait for their turn
-const WADES := 0.9 # metres of water
 const STEADY_SECONDS := 1.6 # after it staggers it can't be staggered again for this long
 const CHARGE := 1.5 # how much faster they come when it's their turn, so you can't just walk backwards
 
@@ -34,7 +33,7 @@ var fire: Fire
 var person := Person.new()
 var aim_at := Vector3.ZERO # it swings round after you slowly, so keep moving
 
-var _island: Island
+var _ground: Footing
 var _time := 0.0 # seconds in this mood
 var _rest := 0.5 # seconds until it wants to attack again
 var _wind := 1.0 # how long this swing takes to wind up
@@ -55,12 +54,12 @@ var _shape := CollisionShape3D.new()
 
 
 ## `look` picks its face, its clothes and its weapon.
-static func make(kind: Foe, look: int, island: Island, where: Vector3) -> Guardian:
+static func make(kind: Foe, look: int, ground: Footing, where: Vector3) -> Guardian:
 	var guardian := Guardian.new()
 	guardian.foe = kind
 	guardian.health = kind.health
 	guardian.position = where
-	guardian._island = island
+	guardian._ground = ground
 	guardian._side = 1.0 if randf() < 0.5 else -1.0
 	guardian.person.kind = Person.Kind.SKELETON
 	guardian.person.look_seed = look
@@ -358,7 +357,7 @@ func _lie_there(delta: float) -> void:
 	if _time < 3.0:
 		person.figure.tumble(delta, func(point: Vector3) -> float:
 			var spot := person.figure.to_global(point)
-			return person.figure.to_local(Vector3(spot.x, _island.height_at(spot), spot.z)).y)
+			return person.figure.to_local(Vector3(spot.x, _ground.height_at(spot), spot.z)).y)
 	elif _time > 6.0:
 		person.position.y -= delta * 0.5
 		is_gone = _time > 7.5
@@ -379,8 +378,8 @@ func _move(wanted: Vector3, others: Array[Guardian], delta: float) -> void:
 	if _detour > 0.0:
 		_detour -= delta
 		wanted = wanted.rotated(Vector3.UP, 1.2 * _detour_side)
-	if wanted != Vector3.ZERO and _island.height_at(position + wanted.normalized() * 0.8) < -WADES:
-		wanted = Vector3.ZERO # they sink like stones
+	if wanted != Vector3.ZERO and not _ground.can_stand(position + wanted.normalized() * 0.8):
+		wanted = Vector3.ZERO
 	var grip := 1.0 - exp(-10.0 * delta)
 	_shove = _shove.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
 	velocity.x = lerpf(velocity.x, wanted.x + _shove.x, grip) if _shove.length() < 0.5 else _shove.x

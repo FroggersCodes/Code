@@ -1,6 +1,6 @@
 @tool
 class_name Island
-extends Node3D
+extends Footing
 ## An island made from a grid of heights. Change its numbers in the Inspector and click
 ## Rebuild to see the result. To add an island, duplicate one in world.tscn and move it.
 
@@ -10,6 +10,7 @@ const BEACH_SLOPE := 0.13
 const PLANT_AREA := 44.0 # trees this close together are drawn in one go
 const PATCH := 40 # the ground is drawn in patches this many squares wide, so you only draw what you see
 const DETAILED_SHADOWS := 70.0
+const WADES := 0.9 # metres of water skeletons will walk into. They sink like stones.
 const DETAILED_PLANTS := 150.0 # past this they're simpler ones, on islands big enough for it to matter
 const GROUND := preload("res://world/ground.tres")
 
@@ -102,7 +103,12 @@ func height_at(point: Vector3) -> float:
 	return ground(spot.x, spot.z)
 
 
-## The same, but for a spot measured from the middle of the island.
+## Skeletons walk along the beach, but not into the sea.
+func can_stand(point: Vector3) -> bool:
+	return height_at(point) > -WADES
+
+
+## The same as height_at(), but for a spot measured from the middle of the island.
 func ground(x: float, z: float) -> float:
 	var gx := (x + _half) / CELL
 	var gz := (z + _half) / CELL
