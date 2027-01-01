@@ -372,6 +372,10 @@ func captains_ships() -> Array[Ship]:
 	return list
 
 
+func _exit_tree() -> void:
+	Person.stop_drawing()
+
+
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1) # don't leap ahead after a stutter
 	player.is_reading = pause_menu.visible or friends_menu.visible or pages.any(func(page: PaperScreen) -> bool: return page.visible)

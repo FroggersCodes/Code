@@ -119,6 +119,13 @@ static func keep_drawing() -> void:
 		_task = WorkerThreadPool.add_task(_orders[_next].draw)
 
 
+## Waits for whoever's being drawn, because the game's about to close.
+static func stop_drawing() -> void:
+	if _task >= 0:
+		Errands.finish(_task)
+		_task = -1
+
+
 static func _draw(of_kind: Kind, with_seed: int, of_rank: int, item: Item) -> SurfaceTool:
 	var model := MeshMaker.new(with_seed)
 	if of_kind == Kind.SKELETON:

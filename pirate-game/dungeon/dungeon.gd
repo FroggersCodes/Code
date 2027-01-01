@@ -300,7 +300,7 @@ func dig(at_once := 1) -> void:
 func finish() -> void:
 	while _tasks:
 		var each: Node3D = _tasks.keys()[0]
-		WorkerThreadPool.wait_for_task_completion(_tasks[each])
+		Errands.finish(_tasks[each])
 		_tasks.erase(each)
 		_build(each)
 		_start_digging()
@@ -321,7 +321,7 @@ func _exit_tree() -> void:
 func _stop_digging() -> void:
 	_waiting.clear()
 	for each: Node3D in _tasks.keys():
-		WorkerThreadPool.wait_for_task_completion(_tasks[each])
+		Errands.finish(_tasks[each])
 	_tasks.clear()
 
 

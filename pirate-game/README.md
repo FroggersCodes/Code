@@ -18,8 +18,8 @@ download.
 | Left click | Swing or shoot what you're holding. At the wheel, fire the cannons on that side |
 | Right click | Block. Do it just before a skeleton hits you to knock it off balance |
 | Q | Hold it and move the mouse to choose an item. Tap it to swap back to the last one |
-| 1 to 7, scroll wheel | Choose an item without opening the wheel |
-| E | Use things, talk to people, take or leave the wheel. Hold it to dig |
+| 1 to 9, scroll wheel | Choose an item without opening the wheel |
+| E | Use things, talk to people, pick treasure up and put it down, take or leave the wheel. Hold it to dig |
 | R | Mend your ship |
 | Shift, Space | Run, jump |
 | M | Map and scrolls |
@@ -32,16 +32,52 @@ If it runs slowly, turn the graphics down in the pause menu.
 - Buy a scroll from the map seller for 15 gold. You can carry three, and sell them back for 5.
 - Follow the red X on the compass to the island, then read the scroll (M) to find the spot.
 - Dig, and skeletons climb out to stop you. The skulls on the scroll say how bad it'll be.
-- Buy weapons from the smith: an axe, a pistol and a blunderbuss.
+- Chests, idols and everything else that isn't loose gold has to be carried. Pick it up with E, take
+  it to your ship and put it on the shelves, then sell it to the trader in any village. You can't
+  fight with your arms full: click or press Q to drop it. The small ship has room for 6 things on her
+  shelves, the brig for 12 and the galleon for 18.
+- Chests have iron, brass and hardwood in them too. That's what you forge guns from.
+- The smith sells an axe. Every other weapon you have to forge, win or find.
 - Stock up on cannonballs, wood for the hull and cloth for the sails. Traders sell them, and
   they're lying about on the islands. The axe cuts wood from trees.
 - Sell cargo to the traders. Each village pays 50% more for the few goods it's short of.
 - Spend your gold at the shipwright: bigger ships, hull, sails, cannons, hold space and paint.
-- Sink the black skeleton ships for chests and cursed skulls. Villages are safe water.
+- Sink the black skeleton ships. What they were carrying floats, and your crew pulls it out if you
+  sail right up to it. Villages are safe water.
 - If skeletons attack a merchant, sink them and the merchant pays you.
 - Look around the islands. There's a temple, a volcano, a shipwreck, a stone circle and more.
-- If your ship sinks you lose the cargo in it. If skeletons knock you out you lose a tenth of
+- If your ship sinks you lose the cargo in it, and what was on your shelves floats where she went
+  down. It's marked on the compass, so you can go back for it. If skeletons knock you out you lose a tenth of
   your gold, and never more than 50.
+
+## The forge hammer
+
+Guns only come from forging, and you can only forge with the forge hammer. The game leads you to it:
+
+1. Talk to Granny Brine in Port Ember. She tells you a riddle about a burning ship.
+2. Work out where that ship comes up, and when. Sink her, and take the Ember Scroll from the chest
+   she leaves behind.
+3. The scroll opens the iron door in Mount Cinder. The Forgemaster is in there, and he has the hammer.
+4. Take it to the smith in any village and choose something to make. Then hit the metal while it's hot.
+
+| What you need | Where it comes from |
+| --- | --- |
+| Iron, brass, hardwood | Every treasure chest. The more gold in it, the more you find |
+| Cinder steel, heartfire | The dungeon in Mount Cinder. Heartfire comes from the boss |
+| Black coral, moonpearls | The Drowned Court. Moonpearls come from the boss |
+
+With iron, brass and hardwood you can make a pistol, a pike, a blunderbuss and a musket. The better
+weapons need something from a dungeon as well. Nothing is used up until you've finished.
+
+## Sunken treasure and the Key of the Drowned
+
+Every few minutes that you're sailing, an old wreck comes up from the bottom near you. The water
+boils first, and then she's on your compass. Swim to her low side and climb on. She goes back down
+after four minutes.
+
+There's a drowned chest on deck, and her captain is holding a piece of an old key. Find three pieces
+and take them to any smith. With the forge hammer you can make them into the Key of the Drowned,
+which opens the king's well on Crown Reef, far out west.
 
 ## Play with friends
 
@@ -80,35 +116,45 @@ How it works:
 
 - The sea is shared: skeleton ships, merchants, storms and the time of day are the same for everyone.
   It all runs on the host's computer. If the host leaves, you sail on alone.
-- Your gold, gear, cargo, scrolls and save are your own. Treasure and floating loot pay each of you,
-  so there's nothing to fight over.
+- Your gold, gear, cargo, scrolls and save are your own.
+- There's one of every treasure chest, and any of you can carry it, onto any of your ships. When one
+  of you sells it, everybody who's playing gets the full price, so there's nothing to fight over.
+- Materials and pieces of the key are for everyone who's there.
 - You can walk onto a friend's ship, steer her, fire her cannons and mend her.
 - Skeletons come in bigger groups and are harder to beat when there are more of you.
 - If you're knocked out, a friend can help you up. They stand next to you and hold E.
-- In the dungeon, whoever knocks on the iron door leads the way, and the others can follow them in.
+- In a dungeon, whoever opens the door leads the way, and the others can follow them in.
   If you're late you can squeeze through the bars into a fight. When the leader comes out, so does
   everyone else, with everything you've found.
 
 To try it by yourself, open the game twice. In Godot, click Debug, then Customize Run Instances, turn
 on Enable Multiple Instances and set the number to 2. The second window keeps its own save.
 
-## The dungeon in Mount Cinder
+## The dungeons
 
-The big volcano has a dungeon in it, and it's a different one every time you go in: the map, the
-fights, the traps, the puzzles, the powers on offer and the boss are all drawn again.
+There are two, and they're different every time you go in: the map, the fights, the traps, the
+puzzles, the powers on offer and the boss are all drawn again.
 
-- After dark a burning ship, The Everburning, sails round Mount Cinder. Sink her and take the
-  Ember Scroll from the chest she leaves behind.
-- Follow the trail up from the beach and knock on the iron door. The scroll is used up when you
-  bring something back out.
+Mount Cinder is the big volcano. At midnight a burning ship, The Everburning, comes up out of the sea
+next to it. Sink her for the Ember Scroll, follow the trail up from the beach and knock on the iron
+door.
+
+The Drowned Court is under Crown Reef: a city of coral at the bottom of the sea. Turn the Key of the
+Drowned in the big shell and jump into the whirlpool. You can breathe down there. You walk slower,
+but you jump much higher and come down slowly.
+
+- The scroll or the key is used up when you bring something back out.
 - What you find isn't yours until you're out. Leave whenever you like by the way you came in, or by
   the lift behind the boss. If you're knocked out in there you lose what you'd found, but you keep
-  the scroll.
+  the scroll or the key.
 - Every trip has an omen that changes the rules, like the lamps being out or a ghost following you.
 - There are two shrines on the way down. Each one offers three powers, and you can only take one.
   They wear off when you leave.
 - Side rooms are optional. The vault needs a key, and the skulls on the map (M) say how bad a room is.
-- There are three bosses, and each one leaves a weapon you can't get anywhere else.
+- The hoard at the end is yours to carry out. Gold goes straight into your purse, but chests and idols
+  have to go to your ship.
+- Each dungeon has three bosses. They leave weapons, or something to forge one with, that you can't
+  get anywhere else.
 
 ## Threat levels
 
@@ -118,7 +164,9 @@ fights, the traps, the puzzles, the powers on offer and the boss are all drawn a
 | 2 | 2 | 180 to 250 gold and a pearl | 26% |
 | 3 | 3 | 320 to 450 gold and 2 rubies | 13% |
 | 4 | 4 | 600 to 850 gold, 2 rubies and an idol | 6.5% |
-| 5 | 5, with a captain | 1500 to 2200 gold, 3 idols and a sword you can't buy | 2.5% |
+| 5 | 5, with a captain | 1500 to 2200 gold, 2 rubies, 2 idols and a sword you can't get anywhere else | 2.5% |
+
+The gold is what the chest sells for. There's iron, brass and hardwood in every one of them as well.
 
 Your very first scroll is always a 1. To try a 5 after that, open `combat/threats/level_5.tres`,
 set Chance to 100000 and buy another scroll. Remember to put it back to 2.5.
@@ -132,13 +180,15 @@ Click these in Godot and look at the Inspector:
 | Threat levels: the waves, the rewards and how rare each one is | the files in `combat/threats/` |
 | Skeletons that guard treasure: health, speed, weapons | the files in `combat/foes/` |
 | Weapons: damage, speed, price | the files in `combat/gear/` |
-| The dungeon's powers and omens | the files in `dungeon/brands/` and `dungeon/omens/` |
-| Where the dungeon is, and what opens it | `dungeon/delves/mount_cinder.tres` |
+| What you can forge, and what it takes | the files in `forge/recipes/` |
+| The dungeons' powers and omens | the files in `dungeon/brands/` and `dungeon/omens/` |
+| Where the dungeons are, and what opens them | the files in `dungeon/delves/` |
 | Cannonballs, wood and cloth: price, how many you get and can carry | the files in `loot/supplies/` |
 | What things sell for | the files in `loot/goods/` |
 | Each ship's speed, turning, hull and shape | `ship/sloop.tres`, `brig.tres`, `galleon.tres` |
 | How long days last, how often it storms, sky colours | `main.tscn`, Weather node |
 | Where skeletons patrol and what they sail | `main.tscn`, the patrols under SkeletonFleet |
+| How often sunken treasure comes up | the top of `sea/sunken_fleet.gd` |
 | How much loot floats about | `main.tscn`, Flotsam node |
 | How many merchants, villagers and animals there are | `main.tscn`: Merchants, Folk and Wildlife |
 | Islands: size, height, trees, what's on them | `world/world.tscn` |
@@ -157,9 +207,10 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `combat/` has the cannons, your weapons, and the skeletons that climb out when you dig
 - `friends/` has everything to do with playing together. `party.gd` looks after who's here, and the
   `shared_` files keep the sea, the fights, the digging and the dungeon the same for everyone
-- `dungeon/` has the dungeon. `plan/` draws a new map from a random number, `cave.gd` carves it out
+- `forge/` has the materials, the recipes and the anvil, and `quests/` has what Granny Brine says
+- `dungeon/` has both dungeons. `plan/` draws a new map from a random number, `cave.gd` carves it out
   of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps
-- `loot/` has everything you can pick up, buy or sell
+- `loot/` has everything you can pick up, carry, buy or sell
 - `people/` and `wildlife/` have everyone and everything that moves about
 - `sky/` has the time of day, wind and storms
 - `sounds/` makes the sounds and plays them
@@ -192,3 +243,5 @@ goes from 0 to 1:
 ```
 godot --headless --path . --fixed-fps 30 --script tests/delver.gd -- seeds=1,2,3 gear=axe,pistol skill=0.7
 ```
+
+Add `delve=drowned_court` to send it to the bottom of the sea.

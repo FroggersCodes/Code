@@ -22,11 +22,18 @@ var is_up_to_you := true
 
 var _world: World
 var _count := 0
+var _drawing := -1
 
 
 func set_up(world: World) -> void:
 	_world = world
-	WorkerThreadPool.add_task(SunkenWreck.get_ready)
+	_drawing = WorkerThreadPool.add_task(SunkenWreck.get_ready)
+
+
+func _exit_tree() -> void:
+	if _drawing >= 0:
+		Errands.finish(_drawing)
+		_drawing = -1
 
 
 func clear() -> void:

@@ -36,6 +36,7 @@ static func mesh(title: StringName, draw: Callable) -> ArrayMesh:
 			_lock.unlock()
 			if not is_busy:
 				break
+			RenderingServer.force_sync() # see Errands
 			OS.delay_usec(300)
 		_meshes[title] = (done if done else _sketch(title, draw)).commit()
 	return _meshes[title]
