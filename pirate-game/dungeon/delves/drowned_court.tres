@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Delve" format=3]
+
+[ext_resource type="Script" path="res://dungeon/delve.gd" id="1"]
+[ext_resource type="Resource" path="res://forge/stuffs/black_coral.tres" id="2"]
+[ext_resource type="Resource" path="res://forge/stuffs/moonpearl.tres" id="3"]
+[ext_resource type="Texture2D" path="res://textures/items/drowned_key.webp" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "The Drowned Court"
+island = "Crown Reef"
+scroll_title = "The Key of the Drowned"
+icon = ExtResource("4")
+note = "Swim out to the middle of Crown Reef, where the water goes dark, and find the king's door."
+rumour = "A king locked himself in under Crown Reef, and broke the key in three. The sea lifts old wrecks up now and then, and their captains are still holding the pieces."
+color = Color(0.35, 0.86, 0.8, 1)
+steel = ExtResource("2")
+heart = ExtResource("3")

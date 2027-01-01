@@ -57,6 +57,7 @@ var _circled: Ship # what the outside camera goes around
 var _since_hit := 0.0 # seconds since you last felt something hit the ship
 var _is_lost := false # your ship's going down, and you're not on it
 var _waiting := 0.0 # seconds left for a friend to help you up
+var _knows_wrecks := false
 var _is_coming_out := false # you're on your way out of the mountain
 var _trip_news := 0 # the last trip you've been told you can join
 var _is_near_friends := false # the village on the start screen is
@@ -70,6 +71,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var ship: Ship = $Ship
 @onready var gangplank: Gangplank = $Gangplank
 @onready var flotsam: Flotsam = $Flotsam
+@onready var drowned: DrownedShips = $DrownedShips
 @onready var discoveries: Discoveries = $Discoveries
 @onready var battle: Battle = $Battle
 @onready var gunner: Gunner = $Gunner
@@ -114,6 +116,7 @@ func _ready() -> void:
 	world.check_scrolls(captain.scrolls)
 	ocean.surround(world)
 	flotsam.set_up(world)
+	drowned.set_up(world)
 	player.set_up(ship, ocean)
 	gunner.set_up(captain, battle)
 	carpenter.set_up(ship, captain)
@@ -161,6 +164,8 @@ func _ready() -> void:
 	item_wheel.picked.connect(fighter.take)
 	item_wheel.swapped.connect(fighter.swap)
 	flotsam.taken.connect(_on_loot_taken)
+	drowned.rose.connect(_on_wreck_rose)
+	drowned.groaned.connect(_on_wreck_groaned)
 	flotsam.no_room.connect(func(loot: Loot) -> void:
 		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village." if loot.good else "Your shelves are full. Sell some treasure in a village."))
 	porter.changed.connect(_save)
@@ -398,6 +403,12 @@ func _process(delta: float) -> void:
 			Ship.push_apart(merchant, friend)
 	for each in ships:
 		each.model.set_wind(weather.wind)
+	var at_sea: Array[Ship] = captains_ships().filter(func(vessel: Ship) -> bool: return vessel.moored_at == null and _is_manned(vessel))
+	drowned.update(at_sea, ships, ocean, delta)
+	for wreck in drowned.wrecks:
+		for each in ships:
+			if each != ship:
+				wreck.ward_off(each)
 	battle.update(ships, world, ocean, delta)
 	if state == State.PLAYING and dungeon.is_on:
 		_explore(delta)
@@ -544,6 +555,7 @@ func open_spawn_menu(news := "") -> void:
 	fighter.recover()
 	if not Party.together:
 		flotsam.clear()
+		drowned.clear()
 	menu_camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_offer_village(news)
@@ -997,7 +1009,7 @@ func _update_trip_hud() -> void:
 
 ## Everything outside the mountain. It carries on without you, but you can't see it from in there.
 func _show_world(is_seen: bool) -> void:
-	for each: Node3D in [world, ocean, grass, ship, gangplank, party.fleet, party.fights, flotsam, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
+	for each: Node3D in [world, ocean, grass, ship, gangplank, party.fleet, party.fights, flotsam, drowned, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
 		each.visible = is_seen
 
 
@@ -1036,6 +1048,8 @@ func _leave_dungeon(reason := "") -> void:
 	captain.trips += 1
 	if scroll:
 		captain.dungeon_scrolls.erase(scroll)
+		if delve not in captain.been_to:
+			captain.been_to.append(delve)
 	_behind_curtain(func() -> void:
 		_come_out()
 		if reason != "":
@@ -1141,6 +1155,10 @@ func _sail(delta: float) -> void:
 	if impact > 1.0 and _rock_cooldown <= 0.0: # gentle scrapes are free
 		var damage := ceilf(impact * rock_damage)
 		_crash(damage, impact, "You hit a rock! -%d hull" % int(damage), Hud.BAD)
+	for wreck in drowned.wrecks:
+		impact = wreck.ward_off(ship)
+		if impact > 2.0 and _rock_cooldown <= 0.0:
+			_crash(ceilf(impact * rock_damage * 0.5), impact, "You hit the wreck!", Hud.BAD)
 	for other in skeletons.ships():
 		impact = Ship.push_apart(ship, other)
 		if impact > 2.0 and _rock_cooldown <= 0.0:
@@ -1223,6 +1241,48 @@ func _explain_mending() -> void:
 	if not _knows_mending and carpenter.is_needed():
 		_knows_mending = true
 		hud.explain("Press R to have your crew mend the ship. Wood patches the hull and cloth mends the sails,\nbut the cannons load at half speed while they're busy.", 12.0)
+
+
+## The sea gives back a treasure ship.
+func _on_wreck_rose(wreck: SunkenWreck) -> void:
+	wreck.wants_chest = _take_drowned_chest
+	wreck.wants_piece = _take_key_piece
+	var so_far: int = captain.stuff.get(Smithing.KEY_PIECE, 0)
+	wreck.show_piece(so_far if so_far < Smithing.KEY_PIECES else -1)
+	if state != State.PLAYING or dungeon.is_on or World.flat_distance(wreck.position, player.global_position) > DrownedShips.SEEN:
+		return
+	sounds.play_at("rumble", wreck.position, 1.2, 0.9)
+	sounds.play_at("splash", wreck.position, 1.2, 0.5)
+	hud.say("The sea's boiling! Something's coming up.", Hud.GOLD, 5.0)
+	if not _knows_wrecks:
+		_knows_wrecks = true
+		hud.explain("An old treasure ship! She won't stay up for long. Stop next to her, jump in\nand swim over her rail at the low end.", 14.0)
+
+
+func _on_wreck_groaned(wreck: SunkenWreck) -> void:
+	if state == State.PLAYING and not dungeon.is_on and World.flat_distance(wreck.position, player.global_position) < 160.0:
+		sounds.play_at("creak", wreck.position, 1.4, 0.6)
+		hud.say("The wreck groans. She's about to go down again!", Hud.BAD, 5.0)
+
+
+func _take_drowned_chest(wreck: SunkenWreck) -> void:
+	var chest := Prize.make(Wares.DROWNED, wreck.chest_gold)
+	if porter.hand_you(chest):
+		wreck.empty()
+		hud.say("A drowned chest, worth %d gold\n%s" % [chest.worth, discoveries.empty_out(chest.worth)], Hud.GOLD, 4.0)
+		_save()
+
+
+## A dead captain lets go of his piece of the key.
+func _take_key_piece(wreck: SunkenWreck) -> void:
+	wreck.show_piece(-1)
+	captain.gather({Smithing.KEY_PIECE: 1} as Dictionary[Stuff, int])
+	sounds.play("power", 0.8, 0.8)
+	var so_far: int = captain.stuff[Smithing.KEY_PIECE]
+	hud.say("A piece of an old key! %d of %d" % [so_far, Smithing.KEY_PIECES], Hud.GOLD, 5.0)
+	hud.explain(["It's made of coral and silver, and it's been broken on purpose.", "The two pieces pull towards each other. There's one more.",
+			"That's all of it. Now it needs an anvil, and %s." % ("your hammer" if Smithing.HAMMER in captain.gear else "a hammer that could mend it")][clampi(so_far - 1, 0, 2)], 9.0)
+	_save()
 
 
 ## The burning ship comes up out of the sea.
@@ -1555,6 +1615,8 @@ func _on_forged(recipe: Recipe) -> void:
 		fighter.take(recipe.gear)
 		hud.say("%s! %s." % [recipe.title(), recipe.note()], Hud.GOLD, 5.0)
 		hud.explain("It's on your wheel now. Hold Q to choose it.", 7.0)
+	if recipe.opens:
+		hud.say("%s! %s." % [recipe.title(), recipe.note()], Hud.GOLD, 6.0)
 	for local: Local in folk.everyone():
 		if local.person.kind == Person.Kind.SMITH and local.global_position.distance_to(player.global_position) < 6.0:
 			local.say(SMITH_LINES.pick_random(), 5.0)
@@ -1603,6 +1665,7 @@ func _update_hud() -> void:
 	var marks := discoveries.compass_marks()
 	marks.append_array(porter.compass_marks())
 	marks.append_array(quests.compass_marks(player.global_position))
+	marks.append_array(drowned.compass_marks(player.global_position))
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
 	for other: MerchantShip in merchants.ships():

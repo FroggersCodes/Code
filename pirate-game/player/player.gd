@@ -282,11 +282,22 @@ func _walk(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	if swimming and wanted:
+		_pull_yourself_up(wanted)
 	rotation = Vector3(0.0, deg_to_rad(yaw), 0.0)
 	_air = 0.0 if is_on_floor() else _air + delta
 	_step(Vector2(velocity.x, velocity.z).length() if is_on_floor() and not swimming else 0.0, delta)
 	for vessel in vessels:
 		if _bump_into(vessel):
+			return
+
+
+## Over the rail of a wreck, if you swim up against it.
+func _pull_yourself_up(wanted: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var wreck := get_slide_collision(i).get_collider() as SunkenWreck
+		if wreck and get_slide_collision(i).get_normal().dot(wanted) < 0.0 and wreck.helps_up(position):
+			velocity = wanted.normalized() * 2.2 + Vector3.UP * JUMP * 1.05
 			return
 
 

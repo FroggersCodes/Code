@@ -80,7 +80,7 @@ func _initialize() -> void:
 			continue
 		var part := MeshInstance3D.new()
 		part.mesh = Wares.mesh(good, 3 if good.look in [Good.Look.GEM, Good.Look.PEARL] else 1, true)
-		await _photograph(title, part, Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, -0.5 if good.look == Good.Look.CHEST else 0.35))
+		await _photograph(title, part, Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, -0.5 if good.is_chest() else 0.35))
 	var stuffs := PackedStringArray()
 	for look: String in Stuff.Look.keys(): # what you forge things out of
 		stuffs.append(look.to_lower())
@@ -90,6 +90,10 @@ func _initialize() -> void:
 		var model := MeshMaker.new(3)
 		OreMaker.draw(model, i as Stuff.Look)
 		await _photograph(stuffs[i], model.part(), Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, 0.5))
+	if not wanted or "drowned_key" in wanted:
+		var key := MeshMaker.new(3)
+		OreMaker.key(key)
+		await _photograph("drowned_key", key.part(), Basis(Vector3.BACK, -0.7) * Basis(Vector3.UP, 0.35))
 	for title in heaps:
 		if wanted and title not in wanted:
 			continue

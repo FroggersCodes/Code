@@ -2,23 +2,25 @@ class_name Recipe
 extends Resource
 ## Something you can make at an anvil if you've got the Forge Hammer. Smithing.RECIPES has the whole list.
 
-## What you get. Leave it empty for a key.
+## What you get.
 @export var gear: Gear
+## Or the dungeon it opens, if it's a key.
+@export var opens: Delve
 @export var needs: Dictionary[Stuff, int] = {}
 ## How many times you have to hit it.
 @export var blows := 5
 
 
 func title() -> String:
-	return gear.title
+	return gear.title if gear else opens.scroll_title
 
 
 func note() -> String:
-	return gear.note
+	return gear.note if gear else "It opens a door under %s" % opens.island
 
 
 func icon() -> Texture2D:
-	return gear.icon
+	return gear.icon if gear else opens.icon
 
 
 func can_make(with: Dictionary[Stuff, int]) -> bool:
@@ -30,7 +32,10 @@ func can_make(with: Dictionary[Stuff, int]) -> bool:
 
 ## Draws it the way ItemMaker does.
 func draw(model: MeshMaker) -> void:
-	ItemMaker.draw(model, gear.item)
+	if gear:
+		ItemMaker.draw(model, gear.item)
+	else:
+		OreMaker.key(model)
 
 
 ## On its side, pointing left, with the part you're hitting in the middle. Blades point up +Y and guns along -Z.

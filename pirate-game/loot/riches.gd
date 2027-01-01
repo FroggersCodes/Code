@@ -13,9 +13,11 @@ const CHESTS: Array[Array] = [
 	[Color("7a2f28"), Color("d9a441"), Surface.POLISHED],
 	[Color("2d3340"), Color("c3c9cf"), Surface.POLISHED],
 	[Color("d9a033"), Color("f3cf6a"), Surface.POLISHED],
+	[Color("4c5a4c"), Color("5f9486"), Surface.IRON], # years at the bottom of the sea
 ]
 
 
+const DROWNED := 6
 const WIDE := 1.1 # how big a chest is, without its lid
 const DEEP := 0.7
 const HIGH := 0.5
@@ -99,7 +101,7 @@ static func chest_lid(model: MeshMaker, rank := 1) -> void:
 	model.box(Vector3(0.0, 0.0, DEEP + 0.02), Vector3(WIDE + 0.04, 0.05, 0.035), 0.006)
 	model.box(Vector3(0.0, -0.02, DEEP + 0.03), Vector3(0.19, 0.24, 0.05), 0.014) # the lock
 	model.use(Surface.PLAIN, Color("17120d")).box(Vector3(0.0, -0.05, DEEP + 0.057), Vector3(0.026, 0.07, 0.004), 0.0)
-	if rank >= 3: # jewels on the lid
+	if rank >= 3 and rank <= 5: # jewels on the lid
 		for i in 3:
 			var where: Vector3 = arch.call(0.25, 0.02) + Vector3((i - 1) * 0.24, 0.0, 0.0)
 			gem(model, where, 0.1, GEMS[(i + rank) % GEMS.size()], Vector3(0.0, 0.7, 0.7))

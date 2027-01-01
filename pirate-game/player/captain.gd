@@ -24,6 +24,7 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 @export var trips := 0 # how many times you've brought something back from a dungeon
 @export var heard_of: Array[Delve] = [] # dungeons somebody has told you about
 @export var riddles := 0 # how much Granny Brine has told you
+@export var knows_the_king := false # and whether she's told you about the other one
 @export var has_forged := false
 
 @export_group("Ship")
@@ -52,6 +53,8 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 @export var scrolls: Array[Scroll] = []
 ## These open dungeons. Nobody sells them.
 @export var dungeon_scrolls: Array[DungeonScroll] = []
+## The dungeons you've brought something back from.
+@export var been_to: Array[Delve] = []
 ## The threat levels of easy scrolls you've sold back.
 @export var owed: Array[int] = []
 
@@ -290,6 +293,13 @@ func make(recipe: Recipe) -> void:
 	has_forged = true
 	if recipe.gear:
 		gear.append(recipe.gear)
+	if recipe.opens:
+		take_scroll_to(recipe.opens)
+
+
+## You've got one already, so there's no point in making another.
+func has_made(recipe: Recipe) -> bool:
+	return recipe.gear in gear if recipe.gear else scroll_to(recipe.opens) != null
 
 
 # --- Ships and upgrades ---------------------------------------------------------------

@@ -64,7 +64,7 @@ func show_things(prizes: Array[Prize]) -> void:
 		if _things[i].mesh == mesh:
 			continue
 		_things[i].mesh = mesh
-		var size := CHEST if prize.good.look == Good.Look.CHEST else IDOL if prize.good.look == Good.Look.IDOL else 1.0
+		var size := CHEST if prize.good.is_chest() else IDOL if prize.good.look == Good.Look.IDOL else 1.0
 		var turn := Basis(Vector3.UP, 0.09 * sin(i * 5.1 + prize.worth))
 		_things[i].transform = Transform3D(turn.scaled(Vector3.ONE * size), place_of(i))
 

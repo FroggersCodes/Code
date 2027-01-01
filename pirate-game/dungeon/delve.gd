@@ -6,6 +6,8 @@ extends Resource
 ## The island the way in is on.
 @export var island := ""
 @export var scroll_title := ""
+## A picture of it, if it's something you can make.
+@export var icon: Texture2D
 @export_multiline var note := ""
 ## What you'd hear about the scroll before you have it.
 @export_multiline var rumour := ""

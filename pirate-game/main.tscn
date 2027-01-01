@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://sky/weather.tscn" id="2"]
 [ext_resource type="Script" path="res://sea/ocean.gd" id="3"]
 [ext_resource type="Script" path="res://sea/flotsam.gd" id="4"]
+[ext_resource type="Script" path="res://sea/drowned_ships.gd" id="drowned"]
 [ext_resource type="PackedScene" path="res://ship/ship.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://loot/chest.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://loot/planks.tscn" id="7"]
@@ -117,6 +118,9 @@ ExtResource("7"): 3,
 ExtResource("50"): 1
 })
 bottle_scene = ExtResource("16")
+
+[node name="DrownedShips" type="Node3D" parent="."]
+script = ExtResource("drowned")
 
 [node name="Discoveries" type="Node3D" parent="."]
 script = ExtResource("17")

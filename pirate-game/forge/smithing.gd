@@ -16,7 +16,9 @@ const RECIPES: Array[Recipe] = [
 	preload("res://forge/recipes/pistol.tres"), preload("res://forge/recipes/pike.tres"), preload("res://forge/recipes/blunderbuss.tres"), preload("res://forge/recipes/musket.tres"),
 	preload("res://forge/recipes/hellmouth.tres"), preload("res://forge/recipes/twin_pistol.tres"),
 	preload("res://forge/recipes/tidecutter.tres"), preload("res://forge/recipes/trident.tres"), preload("res://forge/recipes/storm_gun.tres"),
+	preload("res://forge/recipes/drowned_key.tres"),
 ]
+const KEY_PIECES := 3 # how many it was broken into
 const HAMMER := preload("res://combat/gear/forge_hammer.tres")
 const COMMON: Array[Stuff] = [IRON, IRON, IRON, IRON, BRASS, BRASS, BRASS, HARDWOOD, HARDWOOD, HARDWOOD] # what you get is drawn from these
 

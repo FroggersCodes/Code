@@ -35,14 +35,17 @@ func refresh() -> void:
 	var mine := Smithing.describe(captain.stuff)
 	%Stuff.text = "In your bag: %s" % mine if mine != "" else "Your bag's empty. There's iron, brass and hardwood at the bottom of every chest."
 	_empty(%Recipes)
-	for recipe in Smithing.RECIPES:
-		%Recipes.add_child(_show_recipe(recipe, has_hammer))
+	var possible := func(recipe: Recipe) -> bool: return recipe.can_make(captain.stuff) and not captain.has_made(recipe)
+	for now: bool in [true, false]: # what you can make straight away comes first
+		for recipe in Smithing.RECIPES:
+			if possible.call(recipe) == now:
+				%Recipes.add_child(_show_recipe(recipe, has_hammer))
 	%RecipesFrame.custom_minimum_size.y = minf(%Recipes.get_combined_minimum_size().y, MOST_ROWS)
 
 
 ## A picture, the name, what it takes and a button.
 func _show_recipe(recipe: Recipe, has_hammer: bool) -> HBoxContainer:
-	var is_mine := recipe.gear in captain.gear
+	var is_mine := captain.has_made(recipe)
 	var row := HBoxContainer.new()
 	row.tooltip_text = recipe.note()
 	var picture := _picture(recipe.icon(), 48.0)

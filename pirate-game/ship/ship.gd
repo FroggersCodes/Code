@@ -13,6 +13,8 @@ enum Crew { NONE, SAILORS, SKELETONS }
 
 const SAIL_SPEED := 0.6 # how fast sails go up and down, in full sails per second
 const RUDDER_SPEED := 2.2
+const KNOCK_REST := 1.5 # seconds before another ship can take half your speed again
+const SCRAPE_TURN := 0.45 # radians a second
 const ACCELERATION := 1.9
 const SLOWDOWN := 1.5
 const ANCHOR := 4.0
@@ -88,6 +90,7 @@ var treasure: Array[Prize] = []: # what's on the shelves
 var shelves: Shelves
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
+var _knocked := 0.0
 var _turn := 0.0
 var _height := 0.0
 var _pitch := 0.0
@@ -217,10 +220,21 @@ static func push_apart(a: Ship, b: Ship) -> float:
 	# A moored ship stays where it is. If a friend's computer runs one of them, it does its own half.
 	a.position += out * overlap * (0.0 if a.anchored else 1.0 if b.anchored or b.is_copy else 0.5)
 	b.position -= out * overlap * (0.0 if b.anchored and not a.anchored else 1.0 if a.anchored or a.is_copy else 0.5)
-	if impact > 1.0:
-		a.speed *= 0.5
-		b.speed *= 0.5
+	a._scrape_past(out, impact)
+	b._scrape_past(-out, impact)
 	return impact
+
+
+## Another ship's in the way, and `out` points away from it. The first knock takes half your speed. After that
+## you turn and slide along its side, or two ships going the same way would hold each other up for ever.
+func _scrape_past(out: Vector3, impact: float) -> void:
+	if anchored or is_copy:
+		return
+	if impact > 1.0 and _knocked <= 0.0:
+		speed *= 0.5
+		_knocked = KNOCK_REST
+	if forward().dot(out) < 0.15:
+		heading += signf(forward().cross(out).y) * SCRAPE_TURN * get_process_delta_time()
 
 
 ## A whole ship tied up at a village.
@@ -301,6 +315,7 @@ func steer(sail_input: float, turn_input: float, delta: float) -> void:
 
 ## Rides the waves by checking the water height at the bow, stern and both sides.
 func float_on(ocean: Ocean, delta: float) -> void:
+	_knocked -= delta
 	var ahead := forward() * type.length * 0.38
 	var right := Vector3(cos(heading), 0.0, -sin(heading)) * type.beam * 0.5
 	var bow := ocean.height_at(position + ahead)

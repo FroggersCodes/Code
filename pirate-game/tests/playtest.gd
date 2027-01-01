@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "scroll", "dungeon"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon"]
 
 var main: Node
 var failures := 0
@@ -384,7 +384,7 @@ func forging() -> void:
 
 	var gear: Array[Gear] = main.fighter.everything
 	for recipe in Smithing.RECIPES:
-		_check(recipe.gear in gear and recipe.gear.price == 0, "nobody sells the %s" % recipe.title())
+		_check(recipe.opens or recipe.gear in gear and recipe.gear.price == 0, "nobody sells %s" % recipe.title())
 	main._save()
 	main.free()
 	await _start("forging", true)
@@ -1264,9 +1264,94 @@ func quest() -> void:
 	captain.gather(Smithing.RECIPES[0].needs)
 	captain.make(Smithing.RECIPES[0])
 	await _wait(3)
-	_check(quests.step() == Quests.Step.DONE and main.hud.get_node("%QuestText").text == "", "and then you're done")
+	_check(quests.step() == Quests.Step.TALE and main.hud.get_node("%QuestTitle").text == Quests.SECOND_TITLE, "and then there's another story")
+	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
+	await _press_for("Listen to Granny Brine")
+	for line in Quests.TALE.slice(1):
+		await _wait(4)
+		await _press_for("Go on...")
+	_check(await _until(func() -> bool: return captain.knows_the_king, 10.0) and Quests.DROWNED in captain.heard_of, "about a king, and a key in three pieces")
+	await _wait(3)
+	_check(quests.step() == Quests.Step.PIECES and "0/3" in quests.words(), "so you need the pieces")
+	captain.gather({Smithing.KEY_PIECE: 3} as Dictionary[Stuff, int])
+	await _wait(3)
+	_check(quests.step() == Quests.Step.KEY, "and an anvil")
+	captain.make(Smithing.RECIPES[-1])
+	await _wait(3)
+	_check(quests.step() == Quests.Step.REEF and captain.scroll_to(Quests.DROWNED) != null and quests.pieces() == 0, "and then you've got the key")
+	captain.dungeon_scrolls.clear()
+	captain.been_to.append(Quests.DROWNED)
+	await _wait(3)
+	_check(quests.step() == Quests.Step.DONE and main.hud.get_node("%QuestText").text == "", "once you've used it, you're done")
+	await _wait(60)
 	await _press_for("Listen to Granny Brine")
 	_check(granny.is_talking(), "she still has something to say")
+
+
+## An old ship comes up next to you. Swims over, climbs aboard, takes what's there and carries it home before she goes down again.
+func sunken() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var drowned: DrownedShips = main.drowned
+	main.ship.position = Vector3(-700.0, 0.0, 60.0)
+	_check(drowned.wrecks.is_empty(), "there's nothing there at first")
+	drowned.next = 0.5
+	_check(await _until(func() -> bool: return not drowned.wrecks.is_empty(), 10.0), "then the sea starts to boil")
+	var wreck := drowned.wrecks[0]
+	var away: float = main.ship.distance_to(wreck.position)
+	_check(away > 90.0 and away < 190.0, "not far away (%d m)" % away)
+	_check(drowned.compass_marks(main.player.global_position).size() == 1, "she's on your compass")
+	_check(wreck.global_position.y < -15.0, "she starts at the bottom")
+	_check(await _until(wreck.is_up, 12.0), "and comes up")
+	_check_heard(["rumble"])
+
+	# Sail up next to her.
+	var side := wreck.global_basis.x * Vector3(1, 0, 1)
+	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 16.0
+	main.ship.heading = wreck.heading
+	main.ship.speed = 0.0
+	main.ship.anchored = true
+	await _wait(10)
+	_check(wreck.ward_off(main.ship) == 0.0 and main.ship.distance_to(wreck.position) > 8.0, "the two ships aren't inside each other")
+	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 2.0
+	await _wait(3)
+	_check(main.ship.distance_to(wreck.position) > 5.5, "you can't sail through her")
+	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 16.0
+	main.ship.speed = 0.0
+
+	# Swim to her bow, over the rail and up the deck.
+	var player: Player = main.player
+	player.go_ashore(wreck.to_global(Vector3(8.0, 0.0, -5.0)) * Vector3(1, 0, 1) + Vector3.DOWN, 0.0)
+	await _wait(20)
+	_check(player.swimming, "you're in the water")
+	var deck := wreck.chest.position
+	_check(await _walk_to(wreck.to_global(Vector3(0.9, 2.4, -3.5)), 14.0), "you can swim in over the rail")
+	_check(await _walk_to(wreck.to_global(Vector3(deck.x - 0.7, deck.y, deck.z - 1.3)), 14.0, 0.5), "and walk up the deck")
+	_check(not player.swimming and player.is_on_floor(), "until you're out of the water")
+	_face(wreck.piece.global_position)
+	_check(await _press_for("Take what's in his hand") and captain.stuff.get(Smithing.KEY_PIECE, 0) == 1, "her captain has a piece of the key")
+	await _wait(5)
+	_check(not wreck.piece.enabled, "only one")
+	_face(wreck.chest.global_position)
+	_check(await _press_for("Lift the drowned chest") and main.porter.yours != null, "and there's a chest")
+	_check(wreck.is_emptied and main.porter.yours.prize.worth == wreck.chest_gold and main.porter.yours.prize.good == Wares.DROWNED, "which is the one that was lying there")
+	_check(captain.stuff.size() > 1, "with something to forge with in it")
+
+	# She sinks again, and you don't.
+	wreck.age = SunkenWreck.RISING + SunkenWreck.STAYS - SunkenWreck.LAST_CALL - 0.5
+	await _wait(40)
+	_check(wreck.has_groaned, "she warns you")
+	wreck.age = SunkenWreck.RISING + SunkenWreck.STAYS
+	_check(await _until(func() -> bool: return drowned.wrecks.is_empty(), 20.0), "and goes down again")
+	await _wait(10)
+	_check(player.swimming and player.global_position.y > -2.5, "you're left swimming")
+	_check(main.porter.yours != null, "with the chest still in your arms")
+	_check(drowned.next > 200.0, "the next one won't come straight away")
+	main.ship.position = player.global_position * Vector3(1, 0, 1) + Vector3.RIGHT * 4.0
+	await _wait(5)
+	_check(await _press_for("Climb aboard"), "you can get back on your ship")
+	await _wait(10)
+	_check(main.porter.yours != null or not captain.shelves.is_empty(), "and the chest comes too")
 
 
 ## Hears about the burning ship, sleeps until nightfall, sinks her and picks up what she carries.

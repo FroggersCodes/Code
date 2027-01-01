@@ -135,10 +135,10 @@ func show_captain(captain: Captain) -> void:
 	var special := captain.dungeon_scrolls.size()
 	%Special.visible = special > 0
 	if special > 0:
-		%Special.text = captain.dungeon_scrolls[0].delve.scroll_title
+		%Special.text = "\n".join(captain.dungeon_scrolls.map(func(scroll: DungeonScroll) -> String: return scroll.delve.scroll_title))
 		%Special.add_theme_color_override("font_color", captain.dungeon_scrolls[0].delve.color.lightened(0.2))
 		%Special.position.y = below
-		below += CARGO_LINE
+		below += CARGO_LINE * special
 	%Supplies.position.y = below + 3.0
 	%Quest.position.y = below + 42.0
 	for supply in _counts:

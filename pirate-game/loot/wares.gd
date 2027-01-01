@@ -7,6 +7,7 @@ const ALL: Array[Good] = [
 	preload("res://loot/goods/sugar.tres"), preload("res://loot/goods/rum.tres"), preload("res://loot/goods/spices.tres"), preload("res://loot/goods/silk.tres"),
 	preload("res://loot/goods/pearl.tres"), preload("res://loot/goods/ruby.tres"), preload("res://loot/goods/skull.tres"), preload("res://loot/goods/idol.tres"),
 	preload("res://loot/goods/chest_1.tres"), preload("res://loot/goods/chest_2.tres"), preload("res://loot/goods/chest_3.tres"), preload("res://loot/goods/chest_4.tres"), preload("res://loot/goods/chest_5.tres"),
+	preload("res://loot/goods/drowned_chest.tres"),
 ]
 ## From plain wood to solid gold.
 const CHESTS: Array[Good] = [
@@ -14,6 +15,7 @@ const CHESTS: Array[Good] = [
 ]
 const IDOL := preload("res://loot/goods/idol.tres")
 const PEARL := preload("res://loot/goods/pearl.tres")
+const DROWNED := preload("res://loot/goods/drowned_chest.tres")
 const RUBY := preload("res://loot/goods/ruby.tres")
 const FULL: Array[int] = [180, 300, 550, 1000] # gold that takes a better chest
 
@@ -36,7 +38,7 @@ static func chest(gold: int) -> Good:
 ## How big it is when you've got your arms round it.
 static func size_of(good: Good) -> Vector3:
 	match good.look:
-		Good.Look.CHEST: return Vector3(Riches.WIDE + 0.05, 0.82, Riches.DEEP + 0.05) * CHEST_SIZE
+		Good.Look.CHEST, Good.Look.DROWNED: return Vector3(Riches.WIDE + 0.05, 0.82, Riches.DEEP + 0.05) * CHEST_SIZE
 		Good.Look.IDOL: return Vector3(0.4, 0.9, 0.34) * IDOL_SIZE
 	return CRATE + Vector3(0.02, 0.1, 0.02)
 
@@ -61,6 +63,8 @@ static func draw(model: MeshMaker, good: Good) -> void:
 		Good.Look.CHEST:
 			model.place = before * Transform3D(Basis.from_scale(Vector3.ONE * CHEST_SIZE), Vector3(0.0, 0.0, 0.0))
 			Riches.chest(model, 0.0, good.rank)
+		Good.Look.DROWNED:
+			_drowned_chest(model)
 		Good.Look.IDOL:
 			model.place = before * Transform3D(Basis.from_scale(Vector3.ONE * IDOL_SIZE), Vector3.ZERO)
 			Riches.idol(model)
@@ -68,6 +72,22 @@ static func draw(model: MeshMaker, good: Good) -> void:
 			_casket(model, good)
 		_:
 			_crate(model, good)
+	model.place = before
+
+
+## It's been down there so long that the reef thinks it's a rock.
+static func _drowned_chest(model: MeshMaker) -> void:
+	var before := model.place
+	model.place = before * Transform3D(Basis.from_scale(Vector3.ONE * CHEST_SIZE), Vector3.ZERO)
+	Riches.chest(model, 0.0, Riches.DROWNED)
+	var top := 0.79
+	Coral.clump(model, Coral.on(Vector3(-0.36, top - 0.07, -0.02), Vector3(-0.35, 1.0, -0.1)), 0.3, 0.17, 5, 0.8)
+	Coral.grow(model, Coral.Kind.BRAIN, Coral.on(Vector3(0.44, top - 0.12, -0.06), Vector3(0.5, 1.0, 0.0)), 0.26, Coral.PINK)
+	Coral.grow(model, Coral.Kind.STAR, Coral.on(Vector3(0.1, top + 0.005, 0.06), Vector3(0.0, 1.0, 0.18), 0.4), 0.27, Coral.ORANGE)
+	Coral.grow(model, Coral.Kind.FINGERS, Coral.on(Vector3(0.53, 0.06, 0.34), Vector3(0.5, 1.0, 0.5)), 0.3, Coral.YELLOW)
+	for spot: Vector3 in [Vector3(-0.2, 0.28, 0.36), Vector3(0.24, 0.16, 0.36), Vector3(-0.5, 0.14, 0.36)]:
+		Coral.grow(model, Coral.Kind.BARNACLES, Coral.on(spot, Vector3.BACK, spot.x * 9.0), 0.42, Color.WHITE)
+	Coral.grow(model, Coral.Kind.BARNACLES, Coral.on(Vector3(0.55, 0.3, 0.1), Vector3.RIGHT), 0.5, Color.WHITE)
 	model.place = before
 
 
