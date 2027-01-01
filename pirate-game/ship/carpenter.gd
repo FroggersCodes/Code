@@ -11,6 +11,7 @@ const PLANK := 12.0 # hull for each piece of wood
 const PLANK_SECONDS := 3.0
 const PATCH_SECONDS := 4.0 # to close one hole in the sails
 const HANDY := 1.7 # how much faster it goes with somebody who knows how
+const PATIENCE := 5.0 # seconds. If they still can't get to a hole by then, never mind
 const CRUMB := 0.001 # adding up small steps never comes out exact, so ignore anything smaller
 
 var is_busy := false
@@ -18,6 +19,7 @@ var is_busy := false
 var _ship: Ship
 var _captain: Captain
 var _plank := 0.0 # how much hull the wood they're nailing on has left to give
+var _walking := 0.0 # how long they've been on their way to the next hole
 var _patch := 0.0 # how much of a hole the cloth they're sewing on has left to close
 
 
@@ -47,8 +49,10 @@ func update(delta: float) -> void:
 	_ship.could_mend = is_needed() and can_mend()
 	if not is_busy:
 		return
-	# One of them hammers while another one sews.
-	var is_nailing := _mend_hull(delta)
+	# One of them hammers while another one sews. They have to get to the hole first.
+	_walking = 0.0 if _ship.is_mender_there() else _walking + delta
+	var is_on_the_way := _walking > 0.0 and _walking < PATIENCE and _hull_is_hurt() and _plank + _captain.supplies[Captain.WOOD] > 0.0
+	var is_nailing := is_on_the_way or _mend_hull(delta)
 	var is_sewing := _mend_sails(delta)
 	_ship.put_to_work(is_nailing)
 	if not is_nailing and not is_sewing:

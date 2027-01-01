@@ -328,7 +328,7 @@ func _walk_to(person: Person, where: Vector3, facing: float, then: Person.Pose, 
 	var to := (where - person.position) * Vector3(1, 0, 1)
 	if to.length() > (0.06 if person.pose == Person.Pose.WALK else 0.16):
 		person.pose = Person.Pose.WALK
-		person.pace = RUSH if stations != 0.0 else STEP
+		person.pace = RUSH if stations != 0.0 or then == Person.Pose.NAIL else STEP
 		var step := to
 		if to.length() > 0.9:
 			step = (model.way_to(person.position, where) - person.position) * Vector3(1, 0, 1)
@@ -344,6 +344,12 @@ func _walk_to(person: Person, where: Vector3, facing: float, then: Person.Pose, 
 		if person.holding != tool:
 			person.holding = tool
 	person.rotation.y = lerp_angle(person.rotation.y, facing, 1.0 - exp(-9.0 * delta))
+
+
+## True once whoever's mending has got to the next hole, or if there's nowhere that they have to go.
+func is_mender_there() -> bool:
+	var who := mender()
+	return who < 0 or who >= people.size() or _first_hole() == Vector3.INF or people[who].is_acting or people[who].pose == Person.Pose.NAIL
 
 
 func count_holes() -> int:

@@ -638,7 +638,7 @@ func supplies() -> void:
 	await _wait(5)
 	_check(main.carpenter.is_busy and await _until(func() -> bool: return ship.people[ship.mender()].pose == Person.Pose.NAIL, 12.0), "R gets somebody hammering")
 	_check(ship.crewed(-1.0).size() == 1, "which leaves one cannon with nobody behind it")
-	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they finish")
+	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 25.0), "they finish")
 	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.breached == 0 and await _until(func() -> bool: return ship.people[1].pose == Person.Pose.STAND, 5.0), "the ship is good as new")
 	_check(has.call() == [0, 3, 2], "it took 3 wood and 2 sailcloth (%s)" % [has.call()])
 	captain.supplies[Captain.WOOD] = 1

@@ -369,7 +369,7 @@ func sailing() -> void:
 	await sam.run("await test._tap(\"repair\")")
 	await _pause(0.6)
 	_check(main.carpenter.is_busy and await sam.ask("main.player.ship.is_mending"), "they can have her mended")
-	_check(await _until(func() -> bool: return ship.hull == ship.max_hull(), 14.0), "with your wood")
+	_check(await _until(func() -> bool: return ship.hull == ship.max_hull(), 25.0), "with your wood")
 
 	var home: Village = main.villages()[1]
 	ship.place(home.harbor() + Vector3(0.0, 0.0, 20.0), 0.0)
