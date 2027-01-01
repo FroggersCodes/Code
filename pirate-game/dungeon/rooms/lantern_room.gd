@@ -123,7 +123,7 @@ func on_told(what: StringName, value: int) -> void:
 			_asked = -1
 			for ring in _rings:
 				ring.hide()
-			say("Wrong plate. They've all gone dark, and something heard you.", Hud.BAD, 3.5)
+			say("Wrong plate. They'll stay dark until you've dealt with whatever heard you.", Hud.BAD, 4.0)
 			_mistake()
 
 
@@ -143,6 +143,8 @@ func update(delta: float) -> void:
 	_swim(delta)
 	var you := dungeon.player
 	if is_solved or dungeon.here != self or not you.is_on_floor() or you.has_fallen:
+		return
+	if not standing().is_empty(): # you've got enough to worry about
 		return
 	var plate := plate_under(you.global_position)
 	var next := maxi(done, _asked + 1)
