@@ -239,6 +239,14 @@ func add_solid(shape: Shape3D, where: Transform3D) -> void:
 	_body.add_child(collider)
 
 
+## How far you'd have to pull yourself up if you're swimming against something here. It's 0 if you can't.
+func climb_from(feet: Vector3) -> float:
+	for sight in get_children():
+		if sight.has_method("climb_from"):
+			return sight.climb_from(feet)
+	return 0.0
+
+
 ## Adds a node that goes away again when the island is rebuilt.
 func add_part(node: Node3D, node_name: String) -> void:
 	node.name = node_name

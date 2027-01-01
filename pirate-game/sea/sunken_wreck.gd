@@ -187,13 +187,14 @@ func ward_off(ship: Ship) -> float:
 	return impact
 
 
-## True if somebody swimming right next to her could pull themselves over the rail there.
-func helps_up(feet: Vector3) -> bool:
+## How far up the rail is for somebody swimming right next to her. It's 0 where they can't reach it.
+func climb_from(feet: Vector3) -> float:
 	var spot := to_local(feet)
 	var along := 0.5 - spot.z / TYPE.length
 	if along < ShipShape.STERN_DECK or along > 1.0:
-		return false
-	return to_global(Vector3(spot.x, _shape.rail_y(along), spot.z)).y < feet.y + OVER
+		return 0.0
+	var rise := to_global(Vector3(spot.x, _shape.rail_y(along), spot.z)).y - feet.y
+	return maxf(rise, 0.1) if rise < OVER else 0.0
 
 
 func _ask_for_chest() -> void:

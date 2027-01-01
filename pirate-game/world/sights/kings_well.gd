@@ -366,6 +366,15 @@ func _pull(share: float) -> void:
 		ocean.open_well(global_position, HOLE, share)
 
 
+## How far up it is to the terrace or the road, if you're in the water right next to one of them.
+func climb_from(feet: Vector3) -> float:
+	var at := to_local(feet)
+	var away := Vector2(at.x, at.z).length()
+	if away > HOLE - 1.2 and away < HOLE + 0.5 or away > RIM - 0.5 and away < RIM + 1.5:
+		return TOP - at.y
+	return ROAD_TOP - at.y if absf(at.x) < ROAD_WIDE * 0.5 + 0.9 and at.z > RIM and at.z < lagoon else 0.0
+
+
 func check(who: Vector3) -> void:
 	var at := to_local(who)
 	if is_open and _share > 0.9 and at.y < 0.5 and Vector2(at.x, at.z).length() < MOUTH:

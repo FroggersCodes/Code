@@ -295,7 +295,7 @@ func _walk(delta: float) -> void:
 	else:
 		velocity.y -= (SEA_GRAVITY if is_sunk else GRAVITY) * delta
 	move_and_slide()
-	if swimming and wanted:
+	if depth > 0.5 and not is_sunk and wanted:
 		_pull_yourself_up(wanted)
 	rotation = Vector3(0.0, deg_to_rad(yaw), 0.0)
 	_air = 0.0 if is_on_floor() else _air + delta
@@ -305,13 +305,18 @@ func _walk(delta: float) -> void:
 			return
 
 
-## Over the rail of a wreck, if you swim up against it.
+## Over the rail of a wreck or onto a ledge, if you swim or wade up against it.
 func _pull_yourself_up(wanted: Vector3) -> void:
 	for i in get_slide_collision_count():
-		var wreck := get_slide_collision(i).get_collider() as SunkenWreck
-		if wreck and get_slide_collision(i).get_normal().dot(wanted) < 0.0 and wreck.helps_up(position):
-			velocity = wanted.normalized() * 2.2 + Vector3.UP * JUMP * 1.05
-			return
+		var ledge: Node = get_slide_collision(i).get_collider()
+		while ledge and not ledge.has_method("climb_from"):
+			ledge = ledge.get_parent()
+		var face := get_slide_collision(i).get_normal()
+		if ledge and face.y < 0.7 and face.dot(wanted) < 0.0:
+			var rise: float = ledge.climb_from(position)
+			if rise > 0.0:
+				velocity = wanted.normalized() * 2.2 + Vector3.UP * maxf(sqrt(2.0 * GRAVITY * (rise + 0.2)), JUMP)
+				return
 
 
 ## You can land on the deck or bump into the hull, but not walk through it. Returns true if you landed.

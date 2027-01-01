@@ -1524,6 +1524,16 @@ func court() -> void:
 	_check(await _walk_to(gate.to_global(line[1]), 20.0) and await _walk_to(gate.to_global(line[2]), 20.0), "there's a path through the trees")
 	await _run_the_road(gate)
 	_check(gate.to_local(main.player.position).z < KingsWell.RIM and main.player.is_on_floor(), "you can jump the gaps in the king's road")
+	for spot: Vector3 in [Vector3(4.0, -1.2, 0.0), Vector3(-27.0, -1.2, 9.0), Vector3(0.0, -1.2, KingsWell.GAPS[0].x + 1.2)]:
+		main.player.go_ashore(gate.to_global(spot), 0.0)
+		var ahead := Vector3.BACK if spot.x == 0.0 else Vector3.RIGHT
+		_face(main.player.global_position + ahead * 5.0 + Vector3.UP * 1.6)
+		_hold("move_forward", true)
+		_check(await _until(func() -> bool: return main.player.is_on_floor() and gate.to_local(main.player.global_position).y > 0.4, 12.0), "you can climb out of the water at %s" % spot)
+		_release_keys()
+	main.player.go_ashore(gate.to_global(Vector3(0.0, KingsWell.TOP + 0.1, KingsWell.HOLE + 4.6)), 0.0)
+	_face(gate.to_global(Vector3(0.0, KingsWell.TOP + 1.2, KingsWell.HOLE + 2.9)))
+	await _wait(10)
 	_check(await _press_for("Try the lock") and not gate.is_open, "without a key, nothing happens")
 	_check(gate.delve in captain.heard_of, "but now you know what you're looking for")
 	captain.take_scroll_to(gate.delve)
