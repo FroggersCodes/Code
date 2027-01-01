@@ -5,7 +5,7 @@ extends BeastRoom
 
 const HOLES: Array[Vector2] = [Vector2(-7.6, 7.6), Vector2(7.6, 7.6), Vector2(-9.0, -0.5), Vector2(9.0, -0.5), Vector2(-7.2, -8.4), Vector2(7.2, -8.4)]
 const ARMS: Array[int] = [3, 4, 5] # in every part
-const DAZED := 8.0 # seconds
+const DAZED := 9.0 # seconds
 const DOWN := 64 # added to the arms that are up, when it's slumped
 const TURNS := 64 # an angle's sent as one of these
 const ARM := 78.0 # health
@@ -20,17 +20,20 @@ var _left_down := 0.0
 var _next_move := 3.0
 var _next_arms := 0.0
 var _fell_at := 0 # which third it was in when it went down
+var _has_fallen := false
+var _tries := 0 # how often it's been down since it last lost a third
 var _is_dead := false
 
 
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
-	_name_it("The Kraken", 620.0)
+	beast = Beast.new()
+	_name_it("The Kraken", 700.0)
 
 
 func _design() -> void:
 	Kit.draft(&"kraken", BeastProps.kraken)
-	take(Vector2.ZERO, 4.6)
+	take(Vector2.ZERO, 3.0)
 	BeastProps.kraken_bed(model)
 	add_post(Vector3.ZERO, 2.5, 1.2)
 	for hole in HOLES:
@@ -89,7 +92,10 @@ func _fight_on(delta: float) -> void:
 	if is_down:
 		_left_down -= delta
 		# It never loses more than a third at a time.
-		if _left_down <= 0.0 or beast.health < beast.most_health * (0.67 - _round() * 0.33):
+		var is_through := _fell_at < 2 and beast.health < beast.most_health * (0.67 - _fell_at * 0.33)
+		if _left_down <= 0.0 or is_through:
+			if is_through:
+				_tries = 0
 			_set_arms(0, false)
 			_next_arms = 1.3
 		return
@@ -108,12 +114,14 @@ func _fight_on(delta: float) -> void:
 				mask |= 1 << arms.find(arm)
 		if mask == 0:
 			_left_down = DAZED
+			_tries = _tries + 1 if _fell_at == _round() and _has_fallen else 1
+			_has_fallen = true
 			_fell_at = _round() # before it's down, or it gives the old one
 		_set_arms(mask, mask == 0)
 		return
 	_next_move -= delta
 	if _next_move <= 0.0 and not up.is_empty():
-		_next_move = [1.5, 1.25, 1.0][part] + randf_range(0.0, 0.5)
+		_next_move = [1.3, 1.05, 0.85][part] + randf_range(0.0, 0.5)
 		if randf() < 0.17:
 			_rain(3 + part, 2.1, 1.6, 17.0, false)
 		else:
@@ -125,7 +133,8 @@ func _round() -> int:
 
 
 func _pick_arms() -> int:
-	var count := mini(ARMS[part] + people().size() - 1, HOLES.size())
+	# It hasn't got as many left if you didn't make it the first time.
+	var count := mini((ARMS[part] if _tries == 0 else 2) + people().size() - 1, HOLES.size())
 	var order := range(HOLES.size())
 	order.shuffle()
 	var mask := 0

@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon", "court"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
 
 var main: Node
 var failures := 0
@@ -1579,6 +1579,118 @@ func court() -> void:
 	await _wait(3)
 	_check(captain.scroll_to(gate.delve) == null and captain.trips == 1, "the key has crumbled")
 	_check_heard(["treasure"])
+
+
+## In front of the first door of a room in the Drowned Court.
+func _go_down(number: int, kind: RoomPlan.Kind) -> Room:
+	var down: Dungeon = main.dungeon
+	down.clear()
+	down.prepare(number, null, Quests.DROWNED)
+	down.finish()
+	down.enter()
+	var room: Room = down.rooms.filter(func(each: Room) -> bool: return each.plan.kind == kind)[0]
+	var door := room.plan.doors[0]
+	main.player.go_ashore(down.to_global(door.spot - door.out * 2.0 + Vector3.UP * 0.1), rad_to_deg(atan2(door.out.x, door.out.z)))
+	down.go_to(room)
+	await _wait(3)
+	return room
+
+
+## What's swimming about in the Drowned Court, and its puzzles.
+func drifting() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var down: Dungeon = main.dungeon
+	var you: Player = main.player
+	var drift: DriftRoom = await _go_down(2, RoomPlan.Kind.CROSSING)
+	var pad: JellyPad = drift.steps[0]
+	you.go_ashore(pad.global_position + Vector3.UP * 1.6, 0.0)
+	_check(await _until(func() -> bool: return you.velocity.y > 7.0, 3.0), "a jellyfish throws you up")
+	var health: float = main.fighter.health
+	you.go_ashore(drift.to_global(Vector3(-6.5, -1.5, 0.0)), 0.0)
+	await _wait(20)
+	_check(main.fighter.health < health and absf(drift.to_local(you.global_position).z) > drift.edge - 1.0, "falling in stings, and you're back at the edge")
+	drift = await _go_down(4, RoomPlan.Kind.CROSSING)
+	var ray: Manta = drift.steps[0]
+	you.go_ashore(ray.global_position + Vector3.UP * 0.05, 0.0)
+	var from := you.global_position
+	await _wait(75)
+	_check(from.distance_to(you.global_position) > 2.0 and World.flat_distance(you.global_position, ray.global_position) < 1.0, "a ray carries you along")
+
+	var mirrors: MirrorRoom = await _go_down(2, RoomPlan.Kind.RIDDLE)
+	_check(mirrors.route().size() < 5 or mirrors.route()[-1] != MirrorRoom.AT_SHELL, "the mirrors don't start out right")
+	for i in MirrorRoom.MIRRORS:
+		var which := mirrors.order[i]
+		var right := mirrors.order[i + 1] if i < 3 else MirrorRoom.AT_SHELL
+		while mirrors.ways[which][mirrors.turned[which]] != right and not mirrors.is_solved:
+			mirrors._try_to_turn(which)
+			await _wait(2)
+	_check(mirrors.is_solved, "the light goes through all four pearls and the shell opens")
+	var shells: ShellRoom = await _go_down(1, RoomPlan.Kind.RIDDLE)
+	_check(shells._bells.size() == 4, "there are four shells to blow into")
+	var floor_room: LanternRoom = await _go_down(3, RoomPlan.Kind.RIDDLE)
+	var wrong := floor_room.path[0] + Vector2i(1 if floor_room.path[0].x < 4 else -1, 0)
+	if wrong in floor_room.path:
+		wrong = Vector2i(floor_room.path[0].x, 3)
+	if wrong in floor_room.path:
+		wrong.x = (wrong.x + 2) % LanternRoom.ACROSS
+	await _wait(40)
+	you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(floor_room.path[0]), 0.1)), 0.0)
+	await _wait(8)
+	_check(floor_room.done == 1, "the first plate lights up")
+	you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(wrong), 0.1)), 0.0)
+	await _wait(8)
+	_check(floor_room.done == 0, "a wrong plate puts them all out")
+	await _wait(40)
+	for plate in floor_room.path:
+		you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(plate), 0.1)), 0.0)
+		await _wait(8)
+	_check(floor_room.is_solved, "the way the fish swims is the right one")
+	_check_heard(["boing", "zap", "chime"])
+
+
+## The three who can be at the bottom, and what they leave behind.
+func beasts() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var down: Dungeon = main.dungeon
+	var you: Player = main.player
+	var captain: Captain = main.captain
+	for number: int in [6, 1, 4]:
+		var room: BossRoom = await _go_down(number, RoomPlan.Kind.ARENA)
+		var door := room.plan.doors[0]
+		you.go_ashore(room.to_global(room.on_floor(door.at - door.way * 5.5, 0.1)), you.yaw)
+		_check(await _until(func() -> bool: return room.stage == FightRoom.Stage.FIGHTING, 8.0), "%s is waiting for you" % room.boss.title)
+		var pearls: int = down.haul.stuff.get(Smithing.MOONPEARL, 0)
+		for i in 1500:
+			main.fighter.health = 100.0
+			if room.stage == FightRoom.Stage.WON:
+				break
+			if i % 30 == 29:
+				if room is KrakenRoom:
+					for arm: Tentacle in room.arms:
+						if arm.is_there():
+							arm.hurt(40.0, arm.global_position)
+				if room is BeastRoom:
+					room.beast.hurt(70.0, room.beast.global_position)
+				elif room._find(room.boss):
+					room._find(room.boss).hurt(70.0, Vector3.ZERO)
+			await process_frame
+		_check(room.stage == FightRoom.Stage.WON and down.is_beaten, "you can beat %s" % room.boss.title)
+		_check(down.haul.stuff.get(Smithing.MOONPEARL, 0) == pearls + 1, "you find a moonpearl")
+		var hoard: HoardRoom = down.rooms.filter(func(each: Room) -> bool: return each is HoardRoom)[0]
+		_check(hoard.weapon != null or hoard.relic == Smithing.DEEP_LIGHT, "there's %s behind it" % (hoard.weapon.title if hoard.weapon else hoard.relic.title))
+		hoard._take()
+		_check(hoard.weapon in down.haul.gear if hoard.weapon else down.haul.stuff.get(hoard.relic, 0) == 1, "and you can take it")
+	var harpoon: Recipe = Smithing.recipe_for(load("res://combat/gear/harpoon_gun.tres"))
+	_check(harpoon != null and harpoon.needs.has(Smithing.DEEP_LIGHT), "the light's for a harpoon gun")
+	captain.gear.append(harpoon.gear)
+	main.fighter.take(harpoon.gear)
+	await _wait(30)
+	_tap("fire")
+	await _wait(6)
+	_check(you.hands.reloading > 0.0, "and it shoots")
+	_check_heard(["roar", "swing"])
 
 
 ## Jumps wherever the sea's taken the stones away.

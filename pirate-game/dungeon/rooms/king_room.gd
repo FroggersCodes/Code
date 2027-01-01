@@ -18,8 +18,7 @@ var _swirl: Node3D
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
 	boss = _cast_boss(preload("res://combat/foes/drowned_king.tres"))
-	for i in 2:
-		_guards.append(dungeon.crew.change(preload("res://combat/foes/tide_guard.tres")))
+	_guards.append(dungeon.crew.change(preload("res://combat/foes/tide_guard.tres")))
 	_guards.append(dungeon.crew.change(preload("res://combat/foes/harpooner.tres")))
 	cast.append_array(_guards)
 
@@ -69,14 +68,14 @@ func _fight_on(delta: float) -> void:
 	_next_storm -= delta
 	if _next_storm <= 0.0:
 		_next_storm = [9.5, 8.0, 6.5][_part]
-		_rain(4 + _part, 2.2, 1.6, 18.0, false)
+		_rain(3 + _part, 2.2, 1.7, 16.0, false)
 	_next_whirl -= delta
 	if _next_whirl <= 0.0:
 		_next_whirl = [16.0, 13.0, 10.5][_part]
 		var spot := spot_of(him.global_position).limit_length(9.0)
 		var cell := Vector2i(((spot + Vector2.ONE * 16.0) * 2.0).round()).clampi(0, CELLS - 1)
 		tell(&"guns", cell.x + cell.y * CELLS)
-		dungeon.fight.add_blast(to_global(on_floor(_cell_at(cell.x + cell.y * CELLS))), self, BURST, PULLS, 30.0, 0.0)
+		dungeon.fight.add_blast(to_global(on_floor(_cell_at(cell.x + cell.y * CELLS))), self, BURST, PULLS, 24.0, 0.0)
 	struggle = boss.title
 	boss_left = left
 

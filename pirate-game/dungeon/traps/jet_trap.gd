@@ -12,7 +12,7 @@ const DAMAGE := 16.0
 const SPINES := 0.95 # how far the urchins stick out of the wall
 
 var side := 1.0 # where the urchins are
-var _stream := CPUParticles3D.new()
+var _stream: CPUParticles3D
 
 
 static func draft() -> void:

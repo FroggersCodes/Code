@@ -2,7 +2,7 @@ class_name BeastRoom
 extends BossRoom
 ## A boss that isn't a skeleton. It takes more than one of you if there are more of you.
 
-var beast := Beast.new()
+var beast: Beast
 var part := 0 # 0, 1 and 2
 
 var _last_shrug := 0.0

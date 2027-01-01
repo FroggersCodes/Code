@@ -4,30 +4,39 @@ class_name Kit
 
 static var _meshes: Dictionary[StringName, ArrayMesh] = {}
 static var _drafts: Dictionary[StringName, SurfaceTool] = {}
+static var _busy: Dictionary[StringName, bool] = {} # somebody's drawing it right now
 static var _lock := Mutex.new()
 
 
 ## Draws something now, to be used later. Any thread can call this.
 static func draft(title: StringName, draw: Callable) -> void:
 	_lock.lock()
-	var is_new := title not in _meshes and title not in _drafts
+	var is_new := title not in _meshes and title not in _drafts and title not in _busy
 	if is_new:
-		_drafts[title] = null # so nobody else starts on it
+		_busy[title] = true # so nobody else starts on it
 	_lock.unlock()
 	if is_new:
 		var done := _sketch(title, draw)
 		_lock.lock()
 		_drafts[title] = done
+		_busy.erase(title)
 		_lock.unlock()
 
 
 ## The finished model. Only for the main thread.
 static func mesh(title: StringName, draw: Callable) -> ArrayMesh:
 	if title not in _meshes:
-		_lock.lock()
-		var done: SurfaceTool = _drafts.get(title)
-		_drafts.erase(title)
-		_lock.unlock()
+		var done: SurfaceTool = null
+		while true: # another room can still be drawing something that this one needs as well
+			_lock.lock()
+			var is_busy := title in _busy
+			if not is_busy:
+				done = _drafts.get(title)
+				_drafts.erase(title)
+			_lock.unlock()
+			if not is_busy:
+				break
+			OS.delay_usec(300)
 		_meshes[title] = (done if done else _sketch(title, draw)).commit()
 	return _meshes[title]
 

@@ -966,6 +966,8 @@ func _drift_across(room: DriftRoom) -> void:
 			await _walk_to(room, Vector2(clampf(first.x, -6.0, 6.0), room.edge + 2.6), 0.35, 5.0)
 		var is_dry := false
 		var next := 0 if is_back else _closest_drifter(room)
+		if not is_back and World.flat_distance(room.steps[next].global_position, _you()) < 2.2:
+			next += 1 # it's on that one
 		var aims_at_prize := false
 		while _is_up() and not is_dry:
 			var place: Callable
@@ -1053,11 +1055,11 @@ func _float_to(room: DriftRoom, place: Callable, is_jelly: bool) -> bool:
 		var now := room.to_local(_you())
 		if (now - here).length() > 3.0: # it was put back
 			return false
+		if player.is_on_floor():
+			return true
 		if player.velocity.y > was + 2.0: # a jellyfish threw it
 			return is_jelly
 		was = player.velocity.y
-		if player.is_on_floor():
-			return true
 	return false
 
 

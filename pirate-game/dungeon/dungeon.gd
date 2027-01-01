@@ -314,6 +314,8 @@ func _build(each: Node3D) -> void:
 
 func _exit_tree() -> void:
 	_stop_digging()
+	if plan:
+		plan.forget()
 
 
 func _stop_digging() -> void:
