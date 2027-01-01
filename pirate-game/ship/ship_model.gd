@@ -367,6 +367,23 @@ func at_the_rail(point: Vector3) -> Vector3:
 	return Vector3(spot.x, floor_at(spot), spot.z)
 
 
+## What you can't walk through: where it is, as x and z, and how far across it is from the middle.
+## Where somebody stands to show you the way: on the back deck, just ahead of the wheel and to the left, so you can see
+## them while you're steering.
+func beside_the_wheel() -> Vector3:
+	var stand := keep_on_deck(Vector3(eye.x - 1.5, 0.0, maxf(_shape.z(ShipShape.STERN_DECK, 0.0) + 0.55, eye.z - 2.3)), 0.3)
+	return Vector3(stand.x, floor_at(stand), stand.z)
+
+
+## The foot of the tallest mast.
+func mast_at() -> Vector3:
+	return _shape.mast_foot(0) if _type.masts < 3 else _shape.mast_foot(1)
+
+
+func posts() -> Array[Vector3]:
+	return _posts
+
+
 ## True if there's nothing within `room` metres of a spot on deck that you'd have to walk round.
 func is_clear(point: Vector3, room: float) -> bool:
 	var flat := Vector2(point.x, point.z)

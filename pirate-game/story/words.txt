@@ -4,25 +4,54 @@
 #
 #   - A line that starts with # is a note. The game doesn't read it.
 #   - [names in brackets] say where the words go. Leave those as they are.
-#   - When somebody's talking, every line is one speech bubble. Add lines or take them away, as you like.
+#   - When somebody's talking, every line is one moment of a cutscene. Add lines or take them away, as you like.
 #   - Blank lines don't matter, except in the log, where they start a new paragraph.
-#   - " / " starts a new line inside a bubble.
+#   - " / " starts a new line on the screen.
 #   - {words in curly brackets} are filled in by the game. Leave them in, or take them out, but don't change them.
 #
+# How to direct a cutscene. You don't need any of this, it's all extra:
+#   - (shrugs) in front of a line makes them do that while they say it. It can go in the middle of a line too.
+#     These all work: nods, shakes head, shrugs, points, points down, laughs, sighs, leans in, looks away, looks down,
+#     looks up, scratches head, crosses arms, hands on hips, waves, salutes, thinks, whispers, spreads arms,
+#     holds out hand, holds up hand, bows, hand on heart, shivers, knocks, surprised, frowns, closes hand
+#   - A line with only (shrugs) and no words is fine. They'll do it without saying anything.
+#   - YOU: in front of a line means it's you. You never say anything, but you can do things, like YOU: (nods)
+#   - When there's more than one person, put the name of whoever's talking in front, in capitals, like MAGS: Hello.
+#   - A line that starts with > shows something else instead of whoever's talking, until the next one:
+#       > the rowing boat        where Mags found you
+#       > the midnight sea       Mount Cinder at night, and a light under the water
+#       > the burning ship       the Everburning comes up
+#       > the iron door          the way into Mount Cinder
+#     These are all parts of a shadow play on your ship's sail, so they only work when you're on board:
+#       > the king and the sea   > the wedding   > the locked door   > the doorman   > the three captains
+#     And these work anywhere:
+#       > back                   back to whoever's talking
+#       > black                  everything goes dark. Good for the end, when somebody has to go somewhere.
+#   - The cameras look after themselves.
+#
 # The story so far, in order:
+#   Mags Tarrow pulls you out of the sea and teaches you how to sail. She's your first crew, and somebody from the same
+#   village is your second. They tell you about the Everburning, and that's where the rest of it starts.
 #   Captain Bell wanted to get five totems onto one ship. She was sure it mattered, and she never found out why.
 #   One evening, ten months ago, her ship was there, and then it wasn't. That was at six minutes past seven.
 #   You were on board. You don't remember any of it. You've got her log, and a ship with five empty places.
+#   The second totem's different. Nobody tells you about it until the king's own doorman knocks on your ship.
 #   This version of the game ends when you've got the first two. Nobody in it knows what they do.
 #
 # Who's who:
 #   You .................. the Kittiwake's newest deckhand. Nobody ever says your name.
 #   Josephine Bell ....... captain of the Kittiwake. Missing. Her log was in your coat.
+#   Mags Tarrow .......... found you. Used to fish. Lives wherever you start.
+#   Dunstan Cobb ......... Saltwick. Fires cannons. Can't hear you.
+#   Sal Whitlock ......... Gannet Cove. Climbs masts. Doesn't trust the ground.
+#   Tobias Rusk .......... Port Ember. The smith's apprentice. Breaks things, and then mends them.
+#   Edda ................. Heron's Rest. Brother Anselm's novice. Talks to the dead, and would like some company.
 #   Tam Pell ............. Saltwick. Used to be her bosun, until he lost a leg.
 #   Ines Marrow .......... Gannet Cove. Counts the fishing boats out, and counts them back in.
 #   Brother Anselm ....... Heron's Rest. Keeps a lantern lit for everybody who's lost at sea.
 #   Granny Brine ......... Port Ember. Tells stories.
 #   Wick ................. the castaway on Crab Cay. Used to be the Kittiwake's cook.
+#   Ambrose Tull ......... doorman to the Drowned King. Been dead for four hundred years. Very polite.
 #   The Drowned King ..... married the sea. He's one of the three who keep the Tide Totem.
 
 
@@ -34,11 +63,11 @@
 The Missing Captain
 
 [intro]
-Three weeks ago, some fishermen found you drifting in a rowing boat without any oars. You don't remember getting into it.
-
 Your ship was the Kittiwake. Your captain was Josephine Bell. Nobody's seen either of them for ten months.
 
-Her log was buttoned up inside your coat. Most of the pages are torn out.
+Three weeks ago, Mags Tarrow pulled you out of the sea in a rowing boat without any oars. You don't remember getting into it.
+
+Captain Bell's log was buttoned up inside your coat. Most of the pages are torn out.
 
 
 # ======================================================================================
@@ -210,9 +239,286 @@ Click something to put it on your compass.
 
 
 # ======================================================================================
+#  LEARNING TO SAIL: what it says at the bottom of the screen at each step
+# ======================================================================================
+
+[lesson.patch]
+WASD to walk, Shift to run, Space to jump, E to use things, J for the captain's log.
+Your ship's at the end of the gangplank, and she's got holes in her.
+Stand next to one and hold E to nail a plank over it.
+
+[lesson.gun]
+Stand behind a cannon on the side that faces the barrel, and press E.
+The ring on the water shows where the ball will land. Move the mouse to aim, and click to fire.
+You load it again yourself. That takes three seconds.
+
+[lesson.sail]
+Stand at the wheel at the back of your ship and press E. Hold W to let the sails out. A and D steer.
+The mark on your compass is where the treasure is. Hold S to stop when you get there.
+You can jump off, and there's a ladder on the side for getting back on.
+
+[lesson.dig]
+Press M to look at the map. Find the X, hold Q to get your shovel out, and hold E to dig.
+The dead will climb out to stop you. Hold Q again for your sword: left click swings it, right click blocks.
+
+[lesson.haul]
+Press E to pick the chest up. If you need your hands for something else, click to drop it.
+Climb aboard with it, and put it on the shelves.
+
+[lesson.sell]
+Take it to any village. Stop next to the pier, and press E at the wheel to tie up.
+The trader buys whatever's on your shelves.
+
+[lesson.buy]
+You haven't got a map. The map seller in any village has more, for 15 gold.
+
+
+# ======================================================================================
+#  MAGS TARROW, who found you
+# ======================================================================================
+
+# The very first thing in the game.
+[mags.hello]
+> the rowing boat
+Three weeks ago my net caught on something heavy. / I thought it was a tuna. I was so happy.
+It was you. In a rowing boat, without any oars, / singing in your sleep.
+> back
+(waves) And now look at you! Standing up!
+(leans in) Do you remember any of it yet?
+YOU: (shakes head)
+(shrugs) Well. I can't remember last Tuesday.
+(points) See that sloop? She belonged to your captain. Jo Bell paid for this berth a year ahead, / and then nobody ever saw her again.
+They were going to chop her up for firewood. I said she was yours. / (laughs) You're welcome.
+(hands on hips) She's got {holes} holes in her, and she hasn't got a crew. So you'll have to do everything yourself. / I'll tell you how.
+(holds out hand) And this was buttoned up inside your coat. It's your captain's log. / I only read the first bit. And the last bit.
+
+[mags.patch]
+(points) The holes are on the deck. You can't miss them. You'll be standing in one.
+Planks are on board. Get next to a hole, hold E, and hit your thumb as little as you can.
+
+[mags.gun]
+(points) See that barrel out there, with the flag? I don't like it.
+Get behind a cannon, point it a bit higher than you think, and get rid of it for me.
+
+# What she shouts from the pier.
+[mags.shout.patched]
+That'll float! Now the cannon. / See that barrel? I've never liked it.
+
+[mags.shout.hit]
+Ha! Come here, I've got something for you.
+
+[mags.map]
+(laughs) You've murdered a barrel. We'll all sleep better.
+So you can patch her up, and you can shoot. / (sighs) Now you need money. Everything with sails costs money.
+(looks away) ...Nobody's listening, are they?
+(holds out hand) I caught this last spring. It was inside a fish. / It's a treasure map, and it's a real one.
+(points) It's for {island}. Follow your compass, find the X, and dig.
+(leans in) Now listen. When you start digging, somebody's going to climb out and ask you to stop. / They'll be very thin.
+(crosses arms) They're slow. Wait for them to swing, and then hit them. / Don't feel bad. They're dead already.
+Get the chest back to your ship, put it on the shelves, and sell it to a trader.
+The skeleton ships won't bother you. One person, in that? / (shrugs) You're not worth the cannonball.
+YOU: (nods)
+(hands on hips) And no, I'm not coming. Not until that boat's made somebody some money.
+
+[mags.dig]
+(points) {island}. Find the X, dig, and bring back whatever's in the hole.
+If you get lost, press M. If you get bitten, that's the sword's job.
+
+[mags.sell]
+(surprised) Is that a chest on your shelves? / Don't show it to me! Sell it to the trader!
+
+# If you've lost the map, and you can't pay for another one.
+[mags.again]
+(sighs) You lost it. Of course you did.
+(holds out hand) It was a very big fish. There was another one inside. / This one's for {island}.
+
+[mags.join]
+(surprised) You came back. / You came back with money.
+(leans in) How much? ...Say that again, slowly.
+(looks away) I've been pulling up fish for twenty-six years, / and you did that in an afternoon with a shovel.
+(salutes) Right. I'm coming with you. / Give me one of those cannons. I've always wanted one.
+YOU: (nods)
+(thinks) We could do with one more, though. / {mate} lives here, and wants to get off this island more than anybody I know.
+Go and ask. I'll put my things on board.
+> black
+
+# What happens on deck, once there are three of you. MATE is whoever you found in the village.
+[crew.legend]
+MAGS: (spreads arms) Well, that's us, then. Three of us.
+MATE: (points down) There's only two bunks down there.
+MAGS: (shrugs) Somebody can sleep in the daytime. But that's it. She's full.
+MATE: (holds up hand) If you want a proper crew, captain, you want a brig. Four bunks, and twice the cannons. / Any shipwright'll build you one for {price} gold.
+MAGS: And there's somebody in every village who'd jump at it.
+MAGS: (looks away) ...You'd need a brig for her, as well.
+MATE: (frowns) Don't. Not on the water, Mags.
+MAGS: (whispers) The Everburning.
+YOU: (thinks)
+> the midnight sea
+MAGS: My mother saw her, once. She was out by Mount Cinder, at midnight, with the lamps out. / She said the sea went orange from underneath.
+> the burning ship
+MAGS: And up she came. A whole ship, on fire from end to end, / and she'd been under the water all day long.
+MATE: They say she caught light on the day she was built, and nobody's ever been able to put her out. / Not even the sea.
+MAGS: She goes round and round that mountain till it gets light. / As if she was guarding something.
+> the iron door
+MATE: There's a door up there. Iron. Halfway up the mountain. / I know somebody who knocked on it.
+MAGS: And?
+MATE: Something knocked back.
+> back
+MAGS: (crosses arms) Whoever sinks her gets whatever's behind that door. That's how my mother told it.
+MATE: (shakes head) Nobody sinks her. Nobody even knows what she wants.
+MAGS: (points) There's an old woman in Port Ember who does. Granny Brine. It's her family's story. / She tells it properly, with the riddle and everything.
+MATE: (sighs) And now I'm not going to sleep. Thank you, Mags.
+
+
+# ======================================================================================
+#  THE OTHERS YOU CAN TAKE ON
+#  There's one in every village. "early" is before they've got a reason to talk to you, "hello" is when they join, and
+#  "full" is when there isn't a bunk left.
+# ======================================================================================
+
+[cobb.early]
+(leans in) What? / (shakes head) No, you'll have to come back when you've got something to say.
+
+[cobb.hello]
+(leans in) WHAT? / (laughs) You'll have to speak up. I fired the noon gun here for thirty years.
+They've got a bell now. They say it's quieter. / (shrugs) I couldn't tell you.
+(points) I saw you shooting. You pulled left.
+YOU: (shrugs)
+I can load one of those in my sleep. I have done. / That's why they've got a bell.
+(crosses arms) Give me a cannon, and a bunk, and somebody to shout at. That's all I want.
+(salutes) What did you say your name was? / ...No, didn't catch it. Captain it is.
+> black
+
+[cobb.full]
+(leans in) WHAT? / (shakes head) No bunk? Then come back with a bigger ship. I'm too old for hammocks.
+
+[sal.early]
+(looks up) Shh. I'm listening to the wind. / It says you haven't got a job for me.
+
+[sal.hello]
+(shivers) Do you feel that? No, you wouldn't. It's the ground. It isn't moving.
+I don't trust it. Anything that big that sits that still / is waiting for something.
+(looks up) I was top hand on a whaler. Ninety feet up, in the wind, with nothing to hold. / Best year of my life.
+Then I fell in love and moved to a cottage. / (sighs) The cottage didn't move at all.
+(points) That's your ship? Her sails are on upside down. No, they are. Nearly.
+(salutes) I'll get you two more knots out of her before breakfast. Show me the mast.
+> black
+
+[sal.full]
+(looks away) Two hammocks, and there's somebody in both of them. / Get a bigger ship, and get it soon. I think the ground's noticed me.
+
+[tobias.early]
+(looks down) I can't talk. I'm holding something together. / If I let go, it's going to be very loud.
+
+[tobias.hello]
+(surprised) Don't touch that! ...Sorry. It's fine. It's only the handle. It always does that.
+(hands on hips) I've mended everything in this town. Twice. / (looks away) I'd broken most of it.
+He says I can have my own anvil when I've stopped setting fire to his. / That was four years ago.
+(leans in) But a ship's mostly wood, isn't it? I'm good with wood. / It's so much quieter when you drop it.
+YOU: (nods)
+(surprised) Really? You mean it? / (salutes) You won't be sorry! You might be a bit sorry.
+> black
+
+[tobias.full]
+(frowns) There's nowhere for me to sleep? / I could mend you a bigger ship, if you bought me one.
+
+[edda.early]
+(whispers) Not now. Somebody's talking. / (shakes head) No, you can't hear them. They're dead.
+
+[edda.hello]
+(nods) I've lit three hundred and twelve lanterns today. I'm going to do it again tomorrow. / And the day after that.
+Brother Anselm says I ask the dead too many questions. / (shrugs) They started it.
+(leans in) They talk about you. Did you know that? / They don't say your name. They say "the one who came back".
+YOU: (surprised)
+(looks away) I'd like to meet somebody who's still alive, for a change.
+I can clean a wound, and I can sew it shut. I've only practised on people who didn't mind.
+(bows) I'll be very quiet. You won't even know I'm standing behind you.
+> black
+
+[edda.full]
+(looks down) There isn't room. That's all right. / I'm used to waiting. Everybody I know is.
+
+# What they're good at. It says this when they join.
+[knack.mags]
+Mags mans a cannon, and she'll haul more out of anything that's floating in the sea.
+Look out to the side, and click. They fire at whatever you're looking at.
+
+[knack.cobb]
+Dunstan Cobb mans a cannon, and all of your cannons load faster while he's on board.
+
+[knack.sal]
+Sal Whitlock mans a cannon, and your ship's faster while she's on board.
+
+[knack.tobias]
+Tobias Rusk mans a cannon, and mends the ship faster than anybody. Press R to have her patched up.
+
+[knack.edda]
+Edda mans a cannon, and you heal faster while you're on board with her.
+
+[knack.tull]
+Ambrose Tull stands next to you at the wheel, and points. Steer wherever he's pointing.
+The closer you get, the more his teeth chatter. He doesn't need a bunk.
+
+# Once he's stopped looking for his king.
+[knack.tull.home]
+From now on Ambrose Tull mans a cannon, and all of your cannons load faster at night.
+
+
+# ======================================================================================
 #  THE QUESTS
 #  The title, and then what it says in the corner of the screen at each step.
 # ======================================================================================
+
+[quest.start.title]
+Three weeks ashore
+
+[quest.start.hello]
+Talk to Mags Tarrow. She's on the pier in {village}.
+
+[quest.start.patch]
+Nail planks over the holes in your deck. {holes} to go.
+
+[quest.start.gun]
+Sink the barrel with a cannon.
+
+[quest.start.map]
+Go back to Mags. She's got something for you.
+
+[quest.start.sail]
+Sail to {island}. It's on your compass.
+
+[quest.start.dig]
+Find the X on {island}, and dig.
+
+[quest.start.fight]
+Don't let them stop you.
+
+[quest.start.haul]
+Carry the chest to your ship.
+
+[quest.start.sell]
+Sell it to the trader in any village.
+
+[quest.start.buy]
+Buy a treasure map from a map seller.
+
+[quest.start.join]
+Show Mags what you've earned. She's on the pier in {village}.
+
+[quest.crew.title]
+More hands
+
+[quest.crew.find]
+Ask {mate} in {village} to come with you.
+
+[quest.crew.aboard]
+Go aboard. Your crew's waiting for you.
+
+[quest.crew.brig]
+Your ship's full. Save up {price} gold, and buy a brig from a shipwright.
+
+[quest.crew.more]
+There are empty bunks on your ship. Somebody in every village wants to go to sea.
 
 [quest.saltwick.title]
 The bosun she left behind
@@ -277,11 +583,12 @@ Captain Bell put her cook ashore on Crab Cay. See if he's still there.
 [quest.king.title]
 The king who married the sea
 
-[quest.king.ask]
-Granny Brine in Port Ember has another story for you.
+[quest.king.knock]
+Something's been following your ship since you used that hammer. Stay out at sea after dark, and listen.
+
 
 [quest.king.pieces]
-Sunken treasure comes up now and then while you're sailing. Find the pieces of the king's key: {count}/{all}
+Tull's teeth are chattering. Sail wherever he's pointing, and find the pieces of the king's key: {count}/{all}
 
 [quest.king.key]
 Take the three pieces to any smith's anvil and forge the key.
@@ -315,7 +622,7 @@ The Tide Totem
 {count} of its {all} faces are awake. The key's still humming, so go back down under Crown Reef and beat whoever's next.
 
 [quest.court.again]
-{count} of its {all} faces are awake. You need another Key of the Drowned to go back down. Keep an eye out for sunken treasure.
+{count} of its {all} faces are awake. You need another Key of the Drowned to go back down. Steer wherever Tull's pointing.
 
 [quest.court.take]
 All three faces are awake. Go back down under Crown Reef and bring the totem out.
@@ -354,86 +661,99 @@ It fits. For a moment, they both hum the same note.
 #  TAM PELL, Saltwick
 # ======================================================================================
 
+# Before you've got a crew.
+[pell.early]
+(shakes head) Can't stop, these nets won't mend themselves. / Come back when you've got a crew, and I might have a story for you.
+
 [pell.hello]
-Can't stop, these nets won't mend themsel... Hang on. That coat.
-That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
-I was her bosun, eleven years. Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
-See the five holes in your railing? / I cut those, and five just like them in the Kittiwake. / She'd never say what for.
-She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
-I never swore you wouldn't. Here. She drew the map herself.
-Take a shovel, and a sword. / She never buried anything without asking somebody to sit on it.
+(shakes head) Can't stop, these nets won't mend themsel... (surprised) Hang on. That coat.
+(leans in) That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
+I was her bosun, eleven years. (looks down) Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
+(holds up hand) See the five holes in your railing? / I cut those, and five just like them in the Kittiwake. / She'd never say what for.
+(whispers) She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
+(holds out hand) I never swore you wouldn't. Here. She drew the map herself.
+YOU: (nods)
+(points) Take a shovel, and a sword. / She never buried anything without asking somebody to sit on it.
 
 [pell.dig]
-Broken Keel's north of here. It's the one with half a ship on the beach.
-X marks the spot. It's not complicated, deckhand.
+(points) Broken Keel's north of here. It's the one with half a ship on the beach.
+(shrugs) X marks the spot. It's not complicated, deckhand.
 
 [pell.after]
-Her good boots? She left me her good boots? / ...I've only got the one foot, Jo.
+(surprised) Her good boots? She left me her good boots? / (looks down) ...I've only got the one foot, Jo.
 
 # Everybody has something to say when both totems are on your ship.
 [pell.totems]
-Two of them! It took Jo the best part of a year to get that far.
-They fit, then. I measured those holes twice. / ...Do they have to look like that?
-
+(surprised) Two of them! It took Jo the best part of a year to get that far.
+(nods) They fit, then. I measured those holes twice. / (shivers) ...Do they have to look like that?
 
 # ======================================================================================
 #  INES MARROW, Gannet Cove
 # ======================================================================================
 
+# Before you've got a crew.
+[ines.early]
+(holds up hand) Seven, eight... Don't talk to me. I'm counting. / Come back when you've got a crew to count.
+
 [ines.hello]
-I count the boats out, and I count them back in. That's the whole job. / I used to like it.
-You're off the Kittiwake. I counted her out, ten months ago. / Flat calm. Six minutes past seven in the evening.
-I looked down to write it in my book. / When I looked up, there wasn't any ship.
+I count the boats out, and I count them back in. That's the whole job. / (sighs) I used to like it.
+(leans in) You're off the Kittiwake. I counted her out, ten months ago. / Flat calm. Six minutes past seven in the evening.
+(looks down) I looked down to write it in my book. / (looks up) When I looked up, there wasn't any ship.
 I've still got the line open, waiting to count her in.
-Jo left a strongbox with me. "Give it to whoever comes asking," / she said, "as long as they look like they can swim."
-But the Grinning Widow's got it. Skeleton sloop, comes by every month. / She took the box, and she took a boat with two of my boys in it.
-Sink her, and bring me that box. Don't try to open it. I've got the only key.
+YOU: (looks away)
+(hand on heart) Jo left a strongbox with me. "Give it to whoever comes asking," / she said, "as long as they look like they can swim."
+(points) But the Grinning Widow's got it. Skeleton sloop, comes by every month. / She took the box, and she took a boat with two of my boys in it.
+(crosses arms) Sink her, and bring me that box. Don't try to open it. I've got the only key.
 
 [ines.hunt]
-She likes the water between here and Mount Cinder. / You'll know her. She's the one that's smiling.
+(points) She likes the water between here and Mount Cinder. / You'll know her. She's the one that's smiling.
 
 [ines.carry]
-You've got it? Then bring it here! I can't open it from a hundred metres away.
+(surprised) You've got it? Then bring it here! I can't open it from a hundred metres away.
 
 [ines.open]
-That's it. That's Jo's box. Hold it still...
-One page. All that trouble, for one page.
-Take this, too. We'd been saving up, / in case somebody ever sank that ship.
+(hand on heart) That's it. That's Jo's box. Hold it still...
+(looks down) One page. (shakes head) All that trouble, for one page.
+(holds out hand) Take this, too. We'd been saving up, / in case somebody ever sank that ship.
 
 [ines.after]
-Nine boats out this morning. Nine boats back. / I might get to like this job again.
+Nine boats out this morning. Nine boats back. / (nods) I might get to like this job again.
 
 [ines.totems]
-I can see them from my window, you know. / Four little lights on your railing... No. Six. Twelve?
-I've counted them three times and I get a different number. / Stay where I can see you, will you?
-
+(points) I can see them from my window, you know. / Four little lights on your railing... No. Six. (scratches head) Twelve?
+(frowns) I've counted them three times and I get a different number. / Stay where I can see you, will you?
 
 # ======================================================================================
 #  BROTHER ANSELM, Heron's Rest
 # ======================================================================================
 
+# Before you've got a crew.
+[anselm.early]
+(bows) Peace be with you. / You look like somebody who's got something else to be doing.
+
 [anselm.hello]
-There's a lantern here for everybody the sea has kept. / Three hundred and twelve of them.
-That one's yours. I'm delighted to say that I'll have to blow it out.
-I lit three when the Kittiwake didn't come home: / one for the cook, one for you, and one for Captain Bell.
-Yours went out every night, however much oil I gave it. / Hers won't go out at all. I stopped filling it months ago.
-She came here to ask me about the dead. I told her to ask them. / The Whispering Stones, east of here. After dark.
-You have to wake them in the right order. Listen.
+(spreads arms) There's a lantern here for everybody the sea has kept. / Three hundred and twelve of them.
+(points) That one's yours. I'm delighted to say that I'll have to blow it out.
+YOU: (surprised)
+(looks down) I lit three when the Kittiwake didn't come home: / one for the cook, one for you, and one for Captain Bell.
+Yours went out every night, however much oil I gave it. / (leans in) Hers won't go out at all. I stopped filling it months ago.
+She came here to ask me about the dead. (shrugs) I told her to ask them. / (points) The Whispering Stones, east of here. After dark.
+(holds up hand) You have to wake them in the right order. Listen.
 "Wake the one who fell. / Then the one with a hole through the heart."
 "Then the one who wears a crown that he never asked for. / Then the one who turned his back on the rest."
-Touch the wrong one and they'll all stop talking to you. / They're very old, and they're very easily offended.
+(shakes head) Touch the wrong one and they'll all stop talking to you. / They're very old, and they're very easily offended.
 
 [anselm.stones]
-"Wake the one who fell. / Then the one with a hole through the heart."
+(holds up hand) "Wake the one who fell. / Then the one with a hole through the heart."
 "Then the one who wears a crown that he never asked for. / Then the one who turned his back on the rest."
-After dark, mind. They sleep all day. I'm jealous.
+After dark, mind. They sleep all day. (sighs) I'm jealous.
 
 [anselm.after]
-You've talked to them. You've got that look, / as if somebody's told you the end of a joke.
+(nods) You've talked to them. You've got that look, / as if somebody's told you the end of a joke.
 
 [anselm.totems]
-Hers is still burning. I thought you'd want to know.
-It leans, lately. There's no draught in here, but the flame leans over, / as if somebody was pulling it towards the sea.
+(points) Hers is still burning. I thought you'd want to know.
+(leans in) It leans, lately. There's no draught in here, but the flame leans over, / as if somebody was pulling it towards the sea.
 
 # What the stones say when you touch them in the right order.
 [stones.1]
@@ -462,79 +782,85 @@ Something slides open in the altar.
 #  GRANNY BRINE, Port Ember
 # ======================================================================================
 
+# Before you've got a crew.
+[granny.early]
+(looks up) You're early, dear. It isn't time for that one yet. / Find yourself a crew first. It isn't a story for one.
+
 [granny.riddle]
-Sit down, captain. You've got her coat on, haven't you? / She sat just there, and wrote down every word I said.
-My gran told me this one, and her gran told her.
-There was a ship with a light in every window. / The sea drowned her, and the lights stayed lit.
+(waves) Sit down, captain. You've got her coat on, haven't you? / She sat just there, and wrote down every word I said.
+So you've heard of the Everburning. (shakes head) You've heard the short one. / The short one's for sailors.
+My gran told me this, and her gran told her.
+(leans in) There was a ship with a light in every window. / The sea drowned her, and the lights stayed lit.
+> the midnight sea
 When the day belongs to nobody, / not the old one and not the new one,
+> the burning ship
 up she comes, burning, where the mountain smokes.
 Send her down again and she'll leave you a key. / It fits a door that hasn't got a keyhole.
+> the iron door
 Behind it there's a smith who never sleeps. / With his hammer, you could make anything.
 And behind him there's something he's been told to look after. / He's never asked what it is.
-Your captain left this with me, when she'd finished writing. / "Somebody will come for it," she said.
+> back
+YOU: (thinks)
+(holds out hand) Your captain left this with me, when she'd finished writing. / "Somebody will come for it," she said.
 
 # If you don't understand the riddle, you can ask her again. Twice.
 [granny.hint.1]
-Which day does midnight belong to? Not the old one, and not the new one.
-So that's when. Now, do you know a mountain that smokes?
+(thinks) Which day does midnight belong to? Not the old one, and not the new one.
+(points) So that's when. Now, do you know a mountain that smokes?
 
 [granny.hint.2]
-Mount Cinder, dear. At midnight. A ship, on fire.
-I can't make it any plainer than that.
-And take plenty of cannonballs. She's built like a wall.
+(sighs) Mount Cinder, dear. At midnight. A ship, on fire.
+(spreads arms) I can't make it any plainer than that.
+(holds up hand) And take plenty of cannonballs. She's built like a wall.
 
 [granny.door]
-That's it. That's the key! It's still warm.
-The door's halfway up Mount Cinder. There's a trail from the beach.
-Mind the smith. He won't want to share.
+(surprised) That's it. That's the key! It's still warm.
+(points) The door's halfway up Mount Cinder. There's a trail from the beach.
+(whispers) Mind the smith. He won't want to share.
 
 [granny.hammer]
-Is that... You've got his hammer. You've actually got it!
+(surprised) Is that... You've got his hammer. You've actually got it!
 Any smith will lend you their anvil now. / Bring them iron and brass, and whatever you found inside the mountain.
-He wasn't on his own, dear. My gran always held up three fingers, / and drew a face on every one.
+(leans in) He wasn't on his own, dear. (holds up hand) My gran always held up three fingers, / and drew a face on every one.
 
 [granny.page.7]
-You've got something sticking out of your pocket, dear. / That's her writing, isn't it?
+(points) You've got something sticking out of your pocket, dear. / That's her writing, isn't it?
 
 [granny.page.9]
-Open your hand, dear. You've been holding on to that / ever since you washed up.
+(holds out hand) Open your hand, dear. You've been holding on to that / ever since you washed up.
 
 [granny.king]
-There's another one. I don't tell it on windy nights.
-There was a king who loved the sea so much / that he married her.
-So she took him home, / and his whole city with him.
-He locked the door from the inside and broke the key in three, / so that nobody would ever knock.
-And he kept one thing in there that wasn't his. / My gran held up three fingers again when she got to that part.
-Three captains drowned with a piece in their hand. / They're still holding on.
-But the sea can't leave her treasure alone. Now and then / she lifts an old ship up to look at it, and puts it back.
-So keep sailing, and watch for the water boiling. / And hang on to that hammer. You'll need it to mend the key.
+(looks away) My gran had another story. She'd never tell me that one.
+(knocks) She only ever did that. Three times, on the table. / Then she looked at the door.
+(leans in) "If anybody ever knocks on a ship," she said, "a long way out, when it's dark..."
+(holds up hand) "...be polite."
 
 [granny.pieces.1]
-Has she lifted one up for you yet?
-They never stay long. Swim in over the low side, take it and get off.
+(leans in) There's a skeleton on your ship, dear.
+(nods) He's very well dressed.
 
 [granny.pieces.2]
-You can't look for them, dear. You just sail, and they come.
+(thinks) Three captains, each with a bit of that key in their hand. / My gran wouldn't say what happened to them.
+(points) He'd know. Ask him about hinges. (shakes head) No, don't. He'll cry.
 
 [granny.key]
-Three pieces! Don't let them touch the water.
-Any anvil will do, as long as it's that hammer.
+(surprised) Three pieces! Don't let them touch the water.
+(nods) Any anvil will do, as long as it's that hammer.
 
 [granny.reef]
-It hums. Can you hear it?
-Crown Reef's out west. There's a hole in the middle where the water goes black.
-He's been on his own for a very long time. Be polite. Then run.
+(leans in) It hums. Can you hear it?
+(points) Crown Reef's out west. There's a hole in the middle where the water goes black.
+(shakes head) He's been on his own for a very long time. Be polite. Then run.
 
 [granny.after.1]
-My gran's story never had an ending. I've started to think that you're in it.
+(looks away) My gran's story never had an ending. (leans in) I've started to think that you're in it.
 
 [granny.after.2]
-She still comes up, you know. Every midnight. I can see her from here.
+(points) She still comes up, you know. Every midnight. I can see her from here.
 
 [granny.totems]
-Two of them, dear. My gran used to hold up her whole hand.
-I asked her once what happened after five. / She closed her hand, like this, and she blew out the candle.
-
+(nods) Two of them, dear. (holds up hand) My gran used to hold up her whole hand.
+I asked her once what happened after five. / (closes hand) She closed her hand, like this, and she blew out the candle.
 
 # ======================================================================================
 #  WICK, the castaway on Crab Cay
@@ -542,27 +868,29 @@ I asked her once what happened after five. / She closed her hand, like this, and
 
 # The first time you meet him. He gives you a treasure map.
 [wick.map]
-A visitor! Take this map. I've got no ship to use it.
+(waves) A visitor! Take this map. I've got no ship to use it.
 
 # If you meet him before you know who he is.
 [wick.before]
-You look like somebody I used to cook for. / You can't be, though. They're gone.
+(leans in) You look like somebody I used to cook for. / (shakes head) You can't be, though. They're gone.
 
 [wick.ask]
-Hey! Over h... / No. No, no, no. I watched you go.
-I was standing right here, boiling a crab. / The Kittiwake came round the point with all her lamps lit.
-There wasn't any wind. She was moving anyway.
-I looked down to turn the crab over. / When I looked up, there wasn't a ship.
+(waves) Hey! Over h... / (surprised) No. No, no, no. I watched you go.
+(points) I was standing right here, boiling a crab. / The Kittiwake came round the point with all her lamps lit.
+(looks away) There wasn't any wind. She was moving anyway.
+(looks down) I looked down to turn the crab over. / (looks up) When I looked up, there wasn't a ship.
 No wreck. No planks. No noise. / Only a ring on the water, getting bigger.
-Is she with you? Is the captain with you? / ...No. No, I suppose she isn't.
-She gave me this when she put me ashore, and told me to keep it dry. / I've read it every night since.
-It wasn't the cheese.
+(leans in) Is she with you? Is the captain with you?
+YOU: (shakes head)
+(looks down) ...No. No, I suppose she isn't.
+(holds out hand) She gave me this when she put me ashore, and told me to keep it dry. / I've read it every night since.
+(whispers) It wasn't the cheese.
 
 [wick.after]
-Do you want some crab? / There's a lot of crab.
+(holds out hand) Do you want some crab? / (spreads arms) There's a lot of crab.
 
 [wick.totems]
-Are they looking at me? / They're not looking at me. What are they looking at?
+(shivers) Are they looking at me? / They're not looking at me. What are they looking at?
 
 # The other things he says. He goes through them one at a time.
 [wick.tips]
@@ -574,6 +902,134 @@ Mount Cinder has rubies in its crater. And lava. Mostly lava.
 The Whispering Stones like to be listened to. Good for the wind, they say.
 A trader pays best for what his village can't get. Ask around.
 
+
+# ======================================================================================
+#  AMBROSE TULL, doorman to the Drowned King
+#  He comes to you: out at sea, at night, once you've forged something. MAGS is whoever joined you first.
+# ======================================================================================
+
+# You've looked over the side.
+[tull.knock]
+TULL: (bows) Good evening. I did knock.
+YOU: (surprised)
+MAGS: (points) Captain. Captain, that's a skeleton.
+TULL: (hand on heart) Ambrose Tull. Doorman to His Majesty the Drowned King. / Four hundred years next Thursday. May I come aboard?
+MAGS: (whispers) It's asking. They never ask.
+TULL: (looks down) I would wipe my feet. I'm afraid I'm wet all the way through.
+YOU: (nods)
+TULL: (bows) Most kind. I heard you using that hammer, / and I've waited a long time for somebody who can mend things.
+TULL: (looks away) You see, I've been locked out. / It's a little embarrassing. For a doorman.
+TULL: (holds up hand) If I could borrow a lantern, and that spare sail, I'll show you.
+> the king and the sea
+TULL: There was a king who loved the sea. / He took her flowers every morning, off the end of the pier.
+TULL: She gave him pearls. She once gave him a whale. / We didn't know where to put it.
+> the wedding
+TULL: So they got married. She came all the way up the palace steps, / and she asked him to come home with her.
+TULL: He never could say no to her. So down he went, / and the whole city went with him.
+> the locked door
+TULL: Then somebody gave him a thing to look after. / He wouldn't tell me what, or who, and he stopped sleeping.
+TULL: One night he locked the door from the inside, / and he broke the key in three, so that nobody could ever come in.
+> the doorman
+TULL: He counted everybody first. He was always very careful. / But I'd just popped out to get the cat.
+TULL: So I knocked. I've been knocking ever since.
+> the three captains
+TULL: Three captains found a piece of that key. / Not one of them would let go of it. Not even to swim.
+> back
+TULL: (shivers) I can feel them in my teeth. The closer they are, the worse it gets.
+TULL: (points) If I stood next to you at the wheel, and pointed, / would you be kind enough to go that way?
+MAGS: (shrugs) He's got better manners than you, captain.
+YOU: (holds out hand)
+TULL: (surprised) Oh. (bows) Nobody's shaken that one in a while. Mind the thumb.
+
+# Back on your ship with the first piece.
+[tull.piece.1]
+TULL: (hand on heart) That was Captain Hask. He was the first one to find us. / He tried to sell it back to the king, through the letterbox.
+MAGS: (surprised) The door's got a letterbox?
+TULL: (looks away) Not any more.
+TULL: (shivers) Oh dear. There goes the next one. It's all down my left side.
+
+[tull.piece.2]
+TULL: (nods) Captain Oriel. She was a locksmith. / She made the other two pieces herself, out of brass.
+MAGS: Did they fit?
+TULL: (sighs) Very nearly.
+TULL: (holds up hand) You don't want to very nearly fit a door like that. / It noticed.
+
+[tull.piece.3]
+TULL: (looks down) And that's Captain Dunmore. He only wanted to give it back.
+TULL: He knocked, and nobody came. So we waited together. / He was very good company. For eleven years.
+YOU: (hand on heart)
+TULL: (surprised) They've stopped. My teeth. That must be all of it!
+TULL: (points) Any anvil will do, with that hammer. / (looks away) I won't watch, if that's all right. I get emotional about hinges.
+
+# You've got the key, and you can see Crown Reef.
+[tull.door]
+TULL: (points) There. Where the water goes black. / (looks down) It's smaller than I remember.
+TULL: (holds up hand) One moment, please. I've been practising this.
+TULL: (bows) "His Majesty will see you now."
+TULL: (looks away) I'd better stay up here. Somebody ought to mind the door.
+YOU: (nods)
+TULL: If he asks where I've been... / (shakes head) No. Don't worry him. Mind the step.
+
+# The first time you come back from the palace.
+[tull.home]
+TULL: (surprised) You came back! People don't, as a rule. / Did he... was there a message?
+YOU: (looks down)
+TULL: (nods) No. No, of course not. He'll have been busy.
+TULL: (looks away) I did think there might be a note.
+MAGS: (sighs) Oh, for... (holds out hand) You can stay with us, you know. If you want.
+TULL: (looks down) That's very kind. But what would I do? You haven't got a door.
+MAGS: (points) We've got a gangplank.
+TULL: (surprised) ...You have got a gangplank.
+TULL: (hand on heart) I don't sleep, as it happens. I could do the nights. / I'm told I've got a steady hand with a cannon, as long as it stays on.
+YOU: (salutes)
+TULL: (bows) Then, captain, I accept.
+
+# ======================================================================================
+#  ON BOARD
+#  What your crew says when you talk to them on deck. Each line is a different one, and the game picks.
+# ======================================================================================
+
+[mags.deck]
+(points) That's good water for mackerel, over there. I'm not saying we should stop. / I'm only saying that it's good water.
+(laughs) I told the herring I'd be back in a week. They didn't look worried.
+(crosses arms) You still hum in your sleep, you know. It's always the same tune. / I don't know that one, and I know all of them.
+(nods) She's a good ship. She leans a bit. (shrugs) So do I.
+
+[cobb.deck]
+WHAT? (scratches head) No, I've had my breakfast, thank you.
+(hands on hips) Lead them a bit. Shoot where they're going, not where they are. / My wife told me that. She was talking about chickens.
+(points) That cannon's called Margaret. The other one isn't called anything. / We don't talk about the other one.
+(shrugs) I can't hear them coming, so I don't worry about it. I recommend it.
+
+[sal.deck]
+(looks up) It's nice up there. Nobody asks you to do anything. / (looks down) ...Did you want something?
+(holds up hand) Wind's going round. Give it an hour. / (shrugs) Or don't. It's going to do it anyway.
+(shivers) I went ashore last time. It didn't move. Not once. I hated it.
+(crosses arms) I've never fallen off anything in my life. I've let go of a few things.
+
+[tobias.deck]
+(scratches head) If you hear something fall in the water, that was meant to happen.
+(looks away) I mended the hinge on the hatch. / And then I mended the hatch. So it's one piece now. It doesn't open.
+(holds out hand) You found a loose nail? Give it here. I know where that one goes. / (thinks) I know roughly where that one goes.
+(nods) The smith said I'd be back in two days. That's the nicest thing he's ever said to me.
+
+[edda.deck]
+(looks away) There's somebody standing behind you. / (shakes head) It's all right. They're only looking at your hat.
+(nods) It's quieter out here than in the chapel. There's less of them, and they're further down.
+(holds out hand) You've got a scratch on your arm. Hold still. / (looks down) ...He says it isn't the first time you've had that one.
+(whispers) Please don't whistle after dark. You wouldn't like what joins in.
+
+[tull.deck]
+(bows) Good evening, captain. Or morning. I stopped checking.
+(hand on heart) Somebody asked me if I'd like some soup. / It went straight through, but it was a lovely thought.
+(thinks) The trick with a door is to open it as if you'd been just about to anyway.
+(looks away) I wonder who's feeding the cat.
+
+# While you're tied up in a village, he doesn't want to frighten anybody.
+[tull.village]
+(whispers) I'm a decoration. Please keep walking.
+(whispers) A child just put a hat on me. I've already got a hat. I've got two hats now.
+(whispers) Somebody asked Mags how much I was. (looks down) She said she'd think about it.
 
 # ======================================================================================
 #  THE SHIPWRIGHT'S LEDGER, in the bone yard on Mount Cinder

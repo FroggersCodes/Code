@@ -45,6 +45,9 @@ var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _knows_guns := false
+var cutscene := Cutscene.new()
+var opening := Opening.new()
+var doorman := Doorman.new()
 var _knows_swords := false
 var _knows_the_plank := false
 var _knows_mending := false
@@ -127,6 +130,7 @@ func _ready() -> void:
 	flotsam.set_up(world)
 	drowned.set_up(world)
 	player.set_up(ship, ocean)
+	player.look = captain.look
 	gunner.set_up(captain, battle)
 	carpenter.set_up(ship, captain)
 	ship.breaches.nailed.connect(_nail)
@@ -390,6 +394,7 @@ func _refit() -> void:
 	ship.hull_level = captain.upgrades.hull
 	ship.sail_level = captain.upgrades.sails
 	ship.mates = captain.aboard()
+	ship.is_looking_for_home = not Doorman.is_home(captain)
 	ship.gun_level = captain.upgrades.guns
 	ship.refit(captain.ship, captain.paint, captain.cloth)
 	ship.treasure = captain.shelves
@@ -444,7 +449,7 @@ func _process(delta: float) -> void:
 				return true
 		return false)
 	for vessel in captains_ships():
-		if vessel.moored_at == null and vessel.hull > 0.0 and _is_manned(vessel):
+		if vessel.moored_at == null and vessel.hull > 0.0 and _is_manned(vessel) and not (vessel == ship and (opening.is_harmless() or cutscene.is_on)):
 			targets.append(vessel)
 	skeletons.update(targets, eyes, world, ocean, battle, flotsam, delta)
 	merchants.update(player.ship if state == State.PLAYING else null, eyes, skeletons, battle, flotsam, world, ocean, delta)
@@ -476,6 +481,8 @@ func _process(delta: float) -> void:
 		for vessel in captains_ships():
 			_make_way(vessel, delta)
 		_run_the_ship(delta)
+		hud.visible = not cutscene.is_on
+		fighter.is_safe = cutscene.is_on
 		gunner.update(player, ship, skeletons.ships(), hud, delta)
 		fighter.is_nursed = ship.has_knack(Shipmate.Knack.HERBS)
 		fighter.update(_spot != null and _spot.shovel, delta)
@@ -486,6 +493,8 @@ func _process(delta: float) -> void:
 		folk.update(player, delta)
 		wildlife.update(player, player.ship, ocean, delta)
 		_update_action(delta)
+		opening.update(delta)
+		doorman.update(delta)
 		quests.update()
 		quests.stones.let_you_touch(quests.step(Quests.Job.HERON) == "stones")
 		_update_hud()
@@ -499,6 +508,8 @@ func _process(delta: float) -> void:
 		_share_the_wheel()
 		if ship.hull <= 0.0 and state == State.PLAYING and not _is_lost:
 			_lose_the_ship()
+	if cutscene.is_on and (state != State.PLAYING or player.has_fallen):
+		cutscene.stop()
 	if state == State.PLAYING:
 		_turn_to_the_page(delta)
 	party.move_people(delta)
@@ -660,6 +671,8 @@ func open_spawn_menu(news := "") -> void:
 ## Anywhere but the last village you were at. If you've got friends here, it's the one closest to them.
 func _offer_village(news := "") -> void:
 	var village: Village = villages().filter(func(any: Village) -> bool: return any.island.display_name != captain.home).pick_random()
+	if opening.village(): # Mags is still waiting for you
+		village = opening.village()
 	var friend := _friend_to_follow()
 	_is_near_friends = friend != null
 	if friend:
@@ -694,6 +707,10 @@ func spawn_at(village: Village) -> void:
 	_step_ashore(ship, village, ship.berth)
 	hud.say(village.island.display_name, Hud.GOLD, 3.0)
 	quests.start_near(village.island.position)
+	opening.arrive(village)
+	if opening.is_on():
+		opening.greet()
+		return
 	if not captain.has_journal:
 		_page_to_read = 0
 		_read_in = 0.5
@@ -704,6 +721,7 @@ func spawn_at(village: Village) -> void:
 func spawn_with(mate: Mate) -> void:
 	_start_playing()
 	_tie_up(spawn_menu.village)
+	opening.arrive(spawn_menu.village)
 	player.board(_by_the_wheel(mate.ship), mate.ship)
 	hud.say("You're aboard %s's ship." % mate.called, Hud.GOLD, 3.0)
 
@@ -841,6 +859,37 @@ func _connect_story() -> void:
 			return false
 		porter.let_go()
 		return true
+	opening.set_up(captain, ship, player, quests, folk, discoveries, hud, sounds, world, battle, ocean, villages())
+	opening.is_fighting = func() -> bool: return party.fights.yours() != null
+	opening.is_reading = func() -> bool: return _page_to_read >= 0
+	opening.play_on_deck = func(title: String, names: Dictionary, then: Callable) -> void: _play_aboard(title, names, then)
+	doorman.set_up(captain, ship, player, quests, hud, sounds, drowned)
+	doorman.play = func(title: String, then: Callable, guest: Person) -> void: _play_aboard(title, {}, then, guest)
+	doorman.dock = _take_on
+	doorman.is_quiet = _is_quiet
+	doorman.found.connect(party.sea.raise_wreck)
+	doorman.went_home.connect(func() -> void:
+		_refit()
+		hud.explain(Tale.page("knack.tull.home"), 12.0)
+		_save())
+	opening.gave_log.connect(func() -> void:
+		if not captain.has_journal:
+			_page_to_read = 0
+			_read_in = 0.3)
+	add_child(opening)
+	add_child(doorman)
+	quests.opening = opening
+	quests.ship_at = func() -> Vector3: return ship.position
+	quests.takes_on.connect(_take_on)
+	market.sold.connect(func(_prize: Prize, _price: int) -> void: opening.earned())
+	folk.guide_came.connect(func() -> void: quests.listen_to(Opening.GUIDE))
+	for id in captain.crew:
+		folk.see_off(id)
+	quests.scene.connect(func(who: Storyteller, lines: Array[Tale.Line], then: Callable) -> void: _play_scene(who, lines, then))
+	for local in folk.everyone():
+		local.talked.connect(func(lines: Array[Tale.Line]) -> void: _play_scene(local, lines))
+	cutscene.world = world
+	add_child(cutscene)
 	quests.set_up(captain, folk, weather, sounds, hud)
 	quests.widow_at = func() -> Vector3:
 		for enemy: SkeletonShip in skeletons.ships():
@@ -1773,6 +1822,9 @@ func _deck_action() -> String:
 		if porter.yours.prize.good.kind == Good.Kind.CARGO:
 			return "Stow the %s in the hold" % porter.yours.prize.describe()
 		return "Put the %s on the shelves" % porter.yours.prize.describe()
+	if vessel == ship and doorman.is_knocking() and World.flat_distance(feet, doorman.at_the_ladder()) < 2.1:
+		_action = doorman.answer
+		return "See who's knocking"
 	var job := "" if porter.yours else _mending_action(vessel)
 	if job != "":
 		return job
@@ -1799,6 +1851,12 @@ func _deck_action() -> String:
 	if burden:
 		_action = porter.reach_for.bind(burden)
 		return "Pick up the %s" % burden.prize.describe()
+	if vessel == ship and ship.stations == 0.0:
+		for i in mini(ship.mates.size(), ship.people.size()):
+			var face := ship.people[i].global_position + Vector3.UP * 1.5 - player.camera.global_position
+			if face.length() < 2.0 and player.look_direction().dot(face.normalized()) > 0.9:
+				_action = _chat.bind(ship.mates[i], ship.people[i])
+				return "Talk to %s" % ship.mates[i].first_name()
 	return _gun_action(vessel, feet)
 
 
@@ -1918,6 +1976,69 @@ func _foot_action() -> String:
 
 
 ## The closest thing you can use, favouring whatever you're looking at.
+## Somebody's got something to tell you. `then` happens once you've heard it.
+func _play_scene(who: Local, lines: Array[Tale.Line], then := Callable()) -> void:
+	var id: String = quests.tellers.find_key(who) if who is Storyteller else "them"
+	cutscene.play(lines, {id.to_upper(): who.person} as Dictionary[String, Person], {id.to_upper(): who.called} as Dictionary[String, String], player, captain, then)
+
+
+## Your crew has something to talk about while you're on deck. In words.txt, MAGS is Mags, or whoever joined first if she
+## isn't there, MATE is the next one, and TULL is the doorman, who might only just have climbed on board.
+func _play_aboard(title: String, names: Dictionary, then: Callable, guest: Person = null) -> void:
+	var cast: Dictionary[String, Person] = {}
+	var called: Dictionary[String, String] = {}
+	var parts: Array[String] = ["MAGS", "MATE"]
+	for first: bool in [true, false]: # Mags goes before the rest
+		for i in mini(ship.mates.size(), ship.people.size()):
+			var mate := ship.mates[i]
+			if (mate.id == Opening.GUIDE) == first and mate.id != Shipmate.DOORMAN and parts:
+				var role: String = parts.pop_front()
+				cast[role] = ship.people[i]
+				called[role] = mate.called
+	var him := guest if guest else ship.doorman()
+	if him:
+		cast["TULL"] = him
+		called["TULL"] = Shipmate.of(Shipmate.DOORMAN).called
+	var lines := Tale.scene(title, names).filter(func(line: Tale.Line) -> bool: return line.who in ["", Cutscene.YOU] or cast.has(line.who))
+	var speakers := lines.map(func(line: Tale.Line) -> String: return line.who)
+	for role: String in cast.keys():
+		if role not in speakers: # they've got something else to do
+			cast.erase(role)
+	if "TULL" in speakers: # it's his scene
+		var order: Dictionary[String, Person] = {"TULL": cast["TULL"]}
+		order.merge(cast)
+		cast = order
+	if not ship.moored_at:
+		ship.anchored = true
+	cutscene.play(lines, cast, called, player, captain, then)
+	if guest:
+		cutscene.ended.connect(guest.queue_free, CONNECT_ONE_SHOT)
+
+
+## Nobody near your ship is looking for a fight.
+func _is_quiet() -> bool:
+	return ship.stations == 0.0 and not skeletons.ships().any(func(enemy: Ship) -> bool: return enemy.hull > 0.0 and not enemy.is_under_water() and enemy.distance_to(ship.position) < 190.0)
+
+
+## One of your crew's got a moment.
+func _chat(mate: Shipmate, person: Person) -> void:
+	var title := "%s.%s" % [mate.id, "village" if moored_at and mate.id == Shipmate.DOORMAN and ship.is_looking_for_home else "deck"]
+	var line: Tale.Line = Tale.scene(title).pick_random()
+	cutscene.play([line] as Array[Tale.Line], {mate.id.to_upper(): person} as Dictionary[String, Person], {mate.id.to_upper(): mate.called} as Dictionary[String, String], player, captain)
+
+
+## Somebody new on board.
+func _take_on(mate: Shipmate) -> void:
+	captain.take_on(mate)
+	folk.see_off(mate.id)
+	_refit()
+	opening.took_on(mate)
+	sounds.play("bell")
+	hud.say("%s has joined your crew." % mate.called, Hud.GOLD, 5.0)
+	hud.explain(Tale.page("knack.%s" % mate.id), 12.0)
+	_save()
+
+
 func _nearest_spot(on: Node = null) -> Spot:
 	var best: Spot = null
 	var best_score := INF

@@ -40,6 +40,7 @@ const AIMING_FOV := 58.0
 
 var mode := Mode.FOOT
 var swimming := false
+var look := 0 # which captain you are
 var frozen := false: # true while a menu is open
 	get:
 		return frozen or is_reading or is_forging
@@ -269,6 +270,15 @@ func update(delta: float) -> void:
 
 
 ## Your eyes start from where they are now, and take this many seconds to catch up with you.
+## Turns your head towards somewhere, at once.
+func look_towards(place: Vector3) -> void:
+	var to := place - (global_position + Vector3.UP * EYES)
+	if is_aboard():
+		to = ship.global_basis.inverse() * to
+	yaw = rad_to_deg(atan2(-to.x, -to.z))
+	pitch = rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
+
+
 func _let_eyes_glide(seconds: float) -> void:
 	if not is_inside_tree():
 		return

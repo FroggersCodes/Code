@@ -42,6 +42,7 @@ class Forecast:
 	var on_target := false # it'd hit an enemy, if they carry on the way they're going
 
 
+var targets: Array[PracticeBarrel] = [] # things to practise on
 var _shots: Array[Shot] = []
 var _world: World
 var _ocean: Ocean
@@ -95,6 +96,7 @@ func foresee(from: Vector3, velocity: Vector3, enemies: Array[Ship]) -> Forecast
 		for enemy in enemies:
 			if enemy.is_hit_by(where - enemy.velocity() * time):
 				ahead.on_target = true
+		ahead.on_target = ahead.on_target or targets.any(func(target: PracticeBarrel) -> bool: return target.is_hit_by(where))
 		if ahead.on_target or where.y < maxf(_ocean.height_at(where), _world.height_at(where)):
 			ahead.path.append(where)
 			break
@@ -195,6 +197,10 @@ func _has_landed(ball: Ball, ships: Array[Ship], world: World, ocean: Ocean) -> 
 				ship.tear(ball.shooter)
 			Burst.scraps(self, where, ball.velocity.normalized(), ship.sail_color)
 			ripped.emit(ship, where)
+	for target: PracticeBarrel in targets.duplicate():
+		if target.is_hit_by(where):
+			target.smash()
+			return true
 	if where.y > 40.0:
 		return false
 	for rock in world.rocks:

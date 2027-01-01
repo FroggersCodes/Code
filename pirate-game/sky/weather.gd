@@ -45,6 +45,8 @@ static var darkness := 0.0
 
 ## 0 is calm, 1 is the worst of a storm.
 var storm := 0.0
+## The hour it looks like while somebody's telling you about another night. Below 0 it looks like what it is.
+var pretend_hour := -1.0
 ## How much the dead have darkened the sky, from 0 to 1.
 var curse := 0.0
 ## Set while you're inside the mountain, where there's no sky.
@@ -188,14 +190,15 @@ func _run_storms(eye: Vector3, delta: float) -> void:
 # --- Light and colour -----------------------------------------------------------------
 
 func _paint(delta: float) -> void:
-	var sun_direction := _path_across_the_sky(inverse_lerp(SUNRISE, SUNSET, hour))
-	var moon_hour := fposmod(hour - SUNSET, 24.0)
+	var shown := hour if pretend_hour < 0.0 else pretend_hour
+	var sun_direction := _path_across_the_sky(inverse_lerp(SUNRISE, SUNSET, shown))
+	var moon_hour := fposmod(shown - SUNSET, 24.0)
 	var moon_direction := _path_across_the_sky(moon_hour / (24.0 - SUNSET + SUNRISE))
 	var daylight := smoothstep(-0.12, 0.22, sun_direction.y)
 	var low_sun := 1.0 - smoothstep(0.05, 0.42, absf(sun_direction.y))
 	darkness = maxf(1.0 - smoothstep(-0.04, 0.2, sun_direction.y), maxf(storm * 0.55, curse * 0.9))
 
-	var now := hour / 24.0
+	var now := shown / 24.0
 	var dim := lerpf(0.36, 1.0, daylight) # storm clouds are darker at night
 	var top := sky_top.sample(now).lerp(Color("36444d") * dim, storm * 0.92)
 	var haze := horizon.sample(now).lerp(Color("76858a") * dim, storm * 0.92)

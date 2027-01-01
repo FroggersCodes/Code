@@ -542,11 +542,11 @@ static func boat_seat(model: MeshMaker, paint: Color) -> void:
 	model.box(Vector3(0.0, 0.17, 0.3), Vector3(1.3, 0.34, 0.05))
 
 
-static func rowboat(model: MeshMaker, paint: Color) -> void:
-	_copy(model, "rowboat " + paint.to_html(), _draw_rowboat.bind(paint))
+static func rowboat(model: MeshMaker, paint: Color, has_oars := true) -> void:
+	_copy(model, "rowboat %s %s" % [paint.to_html(), has_oars], _draw_rowboat.bind(paint, has_oars))
 
 
-static func _draw_rowboat(model: MeshMaker, paint: Color) -> void:
+static func _draw_rowboat(model: MeshMaker, paint: Color, has_oars := true) -> void:
 	const RIBS := 13
 	var shape := func(t: float, side: float, down: float) -> Vector3: # t runs from the stern to the bow
 		var width := 0.78 * (1.0 - pow(absf(t * 2.0 - 1.0), 2.8) * (1.0 if t > 0.5 else 0.42))
@@ -586,7 +586,7 @@ static func _draw_rowboat(model: MeshMaker, paint: Color) -> void:
 	model.use(Surface.WOOD, PLANK)
 	for z: float in [-0.95, 0.25, 1.4]:
 		model.box(Vector3(0.0, 0.42, z), Vector3(1.36 if absf(z) < 1.0 else 1.2, 0.05, 0.26))
-	for side: float in [-1.0, 1.0]: # oars
+	for side: float in [-1.0, 1.0] if has_oars else []:
 		model.spar(Vector3(side * 0.3, 0.5, 1.5), Vector3(side * 0.36, 0.56, -0.85), 0.024, 0.02)
 		model.box(Vector3(side * 0.37, 0.57, -1.05), Vector3(0.12, 0.018, 0.45))
 	model.use(Surface.WOOD, TIMBER).tube(PackedVector3Array([Vector3(0, 0.0, 1.5), Vector3(0, -0.03, 0.0), Vector3(0, 0.02, -1.4), Vector3(0, 0.3, -2.0), Vector3(0, 0.92, -2.16)]),

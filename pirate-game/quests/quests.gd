@@ -6,14 +6,16 @@ extends Node
 signal moved_on # there's something new to do
 signal found_page(number: int, is_from_friend: bool) # a page of Captain Bell's log
 signal gave_map # the castaway's got a treasure map for you
+signal scene(who: Storyteller, lines: Array[Tale.Line], then: Callable) # somebody's going to tell you something
+signal takes_on(mate: Shipmate) # somebody's joining your crew
 signal finished(job: Job) # you've done one of the jobs in the villages
 
 ## Everything there is to do in the story. Each one has a name in NAMES, which is what it's called in words.txt.
-enum Job { SALTWICK, GANNET, HERON, EMBER, COOK, KING, MOUNTAIN, COURT }
+enum Job { SALTWICK, GANNET, HERON, EMBER, COOK, KING, MOUNTAIN, COURT, START, CREW }
 
-const NAMES: Array[String] = ["saltwick", "gannet", "heron", "ember", "cook", "king", "mountain", "court"]
+const NAMES: Array[String] = ["saltwick", "gannet", "heron", "ember", "cook", "king", "mountain", "court", "start", "crew"]
 ## Who you have to talk to for each one. Nobody can help you with the totems.
-const TELLERS: Array[String] = ["pell", "ines", "anselm", "granny", "wick", "granny", "", ""]
+const TELLERS: Array[String] = ["pell", "ines", "anselm", "granny", "wick", "granny", "", "", "mags", ""]
 ## The pages that were torn out. You get one from everybody, and there's one in each dungeon.
 const TORN: Array[int] = [3, 4, 5, 6, 7, 8, 9]
 const FIVE := 10 # her drawing of where the totems go
@@ -38,6 +40,10 @@ var has_box := func() -> bool: return false
 var hand_over_box := func() -> bool: return false
 ## Says whether you've got a totem that isn't in its place yet.
 var has_totem := func(_totem: Good) -> bool: return false
+## Where your ship is, or what Mags wants you to shoot at.
+var ship_at := func() -> Vector3: return Vector3.INF
+## How the game starts.
+var opening: Opening
 ## Where the Grinning Widow is.
 var widow_at := func() -> Vector3: return Vector3.INF
 
@@ -59,11 +65,15 @@ func set_up(captain: Captain, folk: Folk, weather: Weather, sounds: Sounds, hud:
 	_hud = hud
 	tellers = folk.tellers
 	for who in tellers:
-		tellers[who].asked.connect(_on_asked.bind(who))
+		listen_to(who)
 	if captain.riddles > 0 and not has_page(6): # an older save
 		captain.pages.append(6)
 	for job in NAMES.size():
 		_steps.append(step(job as Job))
+
+
+func listen_to(who: String) -> void:
+	tellers[who].asked.connect(_on_asked.bind(who))
 
 
 # --- How far you are ------------------------------------------------------------------
@@ -79,7 +89,17 @@ static func delve_of(job: Job) -> Delve:
 
 ## What you're doing for a job, by its name in words.txt. It's empty if there's nothing to do.
 func step(job: Job) -> String:
+	if _captain.lesson != "" and job < Job.START: # first things first
+		return ""
 	match job:
+		Job.START:
+			return opening.step() if opening and _captain.lesson not in ["find", "aboard"] else ""
+		Job.CREW:
+			if _captain.lesson != "":
+				return _captain.lesson if _captain.lesson in ["find", "aboard"] else ""
+			if not _captain.has_free_berth():
+				return "" if _captain.ship.berths > Captain.FIRST_BERTHS else "brig"
+			return "more" if _still_ashore() else ""
 		Job.SALTWICK:
 			if has_page(3):
 				return ""
@@ -115,7 +135,7 @@ func step(job: Job) -> String:
 				return "page"
 			if pieces() >= Smithing.KEY_PIECES:
 				return "key"
-			return "pieces" if _captain.knows_the_king or pieces() > 0 else "ask"
+			return "pieces" if Shipmate.DOORMAN in _captain.crew else "knock"
 		Job.MOUNTAIN, Job.COURT:
 			var delve := delve_of(job)
 			if delve.totem in _captain.totems:
@@ -143,6 +163,11 @@ func open_jobs() -> Array[Job]:
 	return jobs
 
 
+## Somebody you haven't taken on yet.
+func _still_ashore() -> bool:
+	return Shipmate.EVERYONE.keys().any(func(id: String) -> bool: return id not in _captain.crew and Shipmate.of(id).home != "")
+
+
 ## The job in the corner of your screen: the one you picked, or the one you last got somewhere with, or -1.
 func tracked() -> int:
 	for job: int in [_captain.tracking, _latest]:
@@ -155,6 +180,20 @@ func tracked() -> int:
 
 func track(job: int) -> void:
 	_captain.tracking = job
+
+
+## Takes things the way they are now, without making news of any of it.
+func catch_up() -> void:
+	for job in NAMES.size():
+		_steps[job] = step(job as Job)
+	_latest = -1
+
+
+## Shows a job in the corner until something else happens.
+func follow(job: Job) -> void:
+	catch_up()
+	_latest = job
+	_captain.tracking = -1
 
 
 ## Starts you off with whoever's closest.
@@ -180,6 +219,8 @@ func words(job: int = tracked()) -> String:
 	var numbers := {"count": pieces(), "all": Smithing.KEY_PIECES}
 	if delve_of(job as Job):
 		numbers = {"count": _captain.count_beaten(delve_of(job as Job)), "all": Totems.FACES}
+	if opening:
+		numbers.merge(opening.names())
 	return Tale.line("quest.%s.%s" % [NAMES[job], step(job as Job)], numbers)
 
 
@@ -209,7 +250,10 @@ func update() -> void:
 ## Where you have to be for a job, or Vector3.INF if that's for you to work out. Scrolls have marks of their own.
 func place_of(job: Job) -> Vector3:
 	match step(job):
-		"ask", "carry": return tellers[TELLERS[job]].global_position
+		"ask", "carry", "hello", "map", "join": return tellers[TELLERS[job]].global_position if TELLERS[job] in tellers else Vector3.INF
+		"patch", "aboard": return ship_at.call()
+		"gun": return opening.target()
+		"find": return tellers[opening.second().id].global_position
 		"page": return stones.global_position if job == Job.HERON else tellers["granny"].global_position
 		"stones": return stones.global_position
 		"hunt": return widow_at.call()
@@ -231,7 +275,10 @@ func _label_for(job: Job) -> String:
 		"stones": return "The Whispering Stones"
 		"page": return "The altar" if job == Job.HERON else "Granny Brine"
 		"answer", "again": return "Where the mountain smokes"
-	return {"pell": "Tam Pell", "ines": "Ines Marrow", "anselm": "Brother Anselm", "granny": "Granny Brine", "wick": "Crab Cay"}[TELLERS[job]]
+		"patch", "aboard": return "Your ship"
+		"gun": return "The barrel"
+		"find": return opening.second().called
+	return {"pell": "Tam Pell", "ines": "Ines Marrow", "anselm": "Brother Anselm", "granny": "Granny Brine", "wick": "Crab Cay", "mags": "Mags Tarrow"}[TELLERS[job]]
 
 
 func compass_marks(from: Vector3) -> Array[Dictionary]:
@@ -279,6 +326,15 @@ func friend_finished(job: Job) -> void:
 # --- Talking --------------------------------------------------------------------------
 
 func _on_asked(who: String) -> void:
+	if who == Opening.GUIDE:
+		opening.ask()
+		return
+	if Shipmate.of(who):
+		_ask_hand(Shipmate.of(who))
+		return
+	if _captain.lesson != "" and who != "wick":
+		tell(who, "early")
+		return
 	match who:
 		"pell": _ask_pell()
 		"ines": _ask_ines()
@@ -288,7 +344,21 @@ func _on_asked(who: String) -> void:
 
 
 func _tell(who: String, what: String, then := Callable()) -> void:
-	tellers[who].tell(Tale.lines("%s.%s" % [who, what]), then)
+	tell(who, what, then)
+
+
+func tell(who: String, what: String, then := Callable(), names := {}) -> void:
+	scene.emit(tellers[who], Tale.scene("%s.%s" % [who, what], names), then)
+
+
+## Somebody who'd like to join a ship, if there's anywhere for them to sleep.
+func _ask_hand(mate: Shipmate) -> void:
+	if _captain.lesson != "" and (_captain.lesson != "find" or mate != opening.second()):
+		tell(mate.id, "early")
+	elif _captain.has_free_berth():
+		tell(mate.id, "hello", func() -> void: takes_on.emit(mate))
+	else:
+		tell(mate.id, "full")
 
 
 ## What they say when there's nothing left to do. They've all seen what's on your railing.
@@ -356,7 +426,7 @@ func _ask_granny() -> void:
 			_tell("granny", "hint.%d" % _captain.riddles, _heard_it)
 			return
 		"answer":
-			tellers["granny"].tell([Tale.lines("granny.hint.%d" % HINTS)[0]])
+			scene.emit(tellers["granny"], Tale.scene("granny.hint.%d" % HINTS).slice(0, 1), Callable())
 			return
 		"door":
 			_tell("granny", "door")
@@ -365,13 +435,10 @@ func _ask_granny() -> void:
 			_tell("granny", "hammer")
 			return
 	match step(Job.KING):
-		"ask": _tell("granny", "king", _heard_of_the_king)
+		"knock": _tell("granny", "king")
 		"pieces":
-			if _captain.knows_the_king:
-				_times_asked += 1
-				_tell("granny", "pieces.%d" % (1 + _times_asked % 2))
-			else:
-				_tell("granny", "king", _heard_of_the_king)
+			_times_asked += 1
+			_tell("granny", "pieces.%d" % (1 + _times_asked % 2))
 		"key": _tell("granny", "key")
 		"reef": _tell("granny", "reef")
 		_: _after("granny")
@@ -395,19 +462,14 @@ func _ask_wick() -> void:
 	elif not has_page(8) and _times_asked % 3 == 1:
 		_tell("wick", "before")
 	else:
-		var tips := Tale.lines("wick.tips")
+		var tips := Tale.scene("wick.tips")
 		@warning_ignore("integer_division")
 		var tip := tips[(_times_asked / 2) % tips.size()]
-		wick.tell([tip])
-		if "on fire" in tip:
+		scene.emit(wick, [tip] as Array[Tale.Line], Callable())
+		if "on fire" in tip.text:
 			_captain.hear_of(CINDER)
 
 
 func _heard_it() -> void:
 	_captain.riddles += 1
 	_captain.hear_of(CINDER)
-
-
-func _heard_of_the_king() -> void:
-	_captain.knows_the_king = true
-	_captain.hear_of(DROWNED)

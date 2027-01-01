@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "gunning", "patching", "crew", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "gunning", "patching", "crew", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts", "opening_0", "opening_1", "opening_2", "opening_3", "doorman"]
 
 const CREW: Array[String] = ["mags", "cobb", "tobias", "sal", "edda"] # most tests don't start with an empty ship
 
@@ -65,8 +65,10 @@ func _start(test: String, keep_save := false) -> void:
 	main.graphics.has_warned = true # tests don't run at normal speed
 	main.captain.has_journal = true # it would stop the game at the start of every test
 	if not keep_save:
+		main.captain.lesson = "" # and so would Mags
 		main.captain.crew.assign(CREW)
 		main._refit()
+		main.quests.catch_up()
 	heard.clear()
 	main.sounds.child_entered_tree.connect(func(sound: Node) -> void:
 		var title: String = sound.stream.resource_path.get_file().get_basename()
@@ -634,7 +636,7 @@ func supplies() -> void:
 	_check(main.hud.get_node("%Mend").visible, "the screen says you can mend it")
 	await _tap("repair")
 	await _wait(5)
-	_check(main.carpenter.is_busy and await _until(func() -> bool: return ship.people[1].pose == Person.Pose.NAIL, 3.0), "R gets somebody hammering")
+	_check(main.carpenter.is_busy and await _until(func() -> bool: return ship.people[ship.mender()].pose == Person.Pose.NAIL, 12.0), "R gets somebody hammering")
 	_check(ship.crewed(-1.0).size() == 1, "which leaves one cannon with nobody behind it")
 	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they finish")
 	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.breached == 0 and await _until(func() -> bool: return ship.people[1].pose == Person.Pose.STAND, 5.0), "the ship is good as new")
@@ -1448,11 +1450,15 @@ func people(number: int) -> void:
 
 	var neighbour: Villager = folk[0]
 	main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
-	_face(neighbour.global_position)
-	await _wait(5)
+	await _until(func() -> bool: # they may be on their way somewhere
+		if neighbour.global_position.distance_to(main.player.global_position) > 2.0:
+			main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
+		_face(neighbour.global_position)
+		return _prompt() == neighbour.spot.prompt, 5.0)
 	await _tap("use")
 	await _wait(5)
-	_check(neighbour.is_talking(), "you can talk to people")
+	_check(main.cutscene.is_on and neighbour.person.is_acting, "you can talk to people")
+	main.cutscene.stop()
 	_stand_in(here)
 
 	main.weather.hour = 21.5
@@ -1612,15 +1618,18 @@ func words() -> void:
 					asked_for.append(found.get_string(1))
 	_check(asked_for.size() > 20, "the game asks for lines from it (%d)" % asked_for.size())
 	const STEPS: Dictionary[String, String] = {"saltwick": "ask,dig", "gannet": "ask,hunt,carry", "heron": "ask,stones,page", "ember": "ask,riddle,answer,door,forge,page",
-			"cook": "ask", "king": "ask,pieces,key,reef,page", "mountain": "beat,again,take,place", "court": "beat,again,take,place"}
+			"cook": "ask", "king": "knock,pieces,key,reef,page", "mountain": "beat,again,take,place", "court": "beat,again,take,place",
+			"start": "hello,patch,gun,map,sail,dig,fight,haul,sell,buy,join", "crew": "find,aboard,brig,more"}
 	for job in STEPS:
 		asked_for.append("quest.%s.title" % job)
 		for step in STEPS[job].split(","):
 			asked_for.append("quest.%s.%s" % [job, step])
 	for page in Quests.FIVE:
 		asked_for.append_array(["page.%d" % (page + 1), "page.%d.title" % (page + 1)])
-	const SAID: Dictionary[String, String] = {"pell": "hello,dig,after,totems", "ines": "hello,hunt,carry,open,after,totems", "anselm": "hello,stones,after,totems",
-			"granny": "riddle,hint.1,hint.2,door,hammer,page.7,page.9,king,pieces.1,pieces.2,key,reef,after.1,after.2,totems", "wick": "map,before,ask,after,totems,tips",
+	const SAID: Dictionary[String, String] = {"pell": "early,hello,dig,after,totems", "ines": "early,hello,hunt,carry,open,after,totems", "anselm": "early,hello,stones,after,totems",
+			"granny": "early,riddle,hint.1,hint.2,door,hammer,page.7,page.9,king,pieces.1,pieces.2,key,reef,after.1,after.2,totems", "wick": "map,before,ask,after,totems,tips",
+			"mags": "hello,patch,gun,map,dig,sell,again,join,shout.patched,shout.hit", "cobb": "early,hello,full", "sal": "early,hello,full", "tobias": "early,hello,full", "edda": "early,hello,full",
+			"knack": "mags,cobb,sal,tobias,edda,tull,tull.home", "tull": "knock,piece.1,piece.2,piece.3,door,home,deck,village", "crew": "legend", "lesson": "patch,gun,sail,dig,haul,sell,buy",
 			"stones": "1,2,3,4", "page.11": "one,one.title,two,two.title", "totem": "asleep,stuck,wakes,free,set.1,set.2"}
 	for who in SAID:
 		for what in SAID[who].split(","):
@@ -1632,9 +1641,293 @@ func words() -> void:
 	var font: Font = load("res://ui/theme.tres").default_font if load("res://ui/theme.tres").default_font else ThemeDB.fallback_font
 	for title: String in Tale._words: # a speech bubble can't be wider than the screen
 		if title.get_slice(".", 0) in SAID and not title.begins_with("page"):
-			for line in Tale.lines(title):
-				for part in line.split("\n"):
-					_check(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x < 1250.0, "this fits in a speech bubble: %s" % part)
+			for line in Tale.scene(title):
+				var rows := 0
+				for part in line.text.split("\n"):
+					rows += ceili(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x / 1000.0)
+				_check(rows <= 3, "this fits on the screen: %s" % line.text)
+				_check(line.sees in ["", "back", "black"] + Vision.ALL, "there's something to see for \"%s\"" % line.sees)
+				_check(not line.text.contains("("), "that's something people can do: %s" % line.text)
+
+
+## Everything Mags teaches you, from waking up to the story of the Everburning.
+func opening(number: int) -> void:
+	var captain: Captain = main.captain
+	var player: Player = main.player
+	var ship: Ship = main.ship
+	var quests: Quests = main.quests
+	var start: Opening = main.opening
+	var town: Village = main.villages()[number]
+	captain.crew.clear()
+	captain.lesson = "hello"
+	captain.has_journal = false
+	main._refit()
+	main.spawn_menu.spawned.emit(town)
+	await _wait(3)
+	_check(main.cutscene.is_on and player.frozen and captain.start == town.island.display_name, "it starts with a scene, in %s" % captain.start)
+	_check(main.cutscene._vision is RowingVision and main.weather.pretend_hour > 0.0, "about the night she found you")
+	if number == 0:
+		_check(await _until(func() -> bool: return not main.cutscene.is_on, 150.0), "it plays by itself")
+	else:
+		_hold("use", true)
+		_check(await _until(func() -> bool: return not main.cutscene.is_on, 3.0), "you can skip it")
+		_hold("use", false)
+	_check(main.weather.pretend_hour < 0.0 and captain.lesson == "patch", "then it's the present again")
+	_check(await _until(func() -> bool: return main.journal.visible and main.journal._is_intro, 2.0), "and you've got a book")
+	_press_key("use")
+	await _wait(3)
+	_press_key("journal")
+	await _wait(5)
+	_check(not player.frozen and quests.tracked() == Quests.Job.START and "2" in quests.words(), "you've got two holes to patch (%s)" % quests.words())
+	_check(quests.open_jobs() == ([Quests.Job.START] as Array[Quests.Job]), "and nothing else to do yet")
+	for who: String in ["pell", "ines", "anselm", "granny"]:
+		if quests.tellers[who].get_parent() == town.island:
+			quests.tellers[who].asked.emit()
+			_check(main.cutscene.is_on and captain.asked.is_empty() and captain.riddles == 0, "%s hasn't got anything for you yet" % who)
+			main.cutscene.stop()
+	_check(ship.people.is_empty() and await _walk_aboard(), "you go aboard, all by yourself")
+	for i in 2:
+		var place := 0
+		while ship.breached & 1 << place == 0:
+			place += 1
+		_check(await _walk_on_deck(ship.breaches.place_of(place), 1.2), "you can get to a hole")
+		_look_down_at(ship.to_global(ship.breaches.place_of(place)))
+		_hold("use", true)
+		await _until(func() -> bool: return ship.breached & 1 << place == 0, 4.0)
+		_hold("use", false)
+		await _wait(2)
+	_check(captain.lesson == "gun" and quests.tellers["mags"].is_talking(), "she's seen that")
+
+	await _wait(3)
+	var barrel: PracticeBarrel = start._barrel
+	_check(barrel != null and main.world.height_at(barrel.position) < -1.0 and not barrel.is_queued_for_deletion(), "there's a barrel out there, %d m away" % World.flat_distance(barrel.position, ship.position))
+	var gun := ship.model.cannons.find(signf(ship.to_local(barrel.position).x), 0)
+	_check(await _walk_on_deck(ship.model.cannons.stand(gun), 0.5), "you can walk to a cannon")
+	_face(ship.to_global(ship.model.cannons.muzzle(gun)))
+	_check(await _press_for("Take the cannon"), "and take it")
+	for shot in 8:
+		if captain.lesson != "gun":
+			break
+		for i in 200: # turn it until the ring's on the barrel
+			var ring: Vector3 = main.gunner._line._ring.global_position
+			var from := ship.to_global(ship.model.cannons.muzzle(gun))
+			if main.hud.reticle._on_target and i > 5:
+				break
+			var off := (barrel.position - from) * Vector3(1, 0, 1)
+			var aims := (ring - from) * Vector3(1, 0, 1)
+			player.yaw += rad_to_deg(aims.signed_angle_to(off, Vector3.UP)) * 0.3
+			player.pitch += clampf(off.length() - aims.length(), -8.0, 8.0) * 0.06
+			await process_frame
+		await _tap("fire")
+		await _until(func() -> bool: return captain.lesson != "gun", 4.0)
+	_check(captain.lesson == "map" and captain.supplies[Captain.CANNONBALLS] >= 8, "you can hit it (%d balls left)" % captain.supplies[Captain.CANNONBALLS])
+	await _tap("use")
+	_check(await _walk_ashore(), "you can go back to her")
+	_check(await _go_to(town, town.guide_spot() * Vector3(0.0, 0.0, 1.9)), "she's on the pier")
+	_face(quests.tellers["mags"].global_position)
+	_check(await _press_for("Talk to Mags Tarrow") and await _hear_out("mags"), "she's got something for you")
+	_check(captain.lesson == "dig" and captain.scrolls.size() == 1 and captain.scrolls[0].level == 1, "a map")
+	var scroll := captain.scrolls[0]
+	var island: Island = main.world.island_named(scroll.island)
+	_check(start.step() == "sail" and scroll.island in quests.words(), "to %s, %d m from here" % [scroll.island, World.flat_distance(island.position, town.island.position)])
+	main.open_spawn_menu()
+	_check(main.spawn_menu.village == town, "if your ship goes down, you're back here")
+	main.spawn_menu.spawned.emit(town)
+	await _wait(5)
+	_check(not main.cutscene.is_on and not player.frozen and ship.breached == 0, "without starting again")
+
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	main.moored_at = null
+	ship.place(enemy.position + Vector3(70.0, 0.0, 0.0), 0.0)
+	player.board(ship.model.eye, ship)
+	await _wait(60)
+	_check(start.is_harmless() and enemy.mood == SkeletonShip.Mood.PATROL, "skeletons don't bother with you")
+	ship.place(town.berth(ship.type, 0) + Vector3(0.0, 0.0, 0.0), 0.0)
+	var spot := island.to_global(scroll.spot)
+	main.player.go_ashore(spot + (island.position - spot).normalized() * Vector3(6, 0, 6) + Vector3.UP * 8.0, 0.0)
+	await _wait(50)
+	_check(start.step() == "dig", "you're there")
+	_check(await _walk_to(spot, 15.0, 1.0), "you can walk to the X")
+	await _wake()
+	_check(start.step() == "fight", "somebody objects")
+	_check(await _until(func() -> bool: return main.ambush.standing().size() == 3, 6.0), "three of them")
+	_beat_them()
+	await _until(func() -> bool: return not main.ambush.is_on(), 8.0)
+	await _walk_to(spot, 15.0, 1.0)
+	_hold("use", true)
+	await _wait(85)
+	_hold("use", false)
+	await _wait(20)
+	_check(start.step() == "haul" and not main.porter.burdens.is_empty(), "you've got a chest to carry (%s)" % start.step())
+	var burden: Burden = main.porter.burdens[-1]
+	var worth := burden.prize.worth
+	await _walk_to(burden.global_position, 6.0, 1.2)
+	_face(burden.global_position)
+	_check(await _press_for("Pick up the sailor's chest"), "you pick it up")
+	main.porter.let_go()
+	captain.shelve(Prize.chest(worth))
+	await _wait(3)
+	_check(start.step() == "sell", "now it has to be sold")
+	main.spawn_menu.spawned.emit(town)
+	await _wait(5)
+	await _go_to(town, town.trader_spot * Vector3(0.0, 0.0, 2.3))
+	_check(await _press_for("Talk to the trader"), "to the trader")
+	main.market.get_node("%SellAll").pressed.emit()
+	main.market.leave()
+	await _wait(3)
+	_check(captain.gold >= 30 + worth and captain.lesson == "join", "you've made some money (%d gold)" % captain.gold)
+
+	await _go_to(town, town.guide_spot() * Vector3(0.0, 0.0, 1.9))
+	_face(quests.tellers["mags"].global_position)
+	_check(await _press_for("Talk to Mags Tarrow") and await _hear_out("mags"), "she's seen it")
+	_check(captain.crew == (["mags"] as Array[String]) and ship.people.size() == 1 and captain.lesson == "find", "she joins you")
+	_check(not quests.tellers["mags"].visible and ship.crewed(1.0).size() == 1, "she's on board, and fires one cannon")
+	var second := start.second()
+	var teller := quests.tellers[second.id]
+	_check(quests.tracked() == Quests.Job.CREW and second.called in quests.words(), "%s is next" % second.called)
+	_check(await _go_to(town, town.hand_spot * Vector3(0.0, 0.0, 2.0)), "you can walk there")
+	_face(teller.global_position)
+	_check(await _press_for("Talk to %s" % second.called) and await _hear_out(second.id), "you ask")
+	_check(captain.crew.size() == 2 and ship.people.size() == 2 and captain.lesson == "aboard", "and there are three of you")
+	_check(await _go_to(town, town.to_local(town.arrival(ship.type))) and await _walk_aboard(), "you go aboard")
+	_check(await _until(func() -> bool: return main.cutscene.is_on, 4.0), "they've got a story for you")
+	var crew_of: Dictionary = main.cutscene._cast
+	_check(crew_of.size() == 3 and crew_of.values().all(func(who: Person) -> bool: return crew_of.values().all(func(other: Person) -> bool: return who == other or who.global_position.distance_to(other.global_position) > 0.7)), "the three of you have room on deck")
+	var seen := {}
+	for i in 200:
+		if not main.cutscene.is_on:
+			break
+		if main.cutscene._vision:
+			seen[main.cutscene._vision.part] = true
+		await _wait(8)
+		if main.cutscene.is_on:
+			await _tap("use")
+	_check(seen.size() == 3 and not main.cutscene.is_on and captain.lesson == "", "about a ship that burns (%s)" % ", ".join(seen.keys()))
+	await _wait(3)
+	_check(quests.tracked() == Quests.Job.EMBER and quests.step(Quests.Job.EMBER) == "ask", "and somebody who knows more")
+	_check(quests.step(Quests.Job.CREW) == "brig" and "500" in quests.words(Quests.Job.CREW), "and you need a bigger ship")
+	_check(quests.open_jobs().size() == 5, "now there's plenty to do")
+
+	var other := Shipmate.living_in(main.villages()[(number + 1) % 4].island.display_name)
+	quests.tellers[other.id].asked.emit()
+	_check(main.cutscene.is_on and await _hear_out(other.id) and other.id not in captain.crew, "there's no bunk for %s" % other.called)
+	captain.gold = 600
+	captain.take_ship(main.shipyard.ships[1])
+	main._refit()
+	_check(quests.step(Quests.Job.CREW) == "more", "on a brig there are two more bunks")
+	quests.tellers[other.id].asked.emit()
+	_check(await _hear_out(other.id) and other.id in captain.crew and ship.people.size() == 3, "so now there is")
+	main._save()
+	var again: Captain = ResourceLoader.load(main.save_file, "", ResourceLoader.CACHE_MODE_IGNORE)
+	_check(again.crew.size() == 3 and again.lesson == "" and again.start == captain.start, "it remembers all that")
+
+
+## Ambrose Tull knocks on your ship at night, shows you his shadow play, and points you to all three pieces of the key.
+func doorman() -> void:
+	var captain: Captain = main.captain
+	var ship: Ship = main.ship
+	var player: Player = main.player
+	var quests: Quests = main.quests
+	var him: Doorman = main.doorman
+	captain.crew.assign(["mags", "cobb"])
+	main._refit()
+	await _set_sail()
+	main.weather.hour = 12.0
+	_check(quests.step(Quests.Job.KING) == "", "nobody knocks before you've used the hammer")
+	captain.gear.append(Smithing.HAMMER)
+	captain.has_forged = true
+	_check(quests.step(Quests.Job.KING) == "knock", "then something starts following you")
+	var open_sea := Vector3(-950.0, 0.0, 950.0)
+	ship.place(open_sea, 0.0)
+	ship.anchored = true
+	player.board(ship.model.gangway * Vector3(0.3, 1.0, 1.0), ship)
+	await _wait(30 * 20)
+	_check(not him.is_knocking(), "but not in the daytime")
+	main.weather.hour = 23.0
+	_check(await _until(him.is_knocking, 30.0), "at night there's a knock on the hull")
+	await _wait(3)
+	_check(_prompt() == "See who's knocking", "at the ladder (%s)" % _prompt())
+	_press_key("use")
+	await _wait(2)
+	_release_keys()
+	_check(main.cutscene.is_on and main.cutscene._cast.has("TULL") and main.cutscene._cast.has("MAGS") and not main.cutscene._cast.has("MATE"), "it's somebody very polite")
+	main.cutscene.stop()
+	await _wait(5)
+	_check(Shipmate.DOORMAN not in captain.crew and him.is_knocking() and ship.find_children("*", "Person", false, false).size() == 2, "if something stops him, he goes on knocking")
+	him.answer()
+	var seen := {}
+	var same := {}
+	for i in 200:
+		if not main.cutscene.is_on:
+			break
+		if main.cutscene._vision:
+			seen[main.cutscene._vision.part] = true
+			same[main.cutscene._vision] = true
+			_check(main.cutscene._vision is SailVision and not ship.people[1].visible, "on your sail, with everybody sitting down")
+		await _wait(8)
+		if main.cutscene.is_on:
+			await _tap("use")
+	_check(seen.size() == 5 and same.size() == 1, "he tells it in shadows (%s)" % ", ".join(seen.keys()))
+	await _wait(5)
+	_check(captain.crew == (["mags", "cobb", "tull"] as Array[String]) and ship.people.size() == 3 and ship.people[1].visible and not captain.has_free_berth(), "now he's with you, and he doesn't need a bunk")
+	_check(ship.crewed(1.0).size() == 2 and ship.mender() == 1 and not ship.has_knack(Shipmate.Knack.NIGHTS), "he isn't much help yet")
+	_check(quests.step(Quests.Job.KING) == "pieces" and quests.tracked() == Quests.Job.KING and quests.place_of(Quests.Job.KING) == Vector3.INF, "and there's nothing on your compass")
+
+	heard.clear()
+	for number in 3:
+		await _until(func() -> bool: return is_finite(ship.lookout), 2.0)
+		var goal := him.target()
+		if goal == Vector3.INF:
+			_check(false, "he knows where to go")
+			return
+		_check(World.flat_distance(goal, ship.position) > Doorman.LEAST * 0.9, "piece %d is %d m away" % [number + 1, World.flat_distance(goal, ship.position)])
+		_check(await _until(func() -> bool: return ship.doorman().pose == Person.Pose.POINT, 15.0), "he's pointing")
+		await _wait(30)
+		var arm := -ship.doorman().global_basis.z
+		_check(rad_to_deg(arm.angle_to(ship.position.direction_to(goal * Vector3(1, 0, 1) + Vector3.UP * ship.position.y))) < 12.0, "the right way")
+		_check(Doorman.chatter_every(500.0) > Doorman.chatter_every(200.0) + 1.0 and Doorman.chatter_every(70.0) < 0.2, "his teeth are worse when you're close")
+		ship.place(goal + Vector3(50.0, 0.0, 0.0), 0.0)
+		ship.anchored = true
+		_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(each: SunkenWreck) -> bool: return World.flat_distance(each.position, goal) < 1.0), 2.0), "when you're there, she comes up")
+		var wreck: SunkenWreck = main.drowned.wrecks[-1]
+		_check(await _until(wreck.is_up, 12.0) and wreck.piece.enabled, "with a captain who's still holding on to it")
+		wreck.piece.used.emit()
+		_check(quests.pieces() == number + 1, "that's piece %d" % (number + 1))
+		_check(await _until(func() -> bool: return main.cutscene.is_on, 5.0), "he knew them")
+		_hold("use", true)
+		await _until(func() -> bool: return not main.cutscene.is_on, 3.0)
+		_hold("use", false)
+		main.drowned.clear()
+		await _wait(5)
+		_check("tull.piece.%d" % (number + 1) in captain.heard and him.wants_to_say() == "", "and he only says it once")
+	_check_heard(["rattle"])
+	_check(quests.step(Quests.Job.KING) == "key" and not is_finite(ship.lookout), "three pieces, and his teeth have stopped")
+
+	captain.stuff.clear()
+	captain.take_scroll_to(Quests.DROWNED)
+	await _wait(5)
+	_check(quests.step(Quests.Job.KING) == "reef" and is_finite(ship.lookout), "with the key, he points at Crown Reef")
+	ship.place(him.target() + Vector3(-250.0, 0.0, 0.0), 0.0)
+	_check(await _until(func() -> bool: return main.cutscene.is_on, 5.0), "he's been practising something")
+	main.cutscene._finish()
+	captain.beaten[Quests.DROWNED] = 1
+	captain.been_to.append(Quests.DROWNED)
+	captain.pages.append(9)
+	captain.dungeon_scrolls.clear()
+	ship.place(open_sea, 0.0)
+	_check(await _until(func() -> bool: return main.cutscene.is_on, 5.0), "when you come back he asks if there was a message")
+	main.cutscene._finish()
+	await _wait(5)
+	_check(Doorman.is_home(captain) and ship.has_knack(Shipmate.Knack.NIGHTS) and ship.free_hands() == 3, "so he stays, and learns to fire a cannon")
+	_check(quests.step(Quests.Job.COURT) == "again" and is_finite(ship.lookout), "and he can find you another key")
+	player.board(ship.to_local(ship.doorman().to_global(Vector3(0.0, 0.0, -1.1))), ship)
+	await _wait(2)
+	_face(ship.doorman().global_position)
+	await _wait(2)
+	_check(await _press_for("Talk to Ambrose") and main.cutscene.is_on and main.cutscene._at == 0, "you can talk to your crew")
+	main._save()
+	var again: Captain = ResourceLoader.load(main.save_file, "", ResourceLoader.CACHE_MODE_IGNORE)
+	_check(again.heard.size() == 6 and "tull" in again.crew, "it remembers all that")
 
 
 ## Reads the journal from front to back, and picks a quest.
@@ -1648,7 +1941,7 @@ func journal() -> void:
 	_press_key("use")
 	await _wait(3)
 	_check(journal.visible and not journal._is_intro and journal.spread == 0, "then your captain's journal")
-	_check(journal._jobs.size() == 4 and quests.tracked() == Quests.Job.SALTWICK, "with somebody to ask in every village, and the closest one first")
+	_check(journal._jobs.size() == 5 and quests.tracked() == Quests.Job.SALTWICK, "with somebody to ask in every village, and the closest one first")
 	_press_key("move_back")
 	await _wait(3)
 	_check(quests.tracked() == Quests.Job.GANNET and main.captain.tracking == Quests.Job.GANNET, "S picks the next one")
@@ -1780,7 +2073,7 @@ func story() -> void:
 	_check(await _until(func() -> bool: return main.journal.visible, 5.0), "which you can read")
 	main.journal.close()
 	await _wait(3)
-	_check(quests.open_jobs() == [Quests.Job.EMBER], "and only Port Ember is left")
+	_check(quests.open_jobs() == ([Quests.Job.EMBER, Quests.Job.CREW] as Array[Quests.Job]), "and only Port Ember is left")
 
 	# The cook.
 	captain.met_castaway = true
@@ -1794,7 +2087,7 @@ func story() -> void:
 	await _wait(3)
 	captain.pages.append_array([6, 9])
 	await _wait(3)
-	_check(Quests.TORN.all(quests.has_page) and quests.open_jobs() == [Quests.Job.EMBER], "once you've got every page, there's only the smith left")
+	_check(Quests.TORN.all(quests.has_page) and quests.open_jobs() == ([Quests.Job.EMBER, Quests.Job.CREW] as Array[Quests.Job]), "once you've got every page, there's only the smith left")
 	_check_heard(["paper", "chime", "rumble"])
 
 
@@ -1816,12 +2109,14 @@ func _talk_to(who: String, offer: String) -> bool:
 ## Keeps pressing E until they're done.
 func _hear_out(who: String) -> bool:
 	var teller: Storyteller = main.quests.tellers[who]
-	for i in 40:
-		await _wait(4)
-		if not teller.is_telling():
+	if not teller.is_telling():
+		return false
+	for i in 120:
+		await _wait(8)
+		if not main.cutscene.is_on:
 			await _wait(4)
 			return true
-		await _press_for("Go on...", 0.3)
+		await _tap("use")
 	return false
 
 
@@ -1852,12 +2147,15 @@ func quest() -> void:
 	_check(await _press_for("Listen to Granny Brine") and granny.is_telling(), "you can listen to her")
 	await _wait(30 * 4)
 	_check(granny.is_telling() and captain.riddles == 0, "it takes a while")
-	main.player.go_ashore(town.to_global(town.center) + Vector3.UP * 0.5, 0.0)
+	_check(main.player.frozen and not main.hud.visible and main.cutscene.camera.current, "and you watch it from the outside")
+	main.fighter.take_blow(50.0, main.player.global_position + Vector3.FORWARD, false)
+	_check(main.fighter.health == Fighter.FULL_HEALTH, "nothing can hurt you meanwhile")
+	main.cutscene.stop()
 	await _wait(5)
-	_check(not granny.is_telling() and captain.riddles == 0, "she stops if you walk off")
+	_check(not granny.is_telling() and captain.riddles == 0 and not main.player.frozen and main.hud.visible and main.player.camera.current, "if something stops her, you haven't heard it")
 	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
 	await _press_for("Listen to Granny Brine")
-	_check(await _until(func() -> bool: return not granny.is_telling(), 90.0), "she tells you all of it by herself")
+	_check(await _until(func() -> bool: return not granny.is_telling(), 150.0), "she tells you all of it by herself")
 	await _wait(3)
 	_check(captain.riddles == 1 and quests.step(Quests.Job.EMBER) == "riddle" and "nobody" in quests.words(), "now you've got a riddle")
 	_check(quests.place_of(Quests.Job.EMBER) == Vector3.INF, "but nobody tells you what it means")
@@ -1909,11 +2207,11 @@ func quest() -> void:
 	captain.gather(Smithing.RECIPES[0].needs)
 	captain.make(Smithing.RECIPES[0])
 	await _wait(3)
-	_check(quests.step(Quests.Job.KING) == "ask" and main.hud.get_node("%QuestTitle").text == Tale.line("quest.king.title"), "and then there's another story")
-	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
-	await _press_for("Listen to Granny Brine")
+	_check(quests.step(Quests.Job.KING) == "knock" and main.hud.get_node("%QuestTitle").text == Tale.line("quest.king.title"), "and then something's following you")
+	granny.asked.emit()
+	_check(granny.is_telling() and "knock" in main.cutscene._lines[1].does[0], "she knows how it starts")
 	await _hear_out("granny")
-	_check(captain.knows_the_king and Quests.DROWNED in captain.heard_of, "about a king, and a key in three pieces")
+	main._take_on(Shipmate.of(Shipmate.DOORMAN))
 	await _wait(3)
 	_check(quests.step(Quests.Job.KING) == "pieces" and "0/3" in quests.words(), "so you need the pieces")
 	captain.gather({Smithing.KEY_PIECE: 3} as Dictionary[Stuff, int])
@@ -1933,7 +2231,7 @@ func quest() -> void:
 	main.journal.close()
 	await _wait(60)
 	await _press_for("Listen to Granny Brine")
-	_check(granny.is_talking(), "she still has something to say")
+	_check(granny.is_telling(), "she still has something to say")
 
 
 ## Beats everybody who keeps the Ember Totem, one trip at a time, and puts it on the ship. Then the other one.

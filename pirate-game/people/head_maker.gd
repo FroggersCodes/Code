@@ -278,6 +278,7 @@ static func draw_hat(model: MeshMaker, hat: Outfit.Hat, color: Color, rank := 0)
 		Outfit.Hat.TRICORN: _draw_tricorn(model, color, rank)
 		Outfit.Hat.HOOD: _draw_hood(model, color)
 		Outfit.Hat.SCARF: _draw_scarf(model, color)
+		Outfit.Hat.TOPPER: _draw_topper(model, color)
 
 
 ## Part of an egg that fits over the head, tipped back a little. `low` is how far down it goes
@@ -336,6 +337,35 @@ static func _draw_straw_hat(model: MeshMaker, band: Color) -> void:
 	model.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.425, 0.24), Vector2(0.39, 0.35)]), 28)
 	model.place *= Transform3D(Basis.from_scale(Vector3(0.97, 1.0, 1.08)), Vector3(0.0, 0.0, 0.04)).affine_inverse()
 	model.place *= Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0.0, 0.0, 0.02)).affine_inverse()
+
+
+## A top hat that's been under water for a few hundred years.
+static func _draw_topper(model: MeshMaker, color: Color) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for ring: Vector2 in [Vector2(0.0, 1.0), Vector2(0.36, 1.005), Vector2(0.405, 0.975), Vector2(0.385, 0.8), Vector2(0.37, 0.6), Vector2(0.378, 0.4), Vector2(0.392, 0.27)]:
+		var row := PackedVector3Array()
+		for j in 25:
+			var turn := TAU * (j % 24) / 24.0
+			var dent := 0.03 * sin(turn * 2.0 + ring.y * 7.0) * smoothstep(0.3, 0.9, ring.y)
+			row.append(Vector3(sin(turn) * (ring.x + dent) + 0.045 * ring.y, ring.y + 0.02 * sin(turn) * ring.y, 0.04 + cos(turn) * (ring.x + dent) * 1.12))
+		rows.append(row)
+	model.use(Surface.CLOTH, color).shell(rows)
+	var brim: Array[PackedVector3Array] = []
+	for ring: Vector3 in [Vector3(0.38, 0.285, 0.0), Vector3(0.5, 0.262, 0.4), Vector3(0.6, 0.27, 1.0), Vector3(0.615, 0.25, 1.0), Vector3(0.5, 0.238, 0.4), Vector3(0.38, 0.255, 0.0)]:
+		var row := PackedVector3Array()
+		for j in 25:
+			var turn := TAU * (j % 24) / 24.0
+			row.append(Vector3(sin(turn) * ring.x, ring.y + 0.085 * ring.z * absf(sin(turn)) - 0.03 * ring.z * absf(cos(turn)), 0.04 + cos(turn) * ring.x * 1.1))
+		brim.append(row)
+	model.shell(brim)
+	var band: Array[PackedVector3Array] = []
+	for ring: Vector2 in [Vector2(0.386, 0.45), Vector2(0.394, 0.44), Vector2(0.405, 0.3), Vector2(0.398, 0.285)]:
+		var row := PackedVector3Array()
+		for j in 25:
+			var turn := TAU * (j % 24) / 24.0
+			row.append(Vector3(sin(turn) * ring.x + 0.045 * ring.y, ring.y, 0.04 + cos(turn) * ring.x * 1.12))
+		band.append(row)
+	model.use(Surface.CLOTH, Color("8d2b32")).shell(band)
 
 
 ## A three-cornered hat. Grander for skeletons of a higher `rank`.

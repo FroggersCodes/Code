@@ -41,6 +41,8 @@ var shipwright_spot := Transform3D.IDENTITY
 var smith_spot := Transform3D.IDENTITY
 ## Where the one who knows about Captain Bell stands or sits. +Z points at you.
 var story_spot := Transform3D.IDENTITY
+## Where somebody's looking for a ship to join. +Z points at you.
+var hand_spot := Transform3D.IDENTITY
 ## And who it is: "pell", "ines", "anselm" or "granny".
 var storyteller := ""
 
@@ -110,6 +112,12 @@ func arrival(type: ShipType, which := 0) -> Vector3:
 	return to_global(Vector3(0.0, PIER_HEIGHT, pier_end - (2.2 if which >= PIER_BERTHS else type.length * 0.62 + 1.0)))
 
 
+## On the pier, where you first set foot, a few steps away from you.
+func guide_spot() -> Transform3D:
+	var arrives := to_local(arrival(preload("res://ship/sloop.tres")))
+	return Transform3D(Basis.IDENTITY, arrives + Vector3(1.0, 0.0, -2.9)).looking_at(arrives + Vector3(-1.6, 0.0, 4.0), Vector3.UP, true)
+
+
 ## What the trader pays for one. `worth` is for things that aren't all worth the same, like chests.
 func price_of(good: Good, worth := -1) -> int:
 	return roundi((good.value if worth < 0 else worth) * (1.5 if good in wants else 1.0))
@@ -169,6 +177,7 @@ func build_on(on_island: Island) -> void:
 	pier_end = shore + PIER_REACH
 	_lay_out()
 	_hang_sign(doors[0], door_ways[0])
+	_find_hand_spot({"Saltwick": smith_spot, "Port Ember": smith_spot, "Heron's Rest": story_spot}.get(island.display_name, shipwright_spot))
 	_join_up()
 	for piece in _model.pieces():
 		island.add_part(piece, "Buildings")
@@ -330,6 +339,21 @@ func path_problems() -> PackedStringArray:
 func _stop(spot: Vector3, facing: Vector3) -> void:
 	stops.append(spot)
 	stops.append(facing)
+
+
+## Finds somewhere to stand next to a shop, for whoever's looking for a ship to join.
+func _find_hand_spot(shop: Transform3D) -> void:
+	for off: Vector3 in [Vector3(-3.4, 0.0, 1.9), Vector3(3.4, 0.0, 1.9), Vector3(-3.9, 0.0, 0.9), Vector3(3.9, 0.0, 0.9), Vector3(-3.0, 0.0, 3.4), Vector3(3.0, 0.0, 3.4), Vector3(-4.8, 0.0, 2.6), Vector3(4.8, 0.0, 2.6)]:
+		var spot := shop * off
+		var front := shop * (off * Vector3(0.8, 1.0, 1.0) + Vector3(0.0, 0.0, 2.3))
+		if blocks.any(func(block: Vector3) -> bool: return Vector2(block.x - spot.x, block.y - spot.z).length() < block.z + 0.9):
+			continue
+		if is_open_way(spot, front) and is_open_way(spot, spot + shop.basis.x * 0.9) and is_open_way(spot, spot - shop.basis.x * 0.9) and is_open_way(spot, spot - shop.basis.z * 0.7):
+			spot.y = floor_at(spot.x, spot.z)
+			hand_spot = Transform3D(Basis.IDENTITY, spot).looking_at(Vector3(front.x, spot.y, front.z), Vector3.UP, true)
+			blocks.append(Vector3(spot.x, spot.z, 0.7))
+			_join_path(front, 0.0)
+			return
 
 
 ## Somebody from the story belongs here, right in front of the brush. People stop `away` metres from them.

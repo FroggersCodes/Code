@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"cave": _cave, "boom": _boom, "flames": _flames, "clang": _clang, "chains": _chains, "shatter": _shatter, "crumble": _crumble,
 		"grind": _grind, "spikes": _spikes, "step_stone": _step_stone, "ghost": _ghost, "chime": _chime, "power": _power,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
-		"bubbles": _bubbles, "boing": _boing, "zap": _zap, "snap": _snap, "conch": _conch, "roar": _roar,
+		"bubbles": _bubbles, "boing": _boing, "zap": _zap, "snap": _snap, "conch": _conch, "roar": _roar, "knocks": _knocks,
 	}
 	var only := OS.get_cmdline_user_args()
 	for title in recipes:
@@ -432,6 +432,16 @@ func _rattle() -> PackedFloat32Array:
 		var note := _random.randf_range(1050.0, 1350.0)
 		_mix(teeth, _knock([note, note * 1.9], [0.035, 0.02], 0.08), i * 0.047, 0.45 + 0.55 * sin(PI * i / 12.0))
 	return teeth
+
+
+## Three knocks on the outside of a hull, from somebody with no skin on their knuckles.
+func _knocks() -> PackedFloat32Array:
+	var hull := _silence(1.9)
+	for i in 3:
+		var loud: float = [0.85, 0.8, 1.0][i]
+		_mix(hull, _knock([92.0, 148.0, 236.0, 410.0], [0.2, 0.15, 0.1, 0.06], 0.6), i * 0.46, loud)
+		_mix(hull, _knock([1180.0, 2240.0], [0.018, 0.01], 0.05), i * 0.46, 0.35 * loud)
+	return hull
 
 
 ## A blow landing on you.

@@ -5,7 +5,7 @@ extends "res://tests/playtest.gd"
 ## Add the name of one test, like "-- meeting", to run only that one.
 
 const PLAYS: Array[String] = ["meeting", "sailing", "climbing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
-		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming", "telling", "waking"]
+		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming", "telling", "waking", "pointing"]
 const FRAMES := 30 # a second
 
 var way := Quests.CINDER # the dungeon that you're going to
@@ -1436,6 +1436,34 @@ func wrecking() -> void:
 	_check(await ann.ask("main.drowned.find(77) != null and main.drowned.find(77).is_emptied and absf(main.drowned.find(77).age - %f) < 3.0" % wreck.age), "somebody who joins later sees her as well")
 	await sam.run("main.party.leave()")
 	_check(await sam.ask("main.drowned.is_up_to_you"), "when Sam's alone again, their sea has its own")
+
+
+## Your friend's got the doorman on board. You can see him pointing, and what he finds comes up for both of you.
+func pointing() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	var mate: Mate = main.party.mates[0]
+	await sam.run("main.captain.gear.append(Smithing.HAMMER)\nmain.captain.has_forged = true\nmain._take_on(Shipmate.of(Shipmate.DOORMAN))\nmain.captain.heard.append(\"tull.knock\")")
+	await sam.run("main.ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)\nmain.ship.anchored = true\nmain.player.board(main.ship.model.gangway * Vector3(0.3, 1.0, 1.0), main.ship)")
+	_check(await _until(func() -> bool: return mate.ship.doorman() != null, 3.0), "you can see who's on their ship")
+	_check(mate.ship.doorman().rank == CoralBones.DOORMAN and main.captain.crew.size() == CREW.size(), "in his top hat, but he isn't yours")
+	main.ship.place(Vector3(-950.0, 0.0, 990.0), 0.0)
+	main.ship.anchored = true
+	main.player.board(main.ship.model.gangway * Vector3(0.3, 1.0, 1.0), main.ship)
+	_check(await _until(func() -> bool: return is_finite(mate.ship.lookout) and mate.ship.doorman().pose == Person.Pose.POINT, 15.0), "he's pointing")
+	_check(absf(angle_difference(mate.ship.lookout, await sam.ask("main.ship.lookout"))) < 0.05, "the same way for both of you")
+	_check(not is_finite(main.ship.lookout), "nobody's pointing on your ship")
+	var goal: Vector3 = await sam.ask("main.doorman.target()")
+	await sam.run("main.ship.place(%s, 0.0)\nmain.ship.anchored = true" % var_to_str(goal + Vector3(50.0, 0.0, 0.0)))
+	_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(wreck: SunkenWreck) -> bool: return World.flat_distance(wreck.position, goal) < 1.0), 4.0), "what he finds comes up in your game")
+	_check(await sam.ask("await test._until(func(): return main.drowned.wrecks.size() == 1, 3.0)"), "and in theirs, once")
+	await _pause(11.0)
+	await sam.run("main.drowned.wrecks[0].piece.used.emit()")
+	_check(await sam.ask("main.quests.pieces()") == 1 and main.quests.pieces() == 0 and main.drowned.wrecks[0].piece.enabled, "they take their piece, and there's still one for you")
+	_check(await sam.ask("await test._until(func(): return main.cutscene.is_on, 5.0)"), "he tells them about it")
+	_check(not main.cutscene.is_on and not main.player.frozen, "and you can get on with things meanwhile")
+	await sam.run("main.cutscene._finish()")
+	await _pause(0.5)
+	_check(await sam.ask("main.doorman.target() != Vector3.INF and World.flat_distance(main.doorman.target(), main.ship.position) > 200.0"), "then he's pointing somewhere else")
 
 
 # --- The bottom of the sea ------------------------------------------------------------

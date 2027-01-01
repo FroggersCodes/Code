@@ -4,6 +4,14 @@ class_name Tale
 
 const FILE := "res://story/words.txt"
 
+## One thing that happens in a scene.
+class Line:
+	var who := "" # whoever's talking, if it says
+	var text := ""
+	var does: Array[String] = [] # what they do meanwhile, out of Gestures
+	var later: Dictionary[int, String] = {} # and what they do once they've got to some letter
+	var sees := "" # cuts to one of the things in Vision
+
 static var _words: Dictionary[String, PackedStringArray] = {}
 
 
@@ -16,6 +24,46 @@ static func lines(title: String) -> Array[String]:
 	if list.is_empty():
 		list.append("(There's nothing under [%s] in story/words.txt)" % title)
 	return list
+
+
+## Everything under a name as a scene. Before what they say there can be a name in capitals, like "MAGS:", and things
+## that they do, like "(shrugs)". A line with a ">" in front shows you something else.
+static func scene(title: String, filled_in := {}) -> Array[Line]:
+	var list: Array[Line] = []
+	for words in lines(title):
+		list.append(as_line(words.format(filled_in)))
+	return list
+
+
+static func as_line(words: String) -> Line:
+	var line := Line.new()
+	words = words.strip_edges()
+	if words.begins_with(">"):
+		line.sees = words.trim_prefix(">").strip_edges().to_lower()
+		return line
+	var colon := words.find(":")
+	if colon > 1 and words.left(colon) == words.left(colon).to_upper() and words.left(colon).to_lower() != words.left(colon):
+		line.who = words.left(colon)
+		words = words.substr(colon + 1).strip_edges()
+	while words.begins_with("("):
+		var what := words.substr(1, words.find(")") - 1).strip_edges().to_lower()
+		if not Gestures.has(what):
+			break
+		line.does.append(what)
+		words = words.substr(words.find(")") + 1).strip_edges()
+	# They can do something else halfway through.
+	var from := 0
+	while words.find("(", from) >= 0 and words.find(")", from) > 0:
+		var start := words.find("(", from)
+		var end := words.find(")", start)
+		var what := words.substr(start + 1, end - start - 1).to_lower()
+		if Gestures.has(what):
+			line.later[start] = what
+			words = words.left(start) + words.substr(end + 1).strip_edges(true, false)
+		else:
+			from = end + 1
+	line.text = words
+	return line
 
 
 ## Just the first line. `filled_in` has what goes in the curly brackets.

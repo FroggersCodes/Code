@@ -70,14 +70,38 @@ func update(finders: Array[Ship], ships: Array[Ship], ocean: Ocean, delta: float
 func _look_for_a_place(near: Ship, ships: Array[Ship]) -> void:
 	var angle := near.heading + randf_range(-0.9, 0.9)
 	var spot := near.position + Vector3(-sin(angle), 0.0, -cos(angle)) * randf_range(NEAR, FAR)
-	if not _world.is_open_sea(spot, ROOM) or ships.any(func(ship: Ship) -> bool: return ship.distance_to(spot) < ROOM):
+	if not has_room(spot) or ships.any(func(ship: Ship) -> bool: return ship.distance_to(spot) < ROOM):
 		return
-	for turn in 8: # there has to be water all the way round her
-		if _world.height_at(spot + Vector3.RIGHT.rotated(Vector3.UP, TAU * turn / 8.0) * ROOM) > -7.0:
-			return
 	next = randf_range(LEAST, MOST)
 	_count += 1
 	rise(randi_range(1, 0xffffff) + _count, spot, randf_range(-PI, PI))
+
+
+## There has to be deep water all the way round her.
+func has_room(spot: Vector3) -> bool:
+	if not _world.is_open_sea(spot, ROOM):
+		return false
+	for turn in 8:
+		if _world.height_at(spot + Vector3.RIGHT.rotated(Vector3.UP, TAU * turn / 8.0) * ROOM) > -7.0:
+			return false
+	return true
+
+
+## Somewhere that one of them could be lying, between two distances. It's Vector3.INF if there isn't anywhere.
+func find_a_place(from: Vector3, least: float, most: float) -> Vector3:
+	for i in 40:
+		var spot := from * Vector3(1, 0, 1) + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(least, most)
+		if has_room(spot):
+			return spot
+	return Vector3.INF
+
+
+## Brings one up in a place that somebody's found.
+func raise_at(spot: Vector3) -> SunkenWreck:
+	if not has_room(spot) or wrecks.any(func(wreck: SunkenWreck) -> bool: return World.flat_distance(wreck.position, spot) < ROOM * 2.0):
+		return null
+	_count += 1
+	return rise(randi_range(1, 0xffffff) + _count, spot, randf_range(-PI, PI))
 
 
 func rise(number: int, where: Vector3, heading: float, age := 0.0) -> SunkenWreck:

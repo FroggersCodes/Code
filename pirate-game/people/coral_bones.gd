@@ -8,6 +8,7 @@ const DROWNED := 7 # one of the crew
 const KNIGHT := 8 # one of the king's own guards
 const STINGER := 9 # a jellyfish has moved in
 const KING := 10
+const DOORMAN := 11 # the one who was outside
 
 const BRONZE := Color("5f8f7c")
 const GILT := Color("b8a050")
@@ -41,12 +42,41 @@ static func dress(model: MeshMaker, rank: int, random: RandomNumberGenerator) ->
 			_kilt(model, look, Color("1a3038"), GILT)
 			_shell_plate(model, GILT, true)
 			_crown(model)
+		DOORMAN:
+			_livery(model, look)
+			return
 		_:
 			_kilt(model, look, KELP[random.randi() % KELP.size()].darkened(0.35), Color.TRANSPARENT)
 			_overgrown_skull(model, color, other, random)
 	model.bones_by = Callable()
 	_reef(model, rank, color, other, random)
 	_weeds(model, rank, random)
+	model.bone = -1
+
+
+## A tailcoat, a bow tie and white gloves, looked after as well as you can look after anything down there.
+static func _livery(model: MeshMaker, look: Outfit) -> void:
+	_kilt(model, look, Color("23272e"), Color.TRANSPARENT)
+	BodyMaker.draw_coat(model, Color("1f4049"), look, 0.25)
+	model.bones_by = Callable()
+	model.bone = Joint.CHEST
+	var front: Array[PackedVector3Array] = [] # a shirt front, going yellow
+	for row: Vector3 in [Vector3(0.036, 1.478, -0.098), Vector3(0.062, 1.45, -0.118), Vector3(0.074, 1.39, -0.134), Vector3(0.07, 1.32, -0.142), Vector3(0.05, 1.25, -0.142), Vector3(0.012, 1.19, -0.136)]:
+		var across := PackedVector3Array()
+		for j in 7:
+			var side := j / 3.0 - 1.0
+			across.append(Vector3(-row.x * side, row.y, row.z + 0.03 * side * side))
+		front.append(across)
+	model.use(Surface.CLOTH, Color("bdb393")).slab(front, 0.008)
+	model.use(Surface.CLOTH, Color("8d2b32"))
+	for side: float in [-1.0, 1.0]: # the bow tie
+		model.ball(Vector3(0.03 * side, 1.468, -0.136), Vector3(0.03, 0.019, 0.013), 8)
+		model.ball(Vector3(0.056 * side, 1.468, -0.134), Vector3(0.016, 0.03, 0.013), 8)
+	model.ball(Vector3(0.0, 1.468, -0.145), Vector3(0.012, 0.015, 0.011), 7)
+	model.use(Surface.POLISHED, Color("d8ad4c"))
+	for i in 3:
+		model.ball(Vector3(0.0, 1.4 - i * 0.06, -0.147 - 0.004 * mini(i, 1)), Vector3.ONE * 0.0085, 6)
+	Coral.grow(model, Coral.Kind.STAR, Coral.on(Vector3(-0.105, 1.36, -0.13), Vector3(-0.25, 0.1, -1.0).normalized(), 0.4), 0.075, Coral.ORANGE) # in his buttonhole
 	model.bone = -1
 
 

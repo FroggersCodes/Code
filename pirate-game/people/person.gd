@@ -8,7 +8,7 @@ signal struck # their hammer came down
 
 const Kind := Outfit.Kind
 const Item := Outfit.Item
-enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE, CARRY, CLIMB, NAIL, GUN }
+enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE, CARRY, CLIMB, NAIL, GUN, POINT }
 
 const Joint := Figure.Joint
 const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
@@ -21,8 +21,8 @@ const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7, Kind.CAPTAIN: 14} # how many 
 @export var kind := Kind.VILLAGER
 @export var look_seed := 1
 @export var pose := Pose.STAND
-## Only for skeletons: 1 is a deckhand, 5 is a captain, 6 has been in a fire, and 7 to 10 have been in the sea.
-@export_range(1, 10) var rank := 1
+## Only for skeletons: 1 is a deckhand, 5 is a captain, 6 has been in a fire, and 7 to 10 have been in the sea. 11 is the king's doorman.
+@export_range(1, 11) var rank := 1
 @export var holding := Item.NONE:
 	set(value):
 		_is_dressed = _is_dressed and value == holding
@@ -33,6 +33,7 @@ var pace := 1.3
 var watching := Vector3.ZERO
 var is_watching := false
 var is_talking := false
+var is_acting := false # they're in a scene, so nobody else may tell them what to do
 var mouth := -1.0 # how far open, from 0 to 1. Below 0 it moves by itself while they're talking.
 
 # These are for fighting, and FightMoves explains them.
@@ -211,6 +212,10 @@ func come_apart(push: Vector3) -> void:
 
 
 ## Does one of the things in Gestures. An empty one stops whatever they were doing.
+func is_doing(any_of: Array[String]) -> bool:
+	return _gesture in any_of
+
+
 func gesture(which: String) -> void:
 	_gesture = which if Gestures.has(which) else ""
 	_gesture_time = 0.0
@@ -229,6 +234,7 @@ func _animate(delta: float) -> void:
 		Pose.HAMMER: _hammer()
 		Pose.NAIL: _nail()
 		Pose.GUN: _tend_gun()
+		Pose.POINT: _point()
 		Pose.STEER: _steer()
 		Pose.HAUL: _haul()
 		Pose.WAVE:
@@ -379,6 +385,15 @@ func _nail() -> void:
 
 
 ## Crouched behind a cannon, sighting along it, with a match in the right hand.
+## Straight ahead, for as long as it takes.
+func _point() -> void:
+	_stand()
+	var breath := sin(_time * 1.5)
+	figure.bend(Joint.CHEST, -0.1)
+	figure.reach(true, Vector3(0.2, 1.47 + 0.012 * breath, -0.62), Vector3(0.8, -1.0, 0.2))
+	figure.reach(false, Vector3(-0.1, 1.04, 0.17), Vector3(1.0, -0.3, 0.6))
+
+
 func _tend_gun() -> void:
 	var breath := sin(_time * 1.6)
 	figure.move_hips(Vector3(0.0, -0.13, 0.06))

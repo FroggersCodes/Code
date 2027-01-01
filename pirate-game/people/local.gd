@@ -3,9 +3,12 @@ extends Node3D
 ## Someone who lives on an island. They look at you when you're close, and can say things in
 ## a speech bubble.
 
+signal talked(lines: Array[Tale.Line]) # you've asked them something, and this is what they say
+
 const NOTICE := 7.0 # metres
 
 var person: Person
+var called := "" # their name, if you know it
 
 var _bubble := Label3D.new()
 var _bubble_left := 0.0

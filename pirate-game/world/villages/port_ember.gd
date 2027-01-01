@@ -334,6 +334,7 @@ func _add_shops() -> void:
 	for x: float in [-2.9, 3.0]:
 		for z: float in [-2.2, 1.7]:
 			_model.box(Vector3(x, 1.5, z), Vector3(0.24, 3.8, 0.24))
+			_solid_pole(Vector3(x, 0.0, z), 0.2, 3.0)
 	_model.use(Surface.TILES, SLATE)
 	Buildings.gable(_model, Vector3(0.0, 3.3, -0.25), Vector3(6.9, 1.3, 5.0))
 	_solid(Vector3(-1.3, 1.2, -1.2), Vector3(1.8, 2.6, 1.5))

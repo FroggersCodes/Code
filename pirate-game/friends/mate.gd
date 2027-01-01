@@ -18,13 +18,14 @@ enum Sight { HIDDEN, AFLOAT, SINKING }
 ## the wheel, and LACKS says which dungeon scrolls they still need.
 enum Row { PLACE, ARRIVALS, DECK, X, Y, Z, YAW, PITCH, ASIDE, AHEAD, DOING, HOLDING, HEALTH, SWINGS, SHOTS, TURN, PULL, LACKS }
 ## What comes after Ship.NEWS in a row about a ship.
-enum Extra { SIGHT, BERTH, ANCHORED, LOADING_LEFT, LOADING_RIGHT, BALLS, MENDING, BREACHED }
+enum Extra { SIGHT, BERTH, ANCHORED, LOADING_LEFT, LOADING_RIGHT, BALLS, MENDING, BREACHED, LOOKOUT }
 
 const G := Track.Kind.GLIDES
 const S := Track.Kind.STEPS
 const J := Track.Kind.JUMPS
 const ABOUT_PERSON: Array[Track.Kind] = [J, J, J, G, G, G, Track.Kind.TURNS, G, G, G, S, S, S, S, S, S, S, S]
-const ABOUT_SHIP: Array[Track.Kind] = [J, J, S, G, G, S, S, S]
+const ABOUT_SHIP: Array[Track.Kind] = [J, J, S, G, G, S, S, S, J]
+const NOWHERE := -99.0 # their doorman isn't pointing at anything
 
 const TAG_NEAR := 40.0 # metres. Their name fades from here
 const TAG_FAR := 170.0
@@ -149,7 +150,7 @@ static func describe_ship(vessel: Ship) -> PackedFloat32Array:
 	var sight := Sight.HIDDEN if vessel.is_under_water() else Sight.SINKING if vessel.hull <= 0.0 else Sight.AFLOAT
 	var berth := _villages(vessel).find(vessel.moored_at) * Village.BERTHS + vessel.berth + 1 if vessel.moored_at else 0
 	var mending := 2 if vessel.is_mending else 1 if vessel.could_mend else 0
-	return vessel.tell() + PackedFloat32Array([sight, berth, float(vessel.anchored), vessel.loading[0], vessel.loading[1], vessel.balls, mending, vessel.breached])
+	return vessel.tell() + PackedFloat32Array([sight, berth, float(vessel.anchored), vessel.loading[0], vessel.loading[1], vessel.balls, mending, vessel.breached, vessel.lookout if is_finite(vessel.lookout) else NOWHERE])
 
 
 static func _villages(near: Node) -> Array[Node]:
@@ -236,6 +237,8 @@ func move_ship(ocean: Ocean, delta: float) -> void:
 	var broken := int(row[first + Extra.BREACHED])
 	if broken != ship.breached:
 		ship.breached = broken
+	var points := row[first + Extra.LOOKOUT]
+	ship.lookout = points if absf(points) < 10.0 else INF
 	ship.visible = sight != Sight.HIDDEN
 	if sight == Sight.SINKING:
 		ship.sink(delta)

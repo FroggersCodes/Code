@@ -3,6 +3,7 @@ extends Resource
 ## Everything you own. It's saved to a file, so you carry on where you left off.
 
 const EDITION := 1
+const FIRST_BERTHS := 2 # on the ship you start with
 const SCROLL_PRICE := 15
 const SCROLL_REFUND := 5
 const MAX_SCROLLS := 3
@@ -31,11 +32,14 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 @export var has_forged := false
 
 @export_group("Story")
+@export var lesson := "" # what you're learning, from Opening.LESSONS. Empty once the rest of the story has started.
+@export var start := "" # the village where you were pulled out of the sea
 @export var has_journal := false # you've read the first page of it
 ## The pages of Captain Bell's journal that you've found, apart from the two that were never torn out.
 @export var pages: Array[int] = []
 ## The jobs you've been given, from Quests.Job.
 @export var asked: Array[int] = []
+@export var heard: Array[String] = [] # scenes that only happen once
 @export var tracking := -1 # the one you've picked in the journal
 ## Who you've beaten at the bottom of each dungeon: 1 for the first one in RoomShapes.Boss, 2 for the next and 4 for the
 ## last, added together.
@@ -86,6 +90,7 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 	if not captain or not captain.ship:
 		captain = Captain.new()
 		captain.edition = EDITION
+		captain.lesson = Opening.LESSONS[0]
 		captain.ship = first_ship
 		captain.owned = [first_ship]
 	if captain.edition < 1: # everybody used to start with a crew

@@ -27,6 +27,8 @@ var _weather: Weather
 var _ocean: Ocean
 var _drowned: DrownedShips
 var _tracks: Dictionary[int, Track] = {}
+const MOST_WRECKS := 6
+
 var _met: Dictionary[int, bool] = {} # the ships you've heard about since you joined
 var _knows_sky := false
 var _slept_at := -INF
@@ -270,6 +272,21 @@ func _rose(number: int, where: Vector3, heading: float, age: float, is_emptied: 
 	var wreck := _drowned.rise(number, where, heading, clampf(age, 0.0, SunkenWreck.RISING + SunkenWreck.STAYS + SunkenWreck.SINKING))
 	if is_emptied:
 		wreck.empty()
+
+
+## Your doorman's found a drowned captain, and the host has to bring their ship up.
+func raise_wreck(where: Vector3) -> void:
+	if _party.runs_the_sea():
+		_drowned.raise_at(where)
+	else:
+		_found.rpc_id(Party.HOST, where)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _found(where: Vector3) -> void:
+	var mate := _party.mate_of(multiplayer.get_remote_sender_id())
+	if mate and _party.runs_the_sea() and where.is_finite() and _drowned.wrecks.size() < MOST_WRECKS and mate.ship.distance_to(where) < 200.0:
+		_drowned.raise_at(where * Vector3(1, 0, 1))
 
 
 ## You want the chest. There's only one, so the host decides.

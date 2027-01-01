@@ -291,6 +291,7 @@ func burn(damage: float, from: Vector3) -> void:
 
 ## Somebody aboard knows their herbs, so you get better sooner.
 var is_nursed := false
+var is_safe := false # while you're in a scene
 
 
 func _ward_off() -> bool:
@@ -302,6 +303,8 @@ func _ward_off() -> bool:
 
 
 func _wound(damage: float, from: Vector3) -> void:
+	if is_safe:
+		return
 	if is_down:
 		return
 	var away := ((_player.global_position - from) * Vector3(1, 0, 1)).normalized()

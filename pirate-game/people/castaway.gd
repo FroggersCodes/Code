@@ -9,7 +9,7 @@ var _shouted := 0.0
 
 
 func _init() -> void:
-	super(STRANGER, Person.Kind.CASTAWAY, 12, Person.Pose.SIT)
+	super("The castaway", STRANGER, Person.Kind.CASTAWAY, 12, Person.Pose.SIT)
 
 
 func _ready() -> void:
@@ -19,6 +19,8 @@ func _ready() -> void:
 
 func update(player: Player, delta: float) -> void:
 	super(player, delta)
+	if prompt == FRIEND:
+		called = "Wick"
 	_shouted -= delta
 	var away := global_position.distance_to(player.global_position)
 	if away > 80.0:

@@ -44,7 +44,7 @@ func _ready() -> void:
 	add_child(_body)
 	var outfit := Outfit.new(person.kind, person.look_seed)
 	var names := SKIRT_NAMES if outfit.legs == Outfit.Legs.SKIRT else NAMES
-	var called := names[person.look_seed % names.size()]
+	called = names[person.look_seed % names.size()]
 	if outfit.face == Outfit.Face.OLD:
 		called = "Old " + called
 	spot = Spot.make("Talk to %s" % called, Vector3.UP, _talk, 2.3)
@@ -87,8 +87,8 @@ func update(player: Player, delta: float) -> void:
 
 
 func _talk() -> void:
-	_chatting = 6.0
-	say(Gossip.about(village, get_tree().get_first_node_in_group("weather")), 6.5)
+	_chatting = 1.5
+	talked.emit([Tale.as_line(Gossip.about(village, get_tree().get_first_node_in_group("weather")))] as Array[Tale.Line])
 
 
 ## Goes in or out of the front door.

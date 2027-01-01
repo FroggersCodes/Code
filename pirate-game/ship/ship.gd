@@ -93,6 +93,9 @@ var berth := 0 # which one, when several ships are tied up there
 var loading: Array[float] = [0.0, 0.0] # seconds until the guns on the left and on the right are ready
 var balls := 0 # cannonballs left
 var is_mending := false
+## Which way the doorman's pointing, or INF. Until he's found his way home that's all he does.
+var lookout := INF
+var is_looking_for_home := true
 var breached := 0: # a bit for each place in the deck that's got a hole in it. Breaches shows them.
 	set(value):
 		breached = value
@@ -187,14 +190,22 @@ func guns() -> int:
 
 
 func has_knack(knack: Shipmate.Knack) -> bool:
-	return mates.any(func(mate: Shipmate) -> bool: return mate.knack == knack)
+	return mates.any(func(mate: Shipmate) -> bool: return mate.knack == knack and not (mate.id == Shipmate.DOORMAN and is_looking_for_home))
+
+
+## The king's doorman, if he's on board.
+func doorman() -> Person:
+	for i in mini(mates.size(), people.size()):
+		if mates[i].id == Shipmate.DOORMAN:
+			return people[i]
+	return null
 
 
 ## How many of the crew could be at the cannons right now. Nobody counts traders, or the dead.
 func free_hands() -> int:
 	if crew != Crew.MATES:
 		return 0 if crew == Crew.NONE else guns()
-	return maxi(mates.size() - int(is_mending), 0)
+	return maxi(mates.size() - int(is_mending) - int(is_looking_for_home and doorman() != null), 0)
 
 
 ## The cannons on one side that your crew's working. They leave the ones you're using to you.
@@ -212,6 +223,9 @@ func crewed(side: float) -> Array[int]:
 func mender() -> int:
 	for i in mates.size():
 		if mates[i].knack == Shipmate.Knack.TOOLS:
+			return i
+	for i in range(mates.size() - 1, -1, -1):
+		if mates[i].id != Shipmate.DOORMAN:
 			return i
 	return mates.size() - 1
 
@@ -275,13 +289,21 @@ func _keep_busy(feet: PackedVector3Array, delta: float) -> void:
 		to_man = crewed(stations)
 	for i in people.size():
 		var person := people[i]
+		if person.is_acting:
+			continue
 		var wanted := model.crew_spots[i]
 		var facing := -PI * 0.5 * signf(wanted.x) + 0.3 * i
 		var busy := Person.Pose.HAUL if _hauling > 0.0 and i < 3 else Person.Pose.STAND
 		var tool := Person.Item.NONE
 		if busy == Person.Pose.HAUL:
 			facing = 0.3 * i
-		if is_mending and i == mender():
+		if mates[i].id == Shipmate.DOORMAN and is_finite(lookout) and (is_looking_for_home or stations == 0.0):
+			wanted = model.beside_the_wheel()
+			facing = lookout - heading
+			busy = Person.Pose.POINT
+		elif mates[i].id == Shipmate.DOORMAN and is_looking_for_home:
+			busy = Person.Pose.STAND
+		elif is_mending and i == mender():
 			var hole := _first_hole()
 			wanted = model.keep_on_deck(hole + Vector3(-signf(hole.x) * 0.5, 0.0, 0.0), 0.25) if hole != Vector3.INF else model.at_the_rail(wanted)
 			facing = atan2(wanted.x - hole.x, wanted.z - hole.z) if hole != Vector3.INF else -PI * 0.5 * signf(wanted.x)
@@ -322,6 +344,10 @@ func _walk_to(person: Person, where: Vector3, facing: float, then: Person.Pose, 
 		if person.holding != tool:
 			person.holding = tool
 	person.rotation.y = lerp_angle(person.rotation.y, facing, 1.0 - exp(-9.0 * delta))
+
+
+func count_holes() -> int:
+	return Breaches.count(breached)
 
 
 func _first_hole() -> Vector3:
@@ -625,6 +651,8 @@ func _add_crew() -> void:
 		for i in mini(mates.size(), model.crew_spots.size()):
 			var mate := Person.make(mates[i].kind, mates[i].look, Person.Pose.STAND)
 			mate.position = model.crew_spots[i]
+			if mates[i].id == Shipmate.DOORMAN:
+				mate.rank = CoralBones.DOORMAN
 			mate.struck.connect(func() -> void: hammered.emit(mate.global_position + Vector3.UP * 0.4))
 			people.append(mate)
 			add_child(mate)
