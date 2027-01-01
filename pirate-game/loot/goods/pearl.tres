@@ -1,9 +1,14 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://mwllh4ld8sdj"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/pearl.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Pearl"
+many = "Pearls"
 value = 22
 color = Color(0.8745, 0.9137, 0.949, 1)
+icon = ExtResource("icon")
+kind = 2
+look = 7

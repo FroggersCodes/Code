@@ -107,6 +107,8 @@ func _play(number: int, args: Dictionary) -> void:
 	var worth := haul.gold
 	for good in haul.goods:
 		worth += good.value
+	for burden in main.porter.burdens:
+		worth += burden.prize.worth
 	var where: String = dungeon.here.plan.title if dungeon.here is Room else "a tunnel"
 	var ending := "got out" if is_out else "FELL in %s" % where if is_down else "GAVE UP in %s" % where
 	print("seed %d, %s, %s, skill %.1f: %s after %d:%02d with %d gold (%d and %d things), %d broken | brands: %s | lost %s | %d s to run" % [number, dungeon.omen.title, args.gear, skill, ending, int(clock) / 60, int(clock) % 60, worth, haul.gold, haul.goods.size() + haul.gear.size(), haul.broken, ", ".join(dungeon.brands.map(func(brand: Brand) -> String: return brand.title)), _describe(_lost), (Time.get_ticks_msec() - started) / 1000])
@@ -499,7 +501,8 @@ func _use(room: Room, words: String, limit := 30.0) -> bool:
 func _find_spot(room: Room, words: String) -> Spot:
 	var best: Spot = null
 	for spot: Spot in get_nodes_in_group("spots"):
-		if spot.enabled and room.is_ancestor_of(spot) and spot.is_visible_in_tree() and spot.prompt.begins_with(words):
+		var is_in_here := room.is_ancestor_of(spot) or spot.get_parent() is Burden and room.holds(spot.global_position)
+		if spot.enabled and is_in_here and spot.is_visible_in_tree() and spot.prompt.begins_with(words):
 			if not best or World.flat_distance(spot.global_position, _you()) < World.flat_distance(best.global_position, _you()):
 				best = spot
 	return best
@@ -516,7 +519,7 @@ func _loot(room: Room) -> void:
 			await _frame()
 			left -= STEP
 		if _is_up() and not chest.is_open:
-			if not await _use(room, "Open the chest"):
+			if not await _use(room, "Open the strongbox"):
 				return
 			await _wait(0.8)
 	while _is_up() and _find_spot(room, "Scoop up"):
@@ -551,8 +554,16 @@ func _choose_a_brand(room: ShrineRoom) -> void:
 
 func _take_everything(room: HoardRoom) -> void:
 	await _loot(room)
-	await _use(room, "Take the")
+	await _use(room, "Take ")
 	await _wait(1.0)
+	for i in 3: # two chests and an idol
+		if await _use(room, "Pick up the"):
+			await _wait(0.5)
+			if i < 2:
+				await _use(room, "Send the")
+				await _wait(6.2)
+	if dungeon.haul.sent.size() != 2 or not main.porter.yours:
+		trouble.append("only sent up %d things" % dungeon.haul.sent.size())
 	await _use(room, "Ride the lift")
 	if not is_out and _is_up():
 		trouble.append("the lift didn't work")
@@ -731,7 +742,7 @@ func _cross(room: CrossingRoom) -> void:
 		if on < 0 and here.z < room.edge - 1.0 and player.is_on_floor():
 			var chest := room.chests[0] if room.chests else null
 			if chest and not chest.is_open:
-				await _use(room, "Open the chest")
+				await _use(room, "Open the strongbox")
 				has_prize = true
 			await _hop(room, null, _closest_step(room)) # back from the chest
 			continue

@@ -32,5 +32,5 @@ func _fight_on(_delta: float) -> void:
 
 func _share_out(box: Strongbox) -> void:
 	super(box)
-	dungeon.find_good(preload("res://loot/goods/idol.tres"))
+	bring_out(Prize.make(Wares.IDOL), box)
 	dungeon.find_good(preload("res://loot/goods/ruby.tres"))

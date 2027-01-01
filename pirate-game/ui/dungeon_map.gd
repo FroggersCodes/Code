@@ -233,10 +233,10 @@ func _write_words() -> void:
 			at.y += 19.0
 			at.y += _write_lines(brand.note, at + Vector2(20, 0), WIDE - 20.0, 14, Color(INK, 0.8)) + 9.0
 		at.y += 14.0
-	_write("In your sack", at, 21)
+	_write("Yours once you're out", at, 21)
 	at.y += 26.0
 	var haul := _dungeon.haul
-	if haul.is_empty() and not _dungeon.has_key:
+	if haul.describe() == "" and not _dungeon.has_key:
 		_write("Nothing yet", at, 17, Color(INK, 0.8))
 	else:
 		if _dungeon.has_key:

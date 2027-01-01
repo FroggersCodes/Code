@@ -14,6 +14,7 @@ const WAKES_THEM := 0.3 # how far you get before the guardians notice, from 0 to
 const SOIL := Color("94785a")
 const STRIKES_WOOD := 0.55 # how far you get before you see the chest
 const LID_OPEN := -1.9 # radians
+const PACKED := 1.9 # seconds until the chest's shut again and ready to be carried off
 
 ## The bottom of the hole and the soil you've thrown out of it, from the middle outwards: how
 ## far from the middle, and how high.
@@ -58,6 +59,7 @@ func _ready() -> void:
 	var chest := MeshMaker.new()
 	Riches.chest_box(chest, true, scroll.level)
 	_chest = chest.add_to(self, "Chest")
+	_chest.scale = Vector3.ONE * Wares.CHEST_SIZE # the same as when you carry it
 	_chest.hide()
 	var lid := MeshMaker.new()
 	Riches.chest_lid(lid, scroll.level)
@@ -141,10 +143,10 @@ func _dig_to(depth: float) -> void:
 	if depth > STRIKES_WOOD:
 		if not _chest.visible:
 			var you := _way_to_you()
-			_chest.rotation.y = atan2(you.x, you.z) # so you can see the gold
+			_chest.basis = Basis(Vector3.UP, atan2(you.x, you.z)).scaled(Vector3.ONE * Wares.CHEST_SIZE) # so you can see the gold
 			_chest.show()
 			hit_chest.emit(global_position)
-		_chest.position.y = remap(depth, STRIKES_WOOD, 1.0, -0.84, -0.5)
+		_chest.position.y = remap(depth, STRIKES_WOOD, 1.0, -0.64, -0.38)
 
 
 func _open() -> void:
@@ -152,7 +154,17 @@ func _open() -> void:
 	opened.emit(self)
 
 
-## Up comes the chest.
+## Where the chest ends up, next to the hole if there's more than one thing.
+func resting_place(aside := 0.0) -> Transform3D:
+	var turn := Basis(Vector3.UP, _chest.rotation.y)
+	if aside == 0.0:
+		return global_transform.orthonormalized() * Transform3D(turn, Vector3(0.0, 0.02, 0.0))
+	var spot := to_global(turn * Vector3(aside, 0.0, 0.0))
+	var there := island.to_local(spot)
+	return Transform3D(global_basis.orthonormalized() * turn, (island.global_transform * island.lying_at(there.x, there.z)).origin)
+
+
+## Up comes the chest. You see what's inside, and then it's shut again so you can carry it.
 func open() -> void:
 	remove_from_group("treasures")
 	_spot.queue_free()
@@ -162,7 +174,11 @@ func open() -> void:
 	var rise := create_tween()
 	rise.tween_property(_chest, "position:y", 0.02, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	rise.parallel().tween_property(_lid, "rotation:x", LID_OPEN, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK).set_delay(0.2)
-	rise.parallel().tween_callback(func() -> void: Burst.coins(get_parent(), position + Vector3.UP * 0.6, 10 * scroll.level)).set_delay(0.35)
+	rise.parallel().tween_callback(func() -> void: Burst.glitter(get_parent(), position + Vector3.UP * 0.5, Color("ffd36b"), 0.5 + 0.1 * scroll.level)).set_delay(0.35)
+	rise.tween_interval(PACKED - 0.75 - 0.3)
+	rise.tween_property(_lid, "rotation:x", 0.0, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	rise.tween_interval(0.25) # a friend's game could be a moment behind
+	rise.tween_callback(_chest.hide)
 	rise.tween_interval(40.0)
 	rise.tween_property(self, "scale", Vector3.ONE * 0.01, 1.0)
 	rise.tween_callback(queue_free)

@@ -1,9 +1,14 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://bkm7sdpyityhd"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/skull.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Cursed skull"
+many = "Cursed skulls"
 value = 35
 color = Color(0.498, 0.9412, 0.7216, 1)
+icon = ExtResource("icon")
+kind = 2
+look = 5

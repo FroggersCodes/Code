@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Good" format=3]
+
+[ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/chest_3.webp" id="icon"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Captain's chest"
+many = "Captain's chests"
+value = 385
+color = Color(0.7529, 0.2235, 0.1843, 1)
+icon = ExtResource("icon")
+kind = 1
+look = 3
+rank = 3

@@ -1,10 +1,11 @@
 class_name Haul
 extends RefCounted
-## What you've found on this trip. It's only yours once you're out.
+## What you've found on this trip. Gold goes straight into your purse. Everything else is only yours once you're out.
 
 var gold := 0
 var goods: Array[Good] = []
 var gear: Array[Gear] = []
+var sent: Array[Good] = [] # what you've sent up on a hoist, which is safe
 
 ## How it went.
 var seconds := 0.0
@@ -15,24 +16,26 @@ var beaten := "" # whoever was at the bottom
 
 
 func is_empty() -> bool:
-	return gold == 0 and goods.is_empty() and gear.is_empty()
+	return gold == 0 and goods.is_empty() and gear.is_empty() and sent.is_empty()
 
 
-## "340 gold, 2 Rubies, Forge Hammer"
+## What you'd lose if you didn't get out: "2 rubies, Forge Hammer"
 func describe() -> String:
 	var parts := PackedStringArray()
-	if gold > 0:
-		parts.append("%d gold" % gold)
-	var counts := count_goods()
+	var counts := Haul.count(goods)
 	for good in counts:
-		parts.append(good.display_name if counts[good] == 1 else "%d x %s" % [counts[good], good.display_name])
+		parts.append(Haul.name_of(good, counts[good]))
 	for each in gear:
 		parts.append(each.title)
 	return ", ".join(parts)
 
 
-func count_goods() -> Dictionary[Good, int]:
+static func name_of(good: Good, how_many: int) -> String:
+	return good.display_name if how_many == 1 else "%d %s" % [how_many, good.many.to_lower()]
+
+
+static func count(list: Array[Good]) -> Dictionary[Good, int]:
 	var counts: Dictionary[Good, int] = {}
-	for good in goods:
+	for good in list:
 		counts[good] = counts.get(good, 0) + 1
 	return counts

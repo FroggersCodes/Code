@@ -29,6 +29,8 @@ var _spot: Spot
 var _glow: OmniLight3D
 var _embers: CPUParticles3D
 var _line := PackedVector3Array() # the trail
+var _arrivals := PackedVector3Array() # measured from the middle of the island
+var _arrivals_face := 0.0
 
 
 func shape_land(on_island: Island) -> void:
@@ -312,9 +314,36 @@ func _add_trail() -> void:
 		_model.place = home * Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), foot)
 		Fittings.skull_post(_model, 1.9 + 0.4 * _model.random.randf())
 	_model.place = Transform3D.IDENTITY
+	_add_cart()
 	for volcano in island.get_children():
 		if volcano is Volcano and volcano.stream.size() > 1:
 			_bridge(volcano.stream)
+
+
+## An ore cart next to the start of the trail, and a bit of sand that's kept clear for what comes down in it.
+func _add_cart() -> void:
+	var out := Vector3(_line[0].x, 0.0, _line[0].z).normalized()
+	var along := out.cross(Vector3.UP)
+	var foot := _line[0] + along * 5.4 - out * 0.5
+	_arrivals_face = atan2(out.x, out.z)
+	_arrivals.clear()
+	for i in 10:
+		var spot := foot + along * (3.4 + 1.5 * (i / 2)) + out * (1.2 - 1.7 * (i % 2))
+		for step in 20: # the beach curves, and the tide shouldn't get it
+			if island.ground(spot.x, spot.z) > 0.8:
+				break
+			spot -= out * 0.5
+		spot.y = island.ground(spot.x, spot.z)
+		_arrivals.append(spot)
+		island.keep_clear(spot.x, spot.z, 1.6)
+	island.keep_clear(foot.x, foot.z, 2.6)
+	foot.y = minf(island.ground(foot.x - along.x, foot.z - along.z), island.ground(foot.x + along.x, foot.z + along.z))
+	var home := transform.affine_inverse()
+	var stand := home * Transform3D(Basis(Vector3.UP, _arrivals_face), foot)
+	_model.place = stand
+	MineProps.cart(_model)
+	_model.place = Transform3D.IDENTITY
+	_solid_box(stand * Vector3(0.0, 0.6, 0.85), Vector3(1.7, 1.2, 1.2), stand.basis)
 
 
 func _bridge(stream: PackedVector3Array) -> void:
@@ -368,6 +397,12 @@ func _draw_bridge(middle: Vector3, way: Vector3) -> void:
 ## The way up from the beach, measured from the middle of the island.
 func trail() -> PackedVector3Array:
 	return _line
+
+
+## Where things end up that somebody has sent up out of the mountain: in a row on the sand where the trail starts.
+func arrival(which: int) -> Transform3D:
+	var spot := _arrivals[which % _arrivals.size()]
+	return Transform3D(Basis(Vector3.UP, _arrivals_face), island.to_global(spot))
 
 
 ## Rolls the door aside.

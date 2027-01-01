@@ -9,6 +9,9 @@ extends Node3D
 signal made_noise(title: String, where: Vector3, pitch: float)
 signal leaving # you've asked to go back outside
 signal found # something went in your sack
+signal paid(gold: int) # which is yours already
+signal unearthed(prize: Prize, where: Transform3D, seconds: float) # something big enough to need carrying, in a moment
+signal sent_up # you've put what's in your arms on a hoist
 signal dug_out(room: Room) # a room is there now
 signal slipped_in(room: Room, where: Vector3, facing: float) # you're squeezing through the bars of a gate
 
@@ -20,11 +23,11 @@ signal chipped(room: int, thing: int, amount: float, where: Vector3) # you've da
 ## Everything lasting that can happen in a room, in the same order on every computer. The first few are things that
 ## anybody can do. The rest is up to whoever's leading.
 const EVENTS: Array[StringName] = [&"urn", &"keg", &"secret", &"opened", &"scooped", &"lit", &"totem", &"listen", &"ring", &"light",
-		&"taken", &"loaded", &"lit_fuse", &"unlocked",
+		&"taken", &"loaded", &"lit_fuse", &"unlocked", &"hoisted",
 		&"begin", &"guards", &"wave", &"breath", &"flare", &"called", &"worse", &"guns", &"swap", &"out", &"solved", &"won"]
-const DEEDS := 14
+const DEEDS := 15
 ## These can happen again and again. Everything else only happens once.
-const REPEATS: Array[StringName] = [&"listen", &"ring", &"light", &"flare", &"guns", &"swap", &"out"]
+const REPEATS: Array[StringName] = [&"listen", &"ring", &"light", &"flare", &"guns", &"swap", &"out", &"hoisted"]
 const ASK_AGAIN := 0.4 # seconds
 const WAY_OFF := 1.0 # seconds between two clocks, before one of them has to jump
 
@@ -89,6 +92,9 @@ var busy: Room:
 var player: Player
 var fighter: Fighter
 var hud: Hud
+var porter: Porter
+## The share of the gold that's still there.
+var left_over := 1.0
 
 var _waiting: Array[Node3D] = [] # what nobody has started on yet, closest to the door first
 var _tasks: Dictionary[Node3D, int] = {} # what's being drawn right now
@@ -477,6 +483,12 @@ func _mind_the_lava() -> void:
 		_last_safe = you
 
 
+## Whether you could put something down there and get it back.
+func is_solid(where: Vector3) -> bool:
+	var room := _whats_at(where, here) as Room
+	return not room or room.can_stand(where) and not room.burns_at(where)
+
+
 ## True on planks, for the sound of your feet.
 func is_on_wood(feet: Vector3) -> bool:
 	return here is Room and here.is_on_bridge(feet)
@@ -721,8 +733,9 @@ func hurt_you(damage: float, from: Vector3, is_fire := false) -> bool:
 func find_gold(amount: int) -> void:
 	if is_catching_up:
 		return
-	amount = roundi(amount * omen.gold * powers.greed)
+	amount = maxi(roundi(amount * omen.gold * powers.greed * left_over), 1)
 	haul.gold += amount
+	paid.emit(amount)
 	say("+%d gold" % amount, Hud.GOLD, 1.6)
 	found.emit()
 
@@ -733,6 +746,13 @@ func find_good(good: Good) -> void:
 	haul.goods.append(good)
 	say("+1 %s" % good.display_name, Hud.GOOD, 2.2)
 	found.emit()
+
+
+## Something too big for your sack. There's only one of it, so whoever's leading decides that it's there.
+func unearth(prize: Prize, where: Transform3D, seconds := 0.0) -> void:
+	if is_led_by_you and not is_catching_up:
+		prize.is_shared = Party.together
+		unearthed.emit(prize, where, seconds)
 
 
 func find_gear(gear: Gear) -> void:

@@ -20,6 +20,7 @@ const CHOPS := 3 # swings of an axe for each piece of wood
 const WOOD_IN_A_TREE := 2
 const SPOT_SUPPLIES_FROM := 70.0 # metres
 const SHARES := 60.0 # you get some of what a friend digs up if you're this close to it
+const ASIDE := 1.5 # metres between the chest and what was next to it
 const CASTAWAY_LINES: Array[String] = [
 	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
 	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
@@ -32,6 +33,8 @@ const CASTAWAY_LINES: Array[String] = [
 
 ## Seconds of good wind left from the stone circle.
 var gift_of_wind := 0.0
+## Carries what you find.
+var porter: Porter
 
 var _world: World
 var _player: Player
@@ -95,7 +98,7 @@ func mark(whose: int, scrolls: Array[Scroll]) -> void:
 		treasure.transform = island.global_transform * island.lying_at(scroll.spot.x, scroll.spot.z)
 		treasure.disturbed.connect(disturbed.emit)
 		treasure.dug.connect(dug.emit)
-		treasure.opened.connect(opened.emit)
+		treasure.opened.connect(_on_opened)
 		treasure.hit_chest.connect(hit_chest.emit)
 		treasure.dug_up.connect(_on_dug_up)
 		_treasures.append(treasure)
@@ -130,7 +133,24 @@ func compass_marks() -> Array[Dictionary]:
 	return marks
 
 
-## Everyone who's there gets as much as they would on their own, and so does whoever had the scroll.
+## You've dug it up, so you're the one who puts the chest there for everybody.
+func _on_opened(treasure: Treasure) -> void:
+	opened.emit(treasure)
+	var threat := Threat.of(treasure.scroll.level)
+	var chest := Prize.chest(randi_range(threat.gold_min, threat.gold_max), threat.level)
+	chest.is_shared = Party.together
+	porter.leave(chest, treasure.resting_place()).wait(Treasure.PACKED)
+	var side := ASIDE
+	for good in threat.goods:
+		if good.kind == Good.Kind.TREASURE:
+			var prize := Prize.make(good)
+			prize.is_shared = Party.together
+			porter.leave(prize, treasure.resting_place(side)).wait(Treasure.PACKED * 0.5)
+			side *= -1.0
+	_hud.say("Buried treasure! %s %s, worth %d gold" % ["An" if chest.good.rank == 4 else "A", chest.describe(), chest.worth], Hud.GOLD, 5.0)
+
+
+## Everyone who's there gets the small things and whatever's for fighting with, and so does whoever had the scroll.
 func _on_dug_up(treasure: Treasure) -> void:
 	_treasures.erase(treasure)
 	if treasure.whose == Skirmish.YOU:
@@ -138,22 +158,21 @@ func _on_dug_up(treasure: Treasure) -> void:
 	elif _player.is_aboard() or World.flat_distance(_player.global_position, treasure.position) > SHARES:
 		return
 	var prize := Threat.of(treasure.scroll.level)
-	var found := randi_range(prize.gold_min, prize.gold_max)
-	var stowed: Dictionary[Good, int] = {}
+	var small: Dictionary[Good, int] = {}
 	for good in prize.goods:
-		if _captain.stow(good):
-			stowed[good] = stowed.get(good, 0) + 1
-		else:
-			found += good.value # no room, so you get what it's worth
-	var extras := ""
-	for good in stowed:
-		extras += "\n+%d %s" % [stowed[good], good.display_name]
+		if good.kind == Good.Kind.TRINKET:
+			small[good] = small.get(good, 0) + 1
+	var extras: Array[String] = []
+	for good in small:
+		var few := Prize.make(good, -1, small[good])
+		_captain.pocket(few)
+		extras.append("+%s in your satchel" % few.describe())
 	if prize.gear and prize.gear not in _captain.gear:
 		_captain.gear.append(prize.gear)
-		extras += "\n%s! It's on your wheel." % prize.gear.title
-	_captain.gold += found
+		extras.append("%s! It's on your wheel." % prize.gear.title)
 	_captain.chests += 1
-	_hud.say("Buried treasure! +%d gold%s" % [found, extras], Hud.GOLD, 4.0 + 1.5 * treasure.scroll.level)
+	if extras:
+		_hud.explain("There was something else in the chest:\n%s" % "\n".join(extras), 5.0 + 1.5 * treasure.scroll.level)
 	found_treasure.emit()
 	changed.emit()
 
@@ -163,10 +182,8 @@ func _on_find_wanted(find: Find) -> void:
 		if not _give_scroll("A treasure map! Press M to read it."):
 			return
 	if find.good:
-		if not _captain.stow(find.good):
-			_hud.say("Your hold is full. Sell something first.", Hud.BAD)
+		if not porter.hand_you(Prize.make(find.good)):
 			return
-		_hud.say("+1 %s" % find.good.display_name, Hud.GOOD)
 	if find.supply:
 		var taken := _captain.stock(find.supply, find.supply_count)
 		if taken == 0:
@@ -174,9 +191,10 @@ func _on_find_wanted(find: Find) -> void:
 			return
 		_hud.say("+%s" % find.supply.count(taken), Hud.GOOD)
 	if find.gold_max > 0:
-		var found := randi_range(find.gold_min, find.gold_max)
-		_captain.gold += found
-		_hud.say("+%d gold" % found, Hud.GOLD)
+		var chest := Prize.chest(randi_range(find.gold_min, find.gold_max))
+		if not porter.hand_you(chest):
+			return
+		_hud.say("A %s, worth %d gold" % [chest.describe(), chest.worth], Hud.GOLD, 3.0)
 	find.vanish()
 	picked_up.emit(find)
 	changed.emit()

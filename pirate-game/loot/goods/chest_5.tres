@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Good" format=3]
+
+[ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/chest_5.webp" id="icon"]
+
+[resource]
+script = ExtResource("1")
+display_name = "King's chest"
+many = "King's chests"
+value = 1850
+color = Color(0.9529, 0.8118, 0.4157, 1)
+icon = ExtResource("icon")
+kind = 1
+look = 3
+rank = 5

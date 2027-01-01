@@ -1,9 +1,12 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://b6jtc0k6iwlxd"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/spices.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Spices"
+many = "Spices"
 value = 18
 color = Color(0.8118, 0.4353, 0.1804, 1)
+icon = ExtResource("icon")

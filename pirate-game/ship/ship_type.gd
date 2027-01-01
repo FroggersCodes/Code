@@ -31,6 +31,12 @@ extends Resource
 @export_range(1, 3) var masts := 2
 
 
+## How many pieces of treasure fit on the shelves.
+func shelves() -> int:
+	var places := ShipShape.new(self).rack_places()
+	return places.x * places.y
+
+
 ## How deep the keel sits below the water.
 func draft() -> float:
 	return deck_height * 0.9

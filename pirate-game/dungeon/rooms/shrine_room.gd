@@ -11,6 +11,7 @@ var _spots: Array[Transform3D] = []
 var _marks: Array[Node3D] = []
 var _places: Array[Spot] = []
 var _time := 0.0
+var _lift := Vector2.ZERO # which takes things up, but not you
 
 
 ## Which brands are on offer. It has to be called before draft().
@@ -37,10 +38,14 @@ func _design() -> void:
 			HeartProps.candle(model, Vector3(cos(angle) * far, 0.0, -sin(angle) * far), random.randf_range(0.12, 0.38))
 	model.place = Transform3D.IDENTITY
 	take(alcove, 2.0, false)
+	Kit.draft(&"lift", Props.lift)
+	_lift = clearest_spot(Vector2(-side * 2.6, 0.0), 1.2)
+	take(_lift, 1.2, false)
 	add_lamp(on_floor(alcove, 3.4), 9.0, 1.3, Color("a9c8ff"))
 
 
 func _fill() -> void:
+	add_hoist(_lift)
 	for i in offers.size():
 		var brand := offers[i]
 		var mark := Node3D.new()

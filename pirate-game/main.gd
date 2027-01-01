@@ -43,6 +43,7 @@ var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _knows_swords := false
 var _knows_mending := false
+var _knows_shelves := false
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
 var _sail_input := 0.0 # what your crew's doing with the sails
@@ -73,6 +74,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var gunner: Gunner = $Gunner
 @onready var carpenter: Carpenter = $Carpenter
 @onready var fighter: Fighter = $Fighter
+@onready var porter: Porter = $Porter
 @onready var ambush: Ambush = $Ambush
 @onready var dungeon: Dungeon = $Dungeon
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
@@ -114,6 +116,9 @@ func _ready() -> void:
 	carpenter.set_up(ship, captain)
 	fighter.set_up(player, captain, hud)
 	item_wheel.set_up(fighter.everything, captain)
+	porter.set_up(party, player, fighter, captain, hud, ocean)
+	porter.is_safe = _is_solid_ground
+	discoveries.porter = porter
 	ambush.set_up(player, fighter, hud)
 	ambush.set_up_on(world)
 	dungeon.set_up(weather, player, fighter, hud)
@@ -152,7 +157,9 @@ func _ready() -> void:
 	item_wheel.swapped.connect(fighter.swap)
 	flotsam.taken.connect(_on_loot_taken)
 	flotsam.no_room.connect(func(loot: Loot) -> void:
-		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village."))
+		_hint("You've no room for more %s." % loot.supply.many if loot.supply else "Your hold is full. Sell your cargo in a village." if loot.good else "Your shelves are full. Sell some treasure in a village."))
+	porter.changed.connect(_save)
+	porter.stowed.connect(_on_stowed)
 	discoveries.changed.connect(_save)
 	discoveries.disturbed.connect(ambush.begin)
 	discoveries.forgotten.connect(func(treasure: Treasure) -> void:
@@ -163,6 +170,13 @@ func _ready() -> void:
 	party.fights.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
 	dungeon.leaving.connect(_leave_dungeon)
+	dungeon.porter = porter
+	dungeon.paid.connect(func(gold: int) -> void: captain.gold += gold)
+	dungeon.unearthed.connect(func(prize: Prize, where: Transform3D, seconds: float) -> void:
+		var burden := porter.leave(prize, where)
+		if seconds > 0.0:
+			burden.wait(seconds))
+	dungeon.sent_up.connect(_send_up)
 	dungeon.slipped_in.connect(func(room: Room, where: Vector3, facing: float) -> void:
 		_behind_curtain(func() -> void:
 			if dungeon.is_on:
@@ -240,6 +254,9 @@ func _connect_sounds() -> void:
 	discoveries.found_treasure.connect(func() -> void: sounds.play("treasure"))
 	discoveries.hit_chest.connect(func(where: Vector3) -> void: sounds.play_at("chop", where, 1.0, 0.75))
 	discoveries.burnt.connect(func() -> void: sounds.play("sizzle"))
+	porter.lifted.connect(func(_burden: Burden) -> void: sounds.play("pickup", 0.8, 0.8))
+	porter.set_down.connect(func(burden: Burden) -> void: sounds.play_at("splash" if burden.is_afloat else "thud", burden.global_position, 0.7, 0.8))
+	porter.stowed.connect(func(prize: Prize) -> void: sounds.play("pickup" if prize.is_small() else "chop", 0.8, 1.0 if prize.is_small() else 0.6))
 	player.splashed.connect(func() -> void: sounds.play("splash"))
 	player.dug.connect(func() -> void: sounds.play("dig"))
 	player.footstep.connect(_on_footstep)
@@ -294,6 +311,8 @@ func _count_windows() -> int:
 
 
 func _save() -> void:
+	ship.treasure = captain.shelves
+	captain.left_behind = porter.belongings()
 	captain.save(save_file)
 
 
@@ -303,6 +322,7 @@ func _refit() -> void:
 	ship.sail_level = captain.upgrades.sails
 	ship.gun_level = captain.upgrades.guns
 	ship.refit(captain.ship, captain.paint, captain.cloth)
+	ship.treasure = captain.shelves
 	if moored_at:
 		ship.moor(moored_at, ship.berth)
 	party.introduce() # friends need to see it too
@@ -394,6 +414,7 @@ func _process(delta: float) -> void:
 		if ship.hull <= 0.0 and state == State.PLAYING and not _is_lost:
 			_lose_the_ship()
 	party.move_people(delta)
+	porter.update(party.mates, delta)
 	if state == State.CHOOSING and not _is_near_friends and _friend_to_follow():
 		_offer_village(("%s isn't far from here." if party.state == Party.State.HOSTING else "You're in! %s isn't far from here.") % _friend_to_follow().called)
 	if map_screen.visible:
@@ -430,6 +451,50 @@ func _run_the_ship(delta: float) -> void:
 			party.orders.mend(player.ship)
 	carpenter.update(delta)
 	gunner.load_guns(ship, delta)
+	if captain.satchel and is_on(ship):
+		var unpacked := captain.unpack()
+		if unpacked > 0:
+			hud.say("You put what's in your satchel on the shelves.", Hud.GOOD, 2.5)
+			sounds.play("pickup")
+			_save()
+	if player.is_aboard() and player.ship.moored_at == null:
+		var floating := porter.in_reach_of(player.ship)
+		if floating:
+			_haul_aboard(floating)
+
+
+## Your crew pulls something out of the water that somebody had been carrying.
+func _haul_aboard(burden: Burden) -> void:
+	var good := burden.prize.good
+	if player.ship != ship or porter.yours or not captain.can_take(good):
+		if not porter.yours:
+			_hint("You've no room for the %s." % burden.prize.describe() if player.ship == ship else "There's something in the water: the %s." % burden.prize.describe())
+		return
+	porter.reach_for(burden)
+	if porter.yours == burden:
+		porter.put_away()
+
+
+## Whether something heavy could lie there.
+func _is_solid_ground(where: Vector3) -> bool:
+	if dungeon.is_on:
+		return dungeon.is_solid(where)
+	for volcano: Volcano in get_tree().get_nodes_in_group("volcanoes"):
+		if volcano.burnt_by(where) != Vector3.INF:
+			return false
+	return true
+
+
+func _on_stowed(prize: Prize) -> void:
+	if prize.is_small():
+		hud.say("+%s in your satchel" % prize.describe(), Hud.GOOD)
+	elif prize.good.kind == Good.Kind.CARGO:
+		hud.say("+1 %s in your hold" % prize.good.display_name.to_lower(), Hud.GOOD)
+	else:
+		hud.say("The %s is on your shelves." % prize.describe(), Hud.GOLD)
+		if not _knows_shelves:
+			_knows_shelves = true
+			hud.explain("Traders in every village buy what's on your shelves while your ship's tied up at their pier.\nA bigger ship has room for more.", 10.0)
 
 
 ## Sailors step aside for whoever's on deck.
@@ -455,6 +520,7 @@ func open_spawn_menu(news := "") -> void:
 		shop.hide()
 	pause_menu.allowed = false
 	player.hide()
+	porter.put_down()
 	player.ship = ship
 	_waiting = 0.0
 	if not Party.together: # it carries on without you if there's anybody left
@@ -666,10 +732,23 @@ func _lose_the_ship() -> void:
 	if ship.hull > 0.0:
 		return # you've gone back to a village since then
 	var village := _closest_village(ship.position)
-	var had_cargo := captain.hold_used() > 0
-	captain.cargo.clear()
+	var news := _lose_everything()
 	_tie_up(village)
-	hud.say("They've patched up your ship at %s%s." % [village.island.display_name, ", but your cargo's gone" if had_cargo else ""], Hud.PLAIN, 6.0)
+	hud.say("They've patched up your ship at %s.%s" % [village.island.display_name, news], Hud.PLAIN, 8.0)
+
+
+## Your cargo goes down with your ship, but treasure's in good strong chests, so that floats. Returns what to say
+## about it.
+func _lose_everything() -> String:
+	var had_cargo := captain.hold_used() > 0
+	var had_treasure := not captain.shelves.is_empty()
+	captain.cargo.clear()
+	porter.wash_off(ship)
+	porter.spill(captain.shelves, ship.position)
+	captain.shelves = []
+	if had_treasure:
+		return "%s Your treasure's still floating where she went down." % (" The cargo's gone." if had_cargo else "")
+	return " The cargo's gone." if had_cargo else ""
 
 
 # --- Fighting -------------------------------------------------------------------------
@@ -683,6 +762,7 @@ func _on_ambush(_threat: Threat) -> void:
 ## You're out of health, but a friend could still help you up.
 func _black_out() -> void:
 	_put_away_pages()
+	porter.put_down()
 	player.frozen = true
 	player.has_fallen = true
 	var friends := _who_could_help()
@@ -739,11 +819,14 @@ func _wake_up() -> void:
 	if dungeon.is_on:
 		_behind_curtain(func() -> void:
 			var lost := dungeon.haul.describe()
+			var scroll := captain.scroll_to(dungeon.delve) if dungeon.is_led_by_you else null
+			if scroll and dungeon.haul.gold > 0:
+				scroll.times_robbed += 1
 			player.has_fallen = false
 			fighter.recover()
 			_come_out()
 			pause_menu.allowed = true
-			hud.say("You wake up outside the iron door.%s" % (" The mountain kept %s." % lost if lost != "" else ""), Hud.BAD, 7.0))
+			hud.say("You wake up outside the iron door.%s" % (" You've lost %s." % lost.to_lower() if lost != "" else ""), Hud.BAD, 7.0))
 		return
 	_behind_curtain(func() -> void:
 		var lost := mini(int(captain.gold * 0.1), MOST_ROBBED)
@@ -786,6 +869,8 @@ func _knock(gate: ForgeGate) -> void:
 ## The door starts to roll, and by the time it's open the dungeon has to be there.
 func _roll_open(gate: ForgeGate, number: int) -> void:
 	dungeon.prepare(number, null, gate.delve)
+	var scroll := captain.scroll_to(gate.delve)
+	dungeon.left_over = scroll.left_over() if scroll else 1.0
 	gate.open()
 	sounds.play_at("grind", gate.global_position)
 	sounds.play_at("rumble", gate.global_position)
@@ -862,6 +947,7 @@ func enter_dungeon() -> void:
 		return
 	if not Party.together:
 		ambush.stop()
+	porter.put_down()
 	_behind_curtain(func() -> void:
 		if trip.leader != leader or not dungeon.plan:
 			return # they've just come out again
@@ -899,6 +985,17 @@ func _show_world(is_seen: bool) -> void:
 		each.visible = is_seen
 
 
+## The hoist takes what's in your arms up to the beach.
+func _send_up() -> void:
+	var good := porter.yours.prize.good
+	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+		if gate.delve == dungeon.delve:
+			porter.send_to(gate.arrival(dungeon.haul.sent.size() + party.seat * 3))
+	dungeon.haul.sent.append(good)
+	dungeon.found.emit()
+	hud.say("Up it goes. It'll be waiting for you on the beach.", Hud.GOLD, 4.0)
+
+
 ## Back out into the daylight, with whatever's in your sack. `reason` is why, if it wasn't your own idea.
 func _leave_dungeon(reason := "") -> void:
 	if _is_coming_out or player.frozen and reason == "":
@@ -909,21 +1006,16 @@ func _leave_dungeon(reason := "") -> void:
 	var haul := dungeon.haul
 	var delve := dungeon.delve
 	var scroll := captain.scroll_to(delve)
-	if haul.is_empty():
+	if haul.is_empty() and not porter.yours:
 		_behind_curtain(func() -> void:
 			_come_out()
 			hud.say(reason if reason != "" else "You leave with nothing%s." % (", but %s still glows" % _in_a_sentence(delve.scroll_title) if scroll else ""), Hud.PLAIN, 5.0))
 		return
-	var sold := 0
 	for good in haul.goods:
-		if captain.hold_used() < captain.hold_size():
-			captain.stow(good)
-		else:
-			sold += good.value
+		captain.pocket(Prize.make(good))
 	for gear in haul.gear:
 		if gear not in captain.gear:
 			captain.gear.append(gear)
-	captain.gold += haul.gold + sold
 	captain.trips += 1
 	if scroll:
 		captain.dungeon_scrolls.erase(scroll)
@@ -934,7 +1026,7 @@ func _leave_dungeon(reason := "") -> void:
 		_save(), func() -> void:
 		pause_menu.allowed = false
 		sounds.play("treasure")
-		trip_report.open(haul, sold, "%s has burned away. Somebody out at sea has another." % delve.scroll_title if scroll else "You can win a scroll of your own from somebody out at sea."))
+		trip_report.open(haul, "%s has burned away. Somebody out at sea has another." % delve.scroll_title if scroll else "You can win a scroll of your own from somebody out at sea."))
 
 
 ## "The Ember Scroll" is "the Ember Scroll" when it isn't at the start.
@@ -956,6 +1048,7 @@ func _come_out() -> void:
 	var delve := dungeon.delve
 	var scroll := captain.scroll_to(delve) if dungeon.is_led_by_you else null
 	dungeon.leave()
+	porter.clear_dungeon()
 	party.trip.come_out()
 	_is_coming_out = false
 	_show_world(true)
@@ -1196,10 +1289,9 @@ func _go_down(lost: Ship) -> void:
 	if not is_yours:
 		open_spawn_menu("%s went down with you aboard." % whose)
 		return
-	var had_cargo := captain.hold_used() > 0
-	captain.cargo.clear()
+	var news := _lose_everything()
 	_save()
-	open_spawn_menu("Your ship went down%s. The shipwrights have patched her up." % (", and your cargo with it" if had_cargo else ""))
+	open_spawn_menu("Your ship went down, but the shipwrights have patched her up.%s" % news)
 
 
 ## Slowly moves the outside camera around a ship.
@@ -1271,6 +1363,11 @@ func _wheel_action() -> String:
 func _deck_action() -> String:
 	var vessel := player.ship
 	var feet := vessel.to_local(player.global_position)
+	if porter.yours and vessel == ship and _is_by_the_stores(feet):
+		_action = porter.put_away
+		if porter.yours.prize.good.kind == Good.Kind.CARGO:
+			return "Stow the %s in the hold" % porter.yours.prize.describe()
+		return "Put the %s on the shelves" % porter.yours.prize.describe()
 	if feet.distance_to(vessel.model.eye - Vector3.UP * Player.EYES) < 1.7:
 		var owner_of_it := party.owner_of(vessel)
 		if party.helmsman(vessel) or owner_of_it and owner_of_it.place == Mate.Place.AWAY:
@@ -1278,6 +1375,7 @@ func _deck_action() -> String:
 		_action = func() -> void:
 			if vessel == ship:
 				ship.anchored = moored_at != null
+			porter.put_down() # you need both hands
 			player.take_wheel()
 		return "Take the wheel"
 	if vessel.moored_at and feet.distance_to(vessel.gangway()) < 2.4:
@@ -1286,7 +1384,23 @@ func _deck_action() -> String:
 			return "Go ashore"
 		_action = _behind_curtain.bind(_action)
 		return "Row ashore"
+	if porter.yours:
+		return _put_down_action()
+	var burden := porter.on_deck()
+	if burden:
+		_action = porter.reach_for.bind(burden)
+		return "Pick up the %s" % burden.prize.describe()
 	return ""
+
+
+## Next to the shelves or the hatch.
+func _is_by_the_stores(feet: Vector3) -> bool:
+	return ship.shelves.distance_to(feet) < 1.5 or feet.distance_to(ship.model.hatch) < 1.7
+
+
+func _put_down_action() -> String:
+	_action = porter.put_down
+	return "Put down the %s" % porter.yours.prize.describe()
 
 
 ## What there is to do with the ships that are close to you on foot.
@@ -1331,7 +1445,7 @@ func _foot_action() -> String:
 				_action = func() -> void: player.go_ashore(village.nearest_deck(player.position), player.yaw)
 				return "Climb onto the pier"
 	if not spot:
-		return ""
+		return _put_down_action() if porter.yours else ""
 	_spot = spot
 	_action = spot.used.emit
 	if spot in _beds:
@@ -1346,7 +1460,7 @@ func _nearest_spot() -> Spot:
 	var look := player.look_direction()
 	for spot: Spot in get_tree().get_nodes_in_group("spots"):
 		var to := spot.global_position - player.global_position
-		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree():
+		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree() or spot.shovel and porter.yours:
 			continue
 		var facing := (look * Vector3(1, 0, 1)).normalized().dot((to * Vector3(1, 0, 1)).normalized())
 		var score := to.length() - 2.0 * facing - (1000.0 if spot.is_urgent else spot.pull)
@@ -1386,7 +1500,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open_market(village: Village) -> void:
 	_stop_for_a_shop()
-	market.open(captain, village)
+	market.open(captain, village, porter, moored_at == village)
 
 
 func _open_map_shop() -> void:
@@ -1439,6 +1553,7 @@ func _update_hud() -> void:
 	else:
 		hud.show_fight(null)
 	var marks := discoveries.compass_marks()
+	marks.append_array(porter.compass_marks())
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
 	for other: MerchantShip in merchants.ships():
@@ -1480,11 +1595,16 @@ func _on_loot_taken(loot: Loot) -> void:
 	if loot.supply:
 		hud.say("+%s" % loot.supply.count(captain.stock(loot.supply, loot.supply_count)), Hud.GOOD)
 	if loot.gold_max > 0:
-		var found := randi_range(loot.gold_min, loot.gold_max)
-		captain.gold += found
-		hud.say("+%d gold" % found, Hud.GOLD)
+		var chest := Prize.chest(randi_range(loot.gold_min, loot.gold_max))
+		captain.shelve(chest.duplicate())
+		hud.say("A %s, worth %d gold. It's on your shelves." % [chest.describe(), chest.worth], Hud.GOLD, 3.0)
 	if loot.good:
-		captain.stow(loot.good)
+		if loot.good.kind == Good.Kind.CARGO:
+			captain.stow(loot.good)
+		else:
+			var prize := Prize.make(loot.good)
+			if not captain.shelve(prize):
+				captain.pocket(prize)
 		hud.say("+1 %s" % loot.good.display_name, Hud.GOOD)
 	if loot.has_scroll:
 		discoveries.open_bottle()

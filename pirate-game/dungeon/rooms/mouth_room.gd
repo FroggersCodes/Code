@@ -61,7 +61,7 @@ func update(delta: float) -> void:
 	elif dungeon.haul.is_empty():
 		_way_out.prompt = "Leave the mountain"
 	else:
-		_way_out.prompt = "Leave with your loot (this uses up the scroll)" if dungeon.is_led_by_you else "Leave with your loot"
+		_way_out.prompt = "Leave with what you've found (this uses up the scroll)" if dungeon.is_led_by_you else "Leave with what you've found"
 
 
 func meet() -> void:

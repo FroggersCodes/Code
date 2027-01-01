@@ -100,7 +100,7 @@ func update(from: Vector3, ship: Ship, mine: Ship, captains: Array[Ship], ocean:
 			continue
 		item.float_on(ocean, delta)
 		if ship and ship.distance_to(item.position) < ship.type.beam * 0.5 + REACH:
-			if item.good and captain.hold_is_full() or item.supply and captain.room_for(item.supply) == 0:
+			if item.good and not captain.can_take(item.good) or item.supply and captain.room_for(item.supply) == 0 or item.gold_max > 0 and captain.shelf_room() <= 0:
 				no_room.emit(item)
 				continue
 			loot.erase(item)

@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"sword": _sword, "torch": _pole.bind(0.0178, 12.0), "shovel": _pole.bind(0.0165, 14.0), "axe": _pole.bind(0.019, 14.0),
 		"pistol": _pistol, "blunderbuss": _blunderbuss,
 		"left_pole": _pole.bind(0.017, 8.0), "left_barrel": _barrel, "left_rod": _rod,
+		"carry": _carry, "left_carry": _carry,
 		"people_open": _rest, "people_grip": _pole.bind(0.0165, 0.0), "open": _wave,
 	}
 	var jobs: Array[int] = []
@@ -81,6 +82,13 @@ func _sword(hand: HandMaker) -> void:
 	hand.fans = PackedFloat32Array([-3, 0, 2, 4])
 	hand.close()
 	hand.lay_thumb(Vector3(-0.0215, -0.0535, -0.0425), Vector2(38, 58), true)
+
+
+## Flat against the side of something heavy, with the fingertips pressed in and the thumb along the top.
+func _carry(hand: HandMaker) -> void:
+	hand.fans = PackedFloat32Array([-7, -1, 5, 12])
+	hand.bends = [Vector3(5, 13, 9), Vector3(6, 14, 9), Vector3(7, 16, 10), Vector3(9, 18, 11)]
+	hand.thumb = PackedVector3Array([Vector3(-0.011, -0.047, -0.05), Vector3(-0.0165, -0.073, -0.071), Vector3(-0.0195, -0.091, -0.086)])
 
 
 func _pistol(hand: HandMaker) -> void:

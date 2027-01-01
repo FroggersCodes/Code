@@ -16,13 +16,15 @@ var _half := MeshMaker.new(7) # the right-hand side
 var _half_details := MeshMaker.new(9)
 var _ports: Array[Vector2] = [] # where along the ship each gunport starts and ends
 var _haunted := false
+var _has_shelves := false
 
 
-func _init(shape: ShipShape, paint: ShipPaint, guns: int) -> void:
+func _init(shape: ShipShape, paint: ShipPaint, guns: int, has_shelves := false) -> void:
 	_shape = shape
 	_type = shape.type
 	_paint = paint
 	_haunted = paint.is_haunted()
+	_has_shelves = has_shelves
 	for t in shape.guns(guns):
 		var reach := 0.3 * shape.gun_size() / _type.length
 		_ports.append(Vector2(t - reach, t + reach))
@@ -233,6 +235,8 @@ func _add_step() -> void:
 		else:
 			details.use(Surface.WOOD, _paint.wood).lathe(spot, PackedVector2Array([Vector2(0.036, 0.0), Vector2(0.036, 0.08), Vector2(0.02, 0.12), Vector2(0.042, 0.28), Vector2(0.034, 0.42), Vector2(0.018, 0.66), Vector2(0.032, 0.74), Vector2(0.032, 0.9)]), 7)
 
+	if _has_shelves:
+		return
 	# A door to the cabin, and a window if there's room.
 	var door_high := minf(lift - 0.12, 1.75)
 	var door_x := lerpf(inner.x, end, 0.62)
@@ -530,7 +534,8 @@ func _add_clutter() -> void:
 	for foot in _shape.barrels():
 		Buildings.barrel(solid, foot, 0.9, _paint.deck)
 	Buildings.coil(details, _shape.on_deck(0.8, 0.62))
-	Buildings.coil(details, _shape.on_deck(0.4, 0.7))
+	if not _has_shelves:
+		Buildings.coil(details, _shape.on_deck(0.4, 0.7))
 	# A bucket on a rope.
 	details.use(Surface.WOOD, _paint.wood.lightened(0.1)).lathe(_shape.on_deck(0.67, -0.62), PackedVector2Array([Vector2(0.0, 0.01), Vector2(0.11, 0.0), Vector2(0.15, 0.27), Vector2(0.135, 0.27), Vector2(0.1, 0.04), Vector2(0.0, 0.04)]), 12)
 	details.use(Surface.IRON, IRON)

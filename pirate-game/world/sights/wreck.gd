@@ -46,7 +46,7 @@ func _build() -> void:
 	for i in 2:
 		var spot := Vector3(-type.beam * 0.5 - 4.0 - i * 3.0, 0.0, -6.0 + i * 13.0)
 		spot.y = _ground(spot.x, spot.z)
-		_hide_find(Find.Look.CRATE, spot, i * 1.3).good = inside
+		_hide_find(Find.Look.CRATE, spot, i * 1.3, inside)
 	var pile := _hide_find(Find.Look.SHOT, Vector3(-type.beam * 0.5 - 3.6, 0.0, -2.0), 0.4)
 	pile.position.y = _ground(pile.position.x, pile.position.z)
 	pile.supply = shot

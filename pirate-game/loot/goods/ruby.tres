@@ -1,9 +1,14 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://fcijwd4jchqc"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/ruby.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Ruby"
+many = "Rubies"
 value = 36
 color = Color(0.8235, 0.1961, 0.2902, 1)
+icon = ExtResource("icon")
+kind = 2
+look = 6

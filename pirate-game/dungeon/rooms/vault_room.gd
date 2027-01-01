@@ -66,6 +66,6 @@ func on_told(what: StringName, value: int) -> void:
 func _share_out(box: Strongbox) -> void:
 	super(box)
 	if box.rank == 4:
-		dungeon.find_good(preload("res://loot/goods/idol.tres"))
+		bring_out(Prize.make(Wares.IDOL), box)
 	elif box.rank == 3:
 		dungeon.find_good(preload("res://loot/goods/ruby.tres"))

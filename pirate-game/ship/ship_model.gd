@@ -20,6 +20,10 @@ var crew_spots: Array[Vector3] = []
 var lantern := Vector3.ZERO
 ## Where the gangplank meets the deck.
 var gangway := Vector3.ZERO
+## The middle of the hatch to the hold.
+var hatch := Vector3.ZERO
+## Leaves room for treasure shelves below the back deck. Set it before build().
+var has_shelves := false
 
 var _type: ShipType
 var _shape: ShipShape
@@ -95,10 +99,10 @@ func _canvas(style: ShipPaint.Style, color: Color) -> ShaderMaterial:
 
 
 func _design(paint: ShipPaint, guns: int) -> Design:
-	var key := hash([_type.length, _type.beam, _type.deck_height, _type.stern_deck_height, _type.mast_height, _type.masts, guns, paint.style])
+	var key := hash([_type.length, _type.beam, _type.deck_height, _type.stern_deck_height, _type.mast_height, _type.masts, guns, paint.style, has_shelves])
 	if not _designs.has(key):
 		var design := Design.new()
-		var hull := HullMaker.new(_shape, paint, guns)
+		var hull := HullMaker.new(_shape, paint, guns, has_shelves)
 		# Sails start above your eyes so you can see the sea underneath them.
 		var rigging := RiggingMaker.new(_shape, paint, hull.solid, hull.details, eye.y + 1.25)
 		design.hull = hull.solid.build()
@@ -170,6 +174,10 @@ func keep_on_deck(point: Vector3, radius: float) -> Vector3:
 			away = away.normalized() * gap if away.length() > 0.001 else Vector2(0.0, gap)
 			point.x = post.x + away.x
 			point.z = post.y + away.y
+	if has_shelves: # they're against the wall, so the way out is forwards
+		var rack := _shape.rack().grow(radius)
+		if rack.has_point(Vector2(point.x, point.z)) and point.z < _shape.z(ShipShape.STERN_DECK, 0.0) and not _shape.stairs().has_point(Vector2(point.x, point.z)):
+			point.z = rack.position.y
 	point.z = clampf(point.z, _shape.z(0.93, _type.deck_height), _shape.z(0.03, 0.0))
 	var room := _shape.half_width(_along(point.z)) - ShipShape.RAIL_WIDTH - radius
 	point.x = clampf(point.x, -room, room)
@@ -209,8 +217,10 @@ func _lay_out(guns: int) -> void:
 	# The wheel is right of centre so the mast doesn't hide what you're steering at.
 	var back := _shape.deck_y(0.13) + _type.stern_deck_height
 	eye = Vector3(_type.beam * 0.19, back + EYE_HEIGHT, _shape.z(0.13, 0.0))
-	gangway = Vector3(_shape.half_width(0.37), _shape.deck_y(0.37), _shape.z(0.37, 0.0))
+	var middle := maxf(0.37, ShipShape.STERN_DECK + 1.15 / _type.length) # clear of the shelves
+	gangway = Vector3(_shape.half_width(middle), _shape.deck_y(middle), _shape.z(middle, 0.0))
 	lantern = Vector3(0.0, _shape.rail_y(0.0, true) + 1.0, _shape.z(0.0, back) + 0.1)
+	hatch = _shape.hatch()
 	var size := _shape.gun_size()
 	for t in _shape.guns(guns):
 		var out := _shape.half_width(t)

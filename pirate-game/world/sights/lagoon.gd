@@ -19,5 +19,5 @@ func _build() -> void:
 		var where := Vector3(spot.x, height - position.y, spot.z)
 		if get_children().any(func(other: Node3D) -> bool: return other.position.distance_to(where) < 9.0):
 			continue
-		_hide_find(Find.Look.CLAM, where, spot.x).good = pearl
+		_hide_find(Find.Look.CLAM, where, spot.x, pearl)
 		placed += 1

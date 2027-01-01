@@ -39,6 +39,12 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 
 @export_group("Carrying")
 @export var cargo: Dictionary[Good, int] = {}
+## What's on your shelves, one for each place.
+@export var shelves: Array[Prize] = []
+## Small things that you haven't put on a shelf yet.
+@export var satchel: Array[Prize] = []
+## What you were carrying, or had left lying about, when you last stopped playing. Your crew goes back for it.
+@export var left_behind: Array[Prize] = []
 @export var supplies: Dictionary[Supply, int] = {}
 @export var scrolls: Array[Scroll] = []
 ## These open dungeons. Nobody sells them.
@@ -62,6 +68,16 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 	for supply in SUPPLIES: # or any of these
 		if supply not in captain.supplies:
 			captain.supplies[supply] = supply.to_start
+	for good: Good in captain.cargo.keys(): # they kept their treasure in the hold
+		if good.kind != Good.Kind.CARGO:
+			captain.shelve(Prize.make(good, -1, captain.cargo[good]), true)
+			captain.cargo.erase(good)
+	for prize in captain.left_behind:
+		if prize.good.kind == Good.Kind.CARGO:
+			captain.cargo[prize.good] = captain.cargo.get(prize.good, 0) + 1
+		else:
+			captain.shelve(prize, true)
+	captain.left_behind.clear()
 	if captain.nickname == "": # or a name
 		captain.nickname = "%s %s" % [FIRST_NAMES.pick_random(), LAST_NAMES.pick_random()]
 		captain.look = randi() % Person.LOOKS[Person.Kind.CAPTAIN]
@@ -105,6 +121,59 @@ func sell(good: Good, count: int, price: int) -> void:
 	cargo[good] -= count
 	if cargo[good] <= 0:
 		cargo.erase(good)
+
+
+# --- Treasure -------------------------------------------------------------------------
+
+## How many more things fit on your shelves.
+func shelf_room() -> int:
+	return ship.shelves() - shelves.size()
+
+
+## Puts something on your shelves. Small things share a dish. Returns false if it doesn't all fit, unless you `squeeze`
+## it in anyway.
+func shelve(prize: Prize, squeeze := false) -> bool:
+	if prize.is_small():
+		for dish in shelves:
+			if dish.is_like(prize):
+				dish.count += prize.take(Prize.IN_A_DISH - dish.count).count
+	while prize.count > 0:
+		if shelf_room() <= 0 and not squeeze:
+			return false
+		shelves.append(prize.take(Prize.IN_A_DISH if prize.is_small() else 1))
+	return true
+
+
+func pocket(prize: Prize) -> void:
+	for other in satchel:
+		if other.is_like(prize):
+			other.count += prize.count
+			return
+	satchel.append(prize.duplicate())
+
+
+## Moves what's in your satchel to your shelves. Returns how many things that was.
+func unpack() -> int:
+	var before := in_satchel()
+	for prize: Prize in satchel.duplicate():
+		if shelve(prize):
+			satchel.erase(prize)
+	return before - in_satchel()
+
+
+func in_satchel() -> int:
+	var total := 0
+	for prize in satchel:
+		total += prize.count
+	return total
+
+
+## Whether there's room for one more.
+func can_take(good: Good) -> bool:
+	match good.kind:
+		Good.Kind.CARGO: return not hold_is_full()
+		Good.Kind.TREASURE: return shelf_room() > 0
+	return true # into your satchel
 
 
 # --- Supplies -------------------------------------------------------------------------

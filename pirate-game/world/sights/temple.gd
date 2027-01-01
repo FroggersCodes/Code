@@ -106,7 +106,7 @@ func _add_shrine(top: float) -> void:
 	_model.box(Vector3(0.0, top + 0.1, -0.4), Vector3(1.4, 0.2, 1.1))
 	_model.box(Vector3(0.0, top + 0.9, -0.4), Vector3(1.35, 0.2, 1.05))
 	_solid_box(Vector3(0.0, top + 0.5, -0.4), Vector3(1.35, 1.0, 1.05))
-	_hide_find(Find.Look.IDOL, Vector3(0.0, top + 1.0, -0.4)).good = idol
+	_hide_find(Find.Look.IDOL, Vector3(0.0, top + 1.0, -0.4), 0.0, idol)
 
 
 ## A stone snake's head, looking away from the stairs.

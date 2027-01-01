@@ -8,6 +8,7 @@ extends RefCounted
 const RAIL_HEIGHT := 0.95
 const RAIL_WIDTH := 0.16
 const STERN_DECK := 0.32 # share of the ship's length taken up by the raised back deck
+const RACK_DEEP := 0.5
 
 var type: ShipType
 
@@ -108,6 +109,19 @@ func stairs() -> Rect2:
 
 
 # --- What stands on deck --------------------------------------------------------------
+
+## The treasure shelves, seen from above. They stand against the wall below the back deck, between the stairs and the
+## right-hand rail.
+func rack() -> Rect2:
+	var left := stairs().end.x + 0.07
+	return Rect2(left, z(STERN_DECK, 0.0) - 0.1 - RACK_DEEP, half_width(STERN_DECK) - RAIL_WIDTH - 0.04 - left, RACK_DEEP)
+
+
+## How many things fit next to each other, and how many levels there are.
+func rack_places() -> Vector2i:
+	return Vector2i(int(rack().size.x / 0.74), 2 if type.stern_deck_height < 1.0 else 3)
+
+
 
 ## A spot on the main deck. `across` goes from -1 at the left-hand rail to 1 at the right.
 func on_deck(t: float, across: float) -> Vector3:

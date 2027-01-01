@@ -118,8 +118,9 @@ func arrival(type: ShipType, which := 0) -> Vector3:
 	return to_global(Vector3(0.0, PIER_HEIGHT, pier_end - (2.2 if which >= PIER_BERTHS else type.length * 0.62 + 1.0)))
 
 
-func price_of(good: Good) -> int:
-	return roundi(good.value * (1.5 if good in wants else 1.0))
+## What the trader pays for one. `worth` is for things that aren't all worth the same, like chests.
+func price_of(good: Good, worth := -1) -> int:
+	return roundi((good.value if worth < 0 else worth) * (1.5 if good in wants else 1.0))
 
 
 func harbor() -> Vector3:

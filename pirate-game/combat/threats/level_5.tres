@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Threat" load_steps=17 format=3]
+[gd_resource type="Resource" script_class="Threat" load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://combat/threat.gd" id="threat"]
 [ext_resource type="Script" path="res://combat/wave.gd" id="wave"]
@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://combat/foes/officer.tres" id="officer"]
 [ext_resource type="Resource" path="res://combat/foes/captain.tres" id="captain"]
 [ext_resource type="Resource" path="res://loot/goods/idol.tres" id="idol"]
+[ext_resource type="Resource" path="res://loot/goods/ruby.tres" id="ruby"]
 [ext_resource type="Resource" path="res://combat/gear/dead_mans_blade.tres" id="gear"]
 
 [sub_resource type="Resource" id="wave_1"]
@@ -43,5 +44,5 @@ at_once = 3
 curse = 1.0
 gold_min = 1500
 gold_max = 2200
-goods = Array[ExtResource("good")]([ExtResource("idol"), ExtResource("idol"), ExtResource("idol")])
+goods = Array[ExtResource("good")]([ExtResource("idol"), ExtResource("idol"), ExtResource("ruby"), ExtResource("ruby")])
 gear = ExtResource("gear")

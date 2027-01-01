@@ -1,9 +1,13 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://bbuw0wa5q73a1"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/rum.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Rum"
+many = "Rum"
 value = 12
 color = Color(0.5412, 0.2941, 0.1451, 1)
+icon = ExtResource("icon")
+look = 1

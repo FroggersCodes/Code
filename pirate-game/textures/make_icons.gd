@@ -1,6 +1,6 @@
 extends SceneTree
-## Takes the pictures of tools and weapons that you see on the wheel and in the shops. Run it
-## again if you change a model in ItemMaker:
+## Takes the pictures of tools, weapons and treasure that you see on the wheel and in the shops. Run it
+## again if you change a model in ItemMaker or Wares:
 ##   godot --path . --script textures/make_icons.gd -- axe pistol
 ## Leave out the names to do them all.
 
@@ -68,6 +68,13 @@ func _initialize() -> void:
 				model.place = Transform3D(Basis.IDENTITY, Vector3(0.05 * i, 0.27 * float(i == 2), [-0.16, 0.16, 0.0][i]))
 				Stores.bolt(model, 0.85),
 	}
+	for good in Wares.ALL: # everything you can sell
+		var title := good.resource_path.get_file().get_basename()
+		if wanted and title not in wanted:
+			continue
+		var part := MeshInstance3D.new()
+		part.mesh = Wares.mesh(good, 3 if good.look in [Good.Look.GEM, Good.Look.PEARL] else 1, true)
+		await _photograph(title, part, Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, -0.5 if good.look == Good.Look.CHEST else 0.35))
 	for title in heaps:
 		if wanted and title not in wanted:
 			continue

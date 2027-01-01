@@ -1,6 +1,7 @@
 class_name Strongbox
 extends Node3D
-## A chest in the dungeon. Its lid swings open once, and the light of whatever's inside comes out.
+## An iron box that's bolted to the dungeon's floor. Its lid swings open once, and the light of whatever's inside
+## comes out.
 
 signal opened
 
@@ -23,14 +24,14 @@ static func make(of_rank: int, where: Transform3D) -> Strongbox:
 
 ## Gets one drawn while the room's being dug.
 static func draft(of_rank: int) -> void:
-	Kit.draft("box%d" % of_rank, Props.chest_box.bind(of_rank))
-	Kit.draft("lid%d" % of_rank, Props.chest_lid.bind(of_rank))
+	Kit.draft("box%d" % of_rank, Props.strongbox.bind(of_rank))
+	Kit.draft("lid%d" % of_rank, Props.strongbox_lid.bind(of_rank))
 
 
 func _ready() -> void:
-	add_child(Kit.part("box%d" % rank, Props.chest_box.bind(rank)))
-	_lid.position = Riches.HINGE
-	_lid.add_child(Kit.part("lid%d" % rank, Props.chest_lid.bind(rank)))
+	add_child(Kit.part("box%d" % rank, Props.strongbox.bind(rank)))
+	_lid.position = Props.STRONGBOX_HINGE
+	_lid.add_child(Kit.part("lid%d" % rank, Props.strongbox_lid.bind(rank)))
 	add_child(_lid)
 	_light.light_color = COLORS[rank - 1]
 	_light.light_energy = 0.0
@@ -40,12 +41,12 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var block := BoxShape3D.new()
-	block.size = Vector3(1.15, 0.85, 0.75)
+	block.size = Vector3(1.3, 0.6, 0.78)
 	shape.shape = block
-	shape.position.y = 0.42
+	shape.position.y = 0.3
 	body.add_child(shape)
 	add_child(body)
-	spot = Spot.make("Open the chest", Vector3(0.0, 0.5, 0.3), opened.emit, 2.6)
+	spot = Spot.make("Open the strongbox", Vector3(0.0, 0.5, 0.3), opened.emit, 2.6)
 	add_child(spot)
 
 

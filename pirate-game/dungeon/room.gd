@@ -42,6 +42,7 @@ var is_known := false
 ## True once you or one of your friends has. That puts it on the map.
 var is_charted := false
 
+var _hoist: Hoist
 var _walls: Cave.Walls
 var _still: SurfaceTool
 var _solids: Array[Dictionary] = [] # things to bump into: a shape and where it goes
@@ -495,6 +496,22 @@ static func draw_pile(part: MeshMaker, rank: int) -> void:
 	Riches.heap(part, Vector2(1.0, 0.9) * (0.8 + rank * 0.25), 0.4 + rank * 0.15, rank)
 
 
+## Something too big for your sack comes out of a strongbox and stands in front of it.
+func bring_out(prize: Prize, box: Strongbox) -> void:
+	var place := global_transform * box.transform.translated_local(Vector3(0.0, 0.0, 1.05))
+	place.origin.y = height_at(place.origin)
+	dungeon.unearth(prize, place, 0.7)
+
+
+## Somewhere to send heavy treasure up to daylight. It has to be drawn with Kit.draft(&"lift", Props.lift) first.
+func add_hoist(spot: Vector2) -> void:
+	_hoist = Hoist.make(on_floor(spot))
+	_hoist.used.connect(func() -> void:
+		tell(&"hoisted", Wares.ALL.find(dungeon.porter.yours.prize.good))
+		dungeon.sent_up.emit())
+	add_child(_hoist)
+
+
 ## What's in a chest. Better ones have more in them, and so do deeper ones.
 func _share_out(box: Strongbox) -> void:
 	var most: Array[int] = [20, 40, 65, 105, 160]
@@ -585,6 +602,8 @@ func is_calm() -> bool:
 
 ## Called every frame while you're in here or close by.
 func update(_delta: float) -> void:
+	if _hoist:
+		_hoist.offer(dungeon.porter.yours.prize if dungeon.porter.yours else null)
 	if _cold and dungeon.has_torch() and dungeon.here == self:
 		var you := dungeon.player.global_position
 		for light in _cold:
@@ -609,6 +628,7 @@ func knows(what: StringName, which: int) -> bool:
 		&"opened": return which < chests.size()
 		&"scooped": return which < piles.size()
 		&"lit": return which < fires.size() + _lights.size()
+		&"hoisted": return _hoist != null and which < Wares.ALL.size()
 	return false
 
 
@@ -633,6 +653,10 @@ func on_told(what: StringName, value: int) -> void:
 				Burst.coins(self, piles[value].position + Vector3.UP * 0.3, 16)
 				made_noise.emit("coins", piles[value].global_position, 0.9)
 				dungeon.find_gold(roundi(_luck_of(&"pile", value).randi_range(18, 30) * (1.0 + plan.depth)))
+		&"hoisted":
+			if not dungeon.is_catching_up:
+				_hoist.take_up(Wares.ALL[value])
+				made_noise.emit("chains", _hoist.global_position + Vector3.UP, 0.8)
 		&"lit":
 			var light: Node3D = fires[value] if value < fires.size() else _lights[value - fires.size()]
 			if light in _cold:

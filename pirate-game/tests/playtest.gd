@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
+		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
 
 var main: Node
 var failures := 0
@@ -202,6 +202,23 @@ func trading() -> void:
 	_check(town.price_of(silk) == 39 and town.price_of(rum) == 12, "Saltwick pays extra for silk")
 	main.market.get_node("%SellAll").pressed.emit()
 	_check(captain.gold == 30 + 2 * 39 + 6 * 12 and captain.cargo.is_empty(), "selling everything pays the right amount (%d)" % captain.gold)
+	captain.shelve(Prize.chest(137))
+	captain.shelve(Prize.make(Wares.RUBY, -1, 7))
+	captain.pocket(Prize.make(Wares.PEARL, -1, 2))
+	_check(captain.shelves.size() == 3 and captain.shelf_room() == 3, "seven rubies need two dishes")
+	main.market.refresh()
+	var rows: Container = main.market.get_node("%Goods")
+	_check(rows.get_child_count() == 3, "the trader wants to see your treasure")
+	var before := captain.gold
+	rows.get_child(2).get_children().filter(func(each: Node) -> bool: return each is Button)[0].pressed.emit()
+	_check(captain.gold == before + Wares.RUBY.value and captain.shelves.size() == 3 and captain.shelves[2].count == 1, "you can sell one ruby")
+	main.moored_at = main.villages()[1]
+	main._open_market(town)
+	_check(rows.get_child_count() == 1, "without your ship there, you can only sell what you've got on you")
+	main.moored_at = town
+	main._open_market(town)
+	main.market.get_node("%SellAll").pressed.emit()
+	_check(captain.gold == before + 137 + 7 * Wares.RUBY.value + 2 * Wares.PEARL.value and captain.shelves.is_empty() and captain.satchel.is_empty(), "or you can sell it all")
 	main.market.leave()
 
 	await _go_to(town, town.map_spot * Vector3(0, 0, 2.3))
@@ -525,10 +542,106 @@ func treasure() -> void:
 		_hold("use", true)
 		await _wait(85)
 		_hold("use", false)
-		_check(captain.gold >= gold + 100 and captain.gold <= gold + 150, "an easy treasure is worth 100 to 150 gold (%d)" % (captain.gold - gold))
+		var prize: Prize = main.porter.burdens[-1].prize
+		_check(captain.gold == gold and prize.good == Wares.CHESTS[0] and prize.worth >= 100 and prize.worth <= 150, "an easy treasure is a chest worth 100 to 150 gold (%d)" % prize.worth)
 		_check(captain.scrolls.is_empty(), "digging it up uses the scroll")
 	_check(found.size() == 7, "treasure can be on any of the 7 wild islands")
-	_check_heard(["dig", "chop", "treasure", "coins", "rumble", "toll", "bones"])
+	_check(main.porter.burdens.size() == 7, "the chests stay where they are until you take them")
+	_check_heard(["dig", "chop", "treasure", "rumble", "toll", "bones"])
+
+
+## Carries a chest from an island to the ship, sells it, and loses some treasure at sea.
+func carrying() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var porter: Porter = main.porter
+	var ship: Ship = main.ship
+	var key: Island = main.world.island_named("Parrot Key")
+	var beach := key.shore(Vector2(0.0, 1.0))
+	var spot := key.to_global(key.on_ground(0.0, beach - 8.0))
+	ship.place(key.to_global(Vector3(0.0, 0.0, beach + 34.0)), PI * 0.5)
+	main.player.go_ashore(spot + Vector3.UP * 0.5, 0.0)
+	await _choose(0)
+	var chest := porter.leave(Prize.chest(137), Transform3D(Basis.IDENTITY, spot + Vector3(1.4, 0.1, 0.0)))
+	await _wait(5)
+	_face(chest.global_position)
+	_check(await _press_for("Pick up the sailor's chest"), "you can pick up a chest")
+	await _wait(15)
+	_check(porter.yours == chest and main.player.hands.visible and main.player.hands._load_model.visible and captain.in_hand == null, "you've got both arms round it")
+	_check(main.hud.get_node("%HeldIcon").texture == Wares.CHESTS[0].icon, "the corner of the screen shows it")
+	_check(await _press_for("Put down the sailor's chest"), "E puts it down")
+	_check(porter.yours == null and chest.visible and chest.global_position.distance_to(main.player.global_position) < 1.5, "it's right in front of you")
+	_check(absf(chest.global_position.y - key.height_at(chest.global_position)) < 0.25, "and on the ground")
+	_check(await _press_for("Pick up the sailor's chest"), "you can pick it up again")
+	await _wait(10)
+	await _tap("fire")
+	await _wait(2)
+	_check(porter.yours == null and main.fighter.is_holding(Outfit.Item.CUTLASS), "a click drops it and gets your sword out")
+	await _press_for("Pick up the sailor's chest")
+	_hold("run", true)
+	_check(await _walk_to(ship.position, 60.0, ship.type.beam * 0.5 + 2.5), "you can swim with it")
+	_hold("run", false)
+	_check(porter.yours == chest, "and you don't let go of it")
+	_check(await _press_for("Climb aboard"), "you can climb aboard with it")
+	_check(await _to_the_shelves(), "you can carry it to your shelves")
+	_check(await _press_for("Put the sailor's chest on the shelves"), "there's a place for it")
+	await _wait(3)
+	_check(captain.shelves.size() == 1 and captain.shelves[0].worth == 137 and porter.burdens.is_empty(), "it's on your shelves")
+	_check(ship.shelves._things.size() == 1 and ship.shelves._things[0].is_visible_in_tree(), "where everybody can see it")
+	_check(main.fighter.is_holding(Outfit.Item.CUTLASS), "and you've got your sword back")
+	captain.pocket(Prize.make(Wares.PEARL, -1, 3))
+	await _wait(3)
+	_check(captain.satchel.is_empty() and captain.shelves.size() == 2, "small things go on a dish by themselves")
+	porter.hand_you(Prize.make(load("res://loot/goods/rum.tres")))
+	await _wait(3)
+	_check(await _press_for("Stow the crate of rum in the hold"), "crates go in the hold")
+	_check(captain.hold_used() == 1, "and take up room there")
+	porter.hand_you(Prize.make(Wares.IDOL))
+	_check(not porter.hand_you(Prize.make(Wares.IDOL)), "you can't carry two idols")
+	_check(await _walk_to_wheel(), "you can walk to the wheel with an idol")
+	_check(await _press_for("Take the wheel") and porter.yours == null and porter.burdens[0].vessel == ship, "you put it down to take the wheel")
+	await _sail_to(ship.position + ship.forward() * 60.0, 15.0, 40.0)
+	_check(porter.burdens[0].global_position.distance_to(ship.global_position) < ship.type.length * 0.6, "and it stays on deck")
+	for i in 9:
+		captain.shelve(Prize.make(Wares.CHESTS[1]))
+	_check(captain.shelves.size() == captain.ship.shelves() and captain.shelf_room() == 0, "the shelves can fill up")
+
+	# It's saved wherever it is.
+	main.player.leave_wheel()
+	porter.leave(Prize.chest(99), Transform3D(Basis.IDENTITY, spot))
+	main._save()
+	main.free()
+	await _start("carrying", true)
+	_check(main.captain.shelves.size() == 6 + 2, "your crew fetches what you left behind when you stop playing")
+	for prize: Prize in main.captain.shelves:
+		_check(prize.good != null and prize.count > 0, "the %s is still what it was" % prize.describe())
+
+	# Sinking.
+	captain = main.captain
+	porter = main.porter
+	ship = main.ship
+	captain.shelves.assign(captain.shelves.slice(0, 4))
+	captain.stow(load("res://loot/goods/rum.tres"))
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _get_to_wheel()
+	main.moored_at = null
+	var place: Vector3 = main.villages()[0].harbor() + Vector3(260.0, 0.0, 40.0)
+	ship.place(place, 0.0)
+	await _wait(3)
+	ship.hurt(9999.0)
+	_check(await _until(func() -> bool: return main.state == main.State.CHOOSING, 12.0), "your ship goes down")
+	_check(captain.shelves.is_empty() and captain.cargo.is_empty() and porter.burdens.size() == 4, "your treasure floats up, but the cargo's gone")
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _get_to_wheel()
+	main.moored_at = null
+	ship.place(place + Vector3(0.0, 0.0, 60.0), 0.0)
+	await _wait(3)
+	_check(porter.compass_marks().size() == 4, "the compass shows where it is")
+	for i in 4:
+		if porter.burdens:
+			await _sail_to(porter.burdens[0].global_position, 4.0, 40.0)
+			await _wait(10)
+	_check(porter.burdens.is_empty() and captain.shelves.size() == 4, "and your crew can pull it out of the water (%d left)" % porter.burdens.size())
 
 
 ## Fights the skeletons that guard treasure: swinging, blocking, shooting, burning, running
@@ -539,7 +652,7 @@ func guardians() -> void:
 	var captain: Captain = main.captain
 	var fighter: Fighter = main.fighter
 	var ambush: Ambush = main.ambush
-	captain.gold = 400
+	captain.gold = 600
 	var picks := {}
 	for i in 4000:
 		var level := Threat.pick()
@@ -566,7 +679,8 @@ func guardians() -> void:
 	_hold("use", true)
 	await _wait(85)
 	_hold("use", false)
-	_check(captain.gold >= gold + 180 and captain.gold <= gold + 250 and captain.cargo.size() == 1, "level 2 pays more (%d)" % (captain.gold - gold))
+	var prize: Prize = main.porter.burdens[-1].prize
+	_check(captain.gold == gold and prize.worth >= 180 and prize.worth <= 250 and captain.in_satchel() == 1, "level 2 pays more (%d)" % prize.worth)
 
 	# Blocking, one skeleton at a time.
 	scroll = main.world.bury_treasure(captain.scrolls)
@@ -670,11 +784,11 @@ func guardians() -> void:
 	_check(most == 5 and boss != null and chest.is_safe, "the hardest treasure has five waves and a captain")
 	_check(main.weather.curse > 0.5, "the sky goes dark")
 	await _walk_to(chest.position, 25.0, 1.0)
-	gold = captain.gold
+	main.porter.burdens.clear()
 	_hold("use", true)
 	await _wait(85)
 	_hold("use", false)
-	_check(captain.gold >= gold + 1500, "and it's worth a fortune (%d)" % (captain.gold - gold))
+	_check(main.porter.burdens.size() == 3 and main.porter.burdens[0].prize.worth >= 1500, "and it's worth a fortune (%d)" % main.porter.burdens[0].prize.worth)
 	_check(captain.gear.any(func(each: Gear) -> bool: return each.title == "Dead Man's Blade"), "with the captain's own sword")
 
 	# Swapping easy scrolls doesn't get you a rare one.
@@ -696,7 +810,7 @@ func sights() -> void:
 	main.spawn_menu.spawned.emit(main.villages()[0])
 	await _wait(5)
 	var captain: Captain = main.captain
-	captain.upgrades.hold = 3
+	var porter: Porter = main.porter
 	for find: Find in get_nodes_in_group("finds"):
 		if find.supply: # those have a test of their own
 			continue
@@ -723,10 +837,12 @@ func sights() -> void:
 		for stop in route:
 			arrived = arrived and await _walk_to(stop, 14.0, 1.0 if stop != find.global_position else 1.7)
 		_check(arrived, "you can get to the %s on %s" % [thing, place])
-		var before := captain.gold + captain.hold_used()
 		_check(await _press_for(find._prompts[find.look]), "you can pick up the %s on %s" % [thing, place])
-		_check(captain.gold + captain.hold_used() > before and find.is_taken, "the %s on %s is worth something" % [thing, place])
-		captain.cargo.clear()
+		var prize: Prize = porter.yours.prize if porter.yours else captain.satchel[-1] if captain.satchel else null
+		_check(prize != null and prize.worth > 0 and find.is_taken, "the %s on %s is worth something" % [thing, place])
+		captain.satchel.clear()
+		if porter.yours:
+			porter.let_go()
 	var camp: Camp = get_first_node_in_group("camps")
 	main.player.go_ashore(camp.to_global(camp.castaway_spot * Vector3(0.0, 0.6, 2.0)), 0.0)
 	await _wait(15)
@@ -770,8 +886,8 @@ func battle() -> void:
 		if is_instance_valid(item) and World.flat_distance(item.position, wreckage) < 30.0:
 			await _sail_to(item.position, 5.0, 60.0)
 			await _wait(20)
-	_check(captain.gold >= gold + enemy.patrol.gold_min, "it drops a chest worth grabbing (+%d gold)" % (captain.gold - gold))
-	_check(captain.cargo.has(main.skeletons.skull), "it drops a cursed skull")
+	_check(captain.gold == gold and captain.shelves.any(func(each: Prize) -> bool: return each.worth >= enemy.patrol.gold_min and each.good.look == Good.Look.CHEST), "it drops a chest worth grabbing")
+	_check(captain.shelves.any(func(each: Prize) -> bool: return each.good == main.skeletons.skull), "it drops a cursed skull")
 	_check(captain.supplies[Captain.WOOD] > Captain.WOOD.to_start, "and planks you can use")
 	_check(await _until(func() -> bool: return not enemy.visible, 30.0), "the wreck disappears")
 	main.skeletons._waiting[enemy.patrol] = 0.0
@@ -788,7 +904,7 @@ func sinking() -> void:
 	await _set_sail()
 	var captain: Captain = main.captain
 	captain.gold = 200
-	captain.stow(main.skeletons.skull)
+	captain.stow(load("res://loot/goods/rum.tres"))
 	captain.buy_scroll(main.world.bury_treasure(captain.scrolls))
 	var enemy: SkeletonShip = main.skeletons._ships[0]
 	main.ship.place(enemy.position + Vector3(90.0, 0.0, 0.0), 0.0)
@@ -1131,22 +1247,45 @@ func dungeon() -> void:
 
 	var gold := captain.gold
 	await _go_inside(gate)
-	down.haul.gold = 250
+	down.find_gold(250)
+	_check(captain.gold > gold and captain.gold == gold + down.haul.gold, "gold is yours as soon as you find it")
+	gold = captain.gold
+	down.find_good(Wares.RUBY)
+	_put_near(Prize.make(Wares.IDOL))
+	_check(await _press_for("Pick up the golden idol") and main.porter.yours != null, "you can carry an idol down there")
 	main.fighter.burn(1000.0, main.player.global_position + Vector3.RIGHT)
 	_check(await _until(func() -> bool: return not down.is_on, 6.0), "if you die you end up outside")
 	await _wait(40)
-	_check(captain.gold == gold and captain.scroll_to(gate.delve) != null, "without your loot, but with the scroll")
+	_check(captain.gold == gold and captain.satchel.is_empty() and captain.shelves.is_empty() and main.porter.burdens.is_empty(), "without your treasure")
+	_check(captain.scroll_to(gate.delve) != null and captain.scroll_to(gate.delve).left_over() == 0.5, "but with the scroll, and there's less gold next time")
 	_check(main.fighter.health == Fighter.FULL_HEALTH and not main.player.frozen, "and you're all right")
 
 	await _go_inside(gate)
-	down.haul.gold = 250
+	down.find_good(Wares.RUBY)
 	down.haul.gear.append(load("res://combat/gear/forge_hammer.tres"))
+	for room in down.rooms:
+		if room._hoist:
+			main.player.go_ashore(room._hoist.global_position + room.global_basis * Vector3(0.0, 0.1, 1.6), 0.0)
+			down.go_to(room)
+			break
+	await _wait(5)
+	_put_near(Prize.chest(300))
+	await _press_for("Pick up the captain's chest")
+	_check(await _press_for("Send the captain's chest up to the beach"), "a hoist takes heavy things up")
+	await _wait(3)
+	var sent: Burden = main.porter.burdens[0] if main.porter.burdens else null
+	_check(sent != null and main.porter.yours == null and World.flat_distance(sent.global_position, gate.island.global_position) < gate.island.radius * 1.3 and sent.global_position.y > 0.3, "it's on the beach")
+	main.player.go_ashore(down.to_global(down.rooms[0].plan.doors[0].spot - down.rooms[0].plan.doors[0].out * 3.8 + Vector3.UP * 0.1), 0.0)
+	down.go_to(down.rooms[0])
+	await _wait(5)
+	_put_near(Prize.make(Wares.IDOL))
+	await _press_for("Pick up the golden idol")
 	await _walk_out()
 	_check(await _until(func() -> bool: return main.trip_report.visible, 5.0), "you get to see what you brought back")
 	_press_key("use")
 	await _wait(3)
 	_check(not main.trip_report.visible and not paused, "and put it away")
-	_check(captain.gold == gold + 250 and captain.gear.any(func(item: Gear) -> bool: return item.title == "Forge Hammer"), "it's all yours now")
+	_check(captain.in_satchel() == 1 and main.porter.yours != null and captain.gear.any(func(item: Gear) -> bool: return item.title == "Forge Hammer"), "it's all yours now")
 	_check(captain.scroll_to(gate.delve) == null and captain.trips == 1, "the scroll has burned up")
 
 	captain.take_scroll_to(gate.delve)
@@ -1162,6 +1301,13 @@ func dungeon() -> void:
 	await _wait(3)
 	_check(not down.is_on and main.world.visible, "starting again somewhere else gets you out")
 	_check_heard(["power", "grind", "rumble", "treasure"])
+
+
+## Something heavy on the floor in front of you, and you're looking at it.
+func _put_near(prize: Prize) -> void:
+	var ahead := Basis(Vector3.UP, deg_to_rad(main.player.yaw)) * Vector3.FORWARD
+	var burden: Burden = main.porter.leave(prize, Transform3D(Basis.IDENTITY, main.player.global_position + ahead * 1.2))
+	_face(burden.global_position)
 
 
 ## Knocks, waits for the door to roll aside and walks in.
@@ -1239,6 +1385,13 @@ func _walk_to_wheel() -> bool:
 		if not await _walk_to_moving(func() -> Vector3: return main.player.ship.to_global(stop), 20.0, 0.6):
 			return false
 	return true
+
+
+## To your treasure shelves, from wherever you are on the main deck.
+func _to_the_shelves() -> bool:
+	var ship: Ship = main.ship
+	var front := ship.shelves.position + Vector3(0.0, 0.0, -1.1)
+	return await _walk_to_moving(func() -> Vector3: return ship.to_global(front), 20.0, 0.7)
 
 
 ## Holds W and looks where it's going. Returns false if it doesn't get there.

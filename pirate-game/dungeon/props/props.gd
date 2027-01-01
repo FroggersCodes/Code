@@ -4,6 +4,9 @@ class_name Props
 
 const CLAY := Color("9a5f3f")
 const POWDER := Color("6b3a2c")
+## What a strongbox's bands are made of, from the worst to the best.
+const BANDS: Array = [[Surface.IRON, Color("6b4a38")], [Surface.IRON, Color("6b4a38")], [Surface.POLISHED, Color("b07a3c")], [Surface.POLISHED, Color("b9bcc4")], [Surface.POLISHED, Color("d9ab45")]]
+const STRONGBOX_HINGE := Vector3(0.0, 0.5, -0.37)
 
 
 # --- To smash -------------------------------------------------------------------------
@@ -73,12 +76,47 @@ static func totem(model: MeshMaker) -> void:
 
 # --- To open --------------------------------------------------------------------------
 
-static func chest_box(model: MeshMaker, rank: int) -> void:
-	Riches.chest_box(model, true, rank)
+## A low iron box that's bolted to the floor, so you can only take what's in it. Better ones have brighter bands.
+static func strongbox(model: MeshMaker, rank: int) -> void:
+	var band: Array = BANDS[clampi(rank, 1, BANDS.size()) - 1]
+	const WIDE := 1.16
+	const DEEP := 0.74
+	const HIGH := 0.44
+	model.use(Surface.IRON, Color("45464b"))
+	for side: float in [-1.0, 1.0]:
+		model.box(Vector3(0.0, HIGH * 0.5 + 0.06, side * (DEEP * 0.5 - 0.035)), Vector3(WIDE, HIGH, 0.07), 0.012)
+		model.box(Vector3(side * (WIDE * 0.5 - 0.035), HIGH * 0.5 + 0.06, 0.0), Vector3(0.07, HIGH, DEEP - 0.14), 0.012)
+	model.box(Vector3(0.0, 0.06, 0.0), Vector3(WIDE, 0.08, DEEP), 0.01)
+	for side: float in [-1.0, 1.0]: # feet with bolts through them
+		model.use(Surface.IRON, Fittings.RUST).box(Vector3(side * (WIDE * 0.5 + 0.07), 0.03, 0.0), Vector3(0.24, 0.06, DEEP * 0.94), 0.012)
+		for z: float in [-0.24, 0.24]:
+			model.use(Surface.IRON, Color("2c2c30")).lathe(Vector3(side * (WIDE * 0.5 + 0.11), 0.055, z), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.055, 0.0), Vector2(0.055, 0.05), Vector2(0.045, 0.06), Vector2(0.0, 0.06)]), 6)
+	model.use(band[0], band[1])
+	for side: float in [-1.0, 1.0]:
+		for y: float in [0.12, HIGH + 0.02]:
+			model.box(Vector3(0.0, y, side * DEEP * 0.5), Vector3(WIDE + 0.03, 0.07, 0.03), 0.006)
+		for x: float in [-0.52, -0.19, 0.19, 0.52]:
+			model.box(Vector3(x, HIGH * 0.5 + 0.06, side * DEEP * 0.5), Vector3(0.075, HIGH, 0.026), 0.006)
+			for y: float in [0.12, HIGH * 0.5 + 0.07, HIGH + 0.02]:
+				model.ball(Vector3(x, y, side * (DEEP * 0.5 + 0.02)), Vector3(0.042, 0.042, 0.03), 6)
+	model.use(Surface.IRON, Color("2c2c30")) # the lock
+	model.box(Vector3(0.0, 0.34, DEEP * 0.5 + 0.035), Vector3(0.24, 0.26, 0.06), 0.02)
+	model.use(band[0], band[1]).lathe(Vector3(0.0, 0.36, DEEP * 0.5 + 0.068), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.02, 0.0)]), 8)
+	model.box(Vector3(0.0, 0.33, DEEP * 0.5 + 0.068), Vector3(0.022, 0.09, 0.012), 0.0)
+	Riches.pile(model, Vector3(0.0, 0.3, 0.0), Vector2(WIDE - 0.18, DEEP - 0.18), 0.2, rank)
 
 
-static func chest_lid(model: MeshMaker, rank: int) -> void:
-	Riches.chest_lid(model, rank)
+## Its flat lid, measured from the hinge.
+static func strongbox_lid(model: MeshMaker, rank: int) -> void:
+	var band: Array = BANDS[clampi(rank, 1, BANDS.size()) - 1]
+	model.use(Surface.IRON, Color("4b4c52")).box(Vector3(0.0, 0.045, 0.37), Vector3(1.2, 0.09, 0.78), 0.03)
+	model.use(band[0], band[1])
+	for x: float in [-0.52, -0.19, 0.19, 0.52]:
+		model.box(Vector3(x, 0.05, 0.37), Vector3(0.075, 0.112, 0.8), 0.01)
+		for z: float in [0.08, 0.37, 0.66]:
+			model.ball(Vector3(x, 0.108, z), Vector3(0.045, 0.03, 0.045), 6)
+	for side: float in [-1.0, 1.0]: # handles
+		model.tube(PackedVector3Array([Vector3(side * 0.1 - 0.08, 0.09, 0.56), Vector3(side * 0.1 - 0.06, 0.15, 0.56), Vector3(side * 0.1 + 0.06, 0.15, 0.56), Vector3(side * 0.1 + 0.08, 0.09, 0.56)]), Fittings._same(0.014, 4), 6)
 
 
 static func key(model: MeshMaker) -> void:

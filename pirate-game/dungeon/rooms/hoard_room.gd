@@ -18,10 +18,11 @@ var _heaps: Array[Vector2] = []
 var _shown: Node3D
 var _take_spot: Spot
 var _way_up: Spot
+var _hoist_spot := Vector2.ZERO
+var _is_laid_out := false
 
 
 func _design() -> void:
-	Strongbox.draft(5)
 	for rank in [1, 2, 3]:
 		Kit.draft("pile%d" % rank, Room.draw_pile.bind(rank))
 	Kit.draft(&"lift", Props.lift)
@@ -34,6 +35,8 @@ func _design() -> void:
 	var side := ahead.orthogonal()
 	_lift = clearest_spot(door.at + ahead * 12.5, 1.9)
 	take(_lift, 2.0, false)
+	_hoist_spot = clearest_spot(_lift + side * 3.4, 1.1)
+	take(_hoist_spot, 1.1, false)
 	model.place = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(door.at + ahead * 7.4))
 	_stand = model.place
 	Props.pedestal(model)
@@ -61,8 +64,7 @@ func _design() -> void:
 
 
 func _fill() -> void:
-	for place in _boxes:
-		add_chest(5, place)
+	add_hoist(_hoist_spot)
 	for i in _heaps.size():
 		add_pile(on_floor(_heaps[i]), 1 + i % 3)
 	_shown = Node3D.new()
@@ -102,7 +104,7 @@ func _weapon_title() -> StringName:
 
 func meet() -> void:
 	made_noise.emit("treasure", dungeon.player.global_position, 0.8)
-	dungeon.explain("Take everything you can carry. The lift goes straight back up to daylight.", 9.0)
+	dungeon.explain("Take everything you can carry. The little hoist takes treasure up to the beach,\nand the big one goes straight back up to daylight.", 9.0)
 
 
 ## Everybody gets one, so it's only up to you.
@@ -119,12 +121,19 @@ func _take() -> void:
 		dungeon.find_gear(weapon)
 
 
-func _share_out(box: Strongbox) -> void:
-	super(box)
-	dungeon.find_good(preload("res://loot/goods/idol.tres") if box == chests[0] else preload("res://loot/goods/ruby.tres"))
+## Two chests, and an idol in between. They're worth carrying.
+func _lay_out() -> void:
+	_is_laid_out = true
+	for i in 2:
+		var luck := _luck_of(&"chest", i)
+		dungeon.unearth(Prize.chest(snappedi(roundi(luck.randf_range(300.0, 440.0) * dungeon.omen.gold * dungeon.left_over), 5)), global_transform * _boxes[i])
+	var idol := _boxes[0].interpolate_with(_boxes[1], 0.5)
+	dungeon.unearth(Prize.make(Wares.IDOL), global_transform * Transform3D(idol.basis, on_floor(Vector2(idol.origin.x, idol.origin.z))))
 
 
 func update(delta: float) -> void:
 	super(delta)
+	if not _is_laid_out and dungeon.is_led_by_you:
+		_lay_out()
 	_way_up.prompt = "Ride the lift back up, and take everyone with you" if dungeon.is_led_by_you and not dungeon.company().is_empty() else "Ride the lift back up"
 	_shown.rotation.y += delta * 0.7

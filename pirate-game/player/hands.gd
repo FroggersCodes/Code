@@ -25,6 +25,9 @@ const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.SHOVEL: preload("res://people/hands/left_pole.res"), Item.BLUNDERBUSS: preload("res://people/hands/left_barrel.res"),
 }
 const ROD_FIST := preload("res://people/hands/left_rod.res")
+const CARRYING: Array[ArrayMesh] = [preload("res://people/hands/left_carry.res"), preload("res://people/hands/carry.res")]
+const LOAD_TOP := 0.33 # how far below your eyes the top of something you carry is
+const LOAD_AWAY := 0.84 # and how far in front of them its middle is
 const SLEEVE := Color("d8ccb2")
 ## Your arms come from down here, off the bottom of the screen. The right one moves about in a swing.
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
@@ -37,6 +40,7 @@ var holding := Item.NONE
 var is_blocking := false
 var is_aiming := false
 var is_digging := false
+var is_swimming := false
 ## How many swings you've made and shots you've fired, so friends can see them.
 var swings := 0
 var shots := 0
@@ -66,8 +70,14 @@ var _last_look := Vector2.ZERO
 var _time := 0.0
 var _trail: Array[Array] = [] # where a blade has just been: its base, its tip and seconds ago
 
+var _load: Good # something big that you've got in both arms
+var _lifted := 0.0 # 1 when you've got it all the way up
+var _keep_dry := 0.0 # 1 when you're holding it up out of the water
+var _load_size := Vector3.ONE
+
 var _hand := Node3D.new()
 var _model := MeshInstance3D.new()
+var _load_model := MeshInstance3D.new()
 var _rod := MeshInstance3D.new()
 var _left_pose := Transform3D.IDENTITY # where the thing in your left hand is
 # For each side: the skin of the hand and wrist, the bones that bend it, and the sleeve.
@@ -86,6 +96,7 @@ static var _models: Dictionary[Item, ArrayMesh] = {}
 func _ready() -> void:
 	scale = Vector3.ONE * SMALL
 	add_child(_hand)
+	add_child(_load_model)
 	_hand.add_child(_model)
 	for side in 2:
 		for bone: String in ["Hand", "Arm", "Finger"]:
@@ -115,7 +126,7 @@ func _ready() -> void:
 	_streak.mesh = ImmediateMesh.new()
 	_streak.material_override = preload("res://player/streak.tres")
 	add_child(_streak)
-	for part: MeshInstance3D in [_model, _fists[0], _fists[1], _rod, _arms[0], _arms[1], _dirt, _streak]:
+	for part: MeshInstance3D in [_model, _load_model, _fists[0], _fists[1], _rod, _arms[0], _arms[1], _dirt, _streak]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = 2 # so the torch can leave them out
 	for part: GeometryInstance3D in _flame.find_children("*", "GeometryInstance3D", true, false):
@@ -171,6 +182,15 @@ func fire(seconds_to_reload: float) -> void:
 	reloading = seconds_to_reload
 
 
+## Puts something big in your arms. Pass null when you've put it down.
+func carry(good: Good) -> void:
+	_load = good
+	_load_model.visible = good != null
+	if good:
+		_load_model.mesh = Wares.mesh(good)
+		_load_size = Wares.size_of(good)
+
+
 func flinch(from_side: float) -> void:
 	_jolt = Vector3(-0.05 * from_side, -0.05, 0.05)
 
@@ -192,7 +212,11 @@ func has_torch() -> bool:
 func update(look: Vector2, stride: float, speed: float, show_them: bool, delta: float) -> void:
 	_time += delta
 	_since_swing += delta
-	var wanted := holding if show_them else Item.NONE
+	if _shown == Item.NONE and (_load or _lifted > 0.0):
+		_carry_on(look, stride, speed, delta)
+		return
+	_hand.show()
+	var wanted := holding if show_them and not _load else Item.NONE
 	if is_digging and show_them:
 		wanted = Item.SHOVEL
 	if wanted != _shown:
@@ -220,6 +244,43 @@ func update(look: Vector2, stride: float, speed: float, show_them: bool, delta: 
 	for side in 2:
 		_place_arm(side)
 	_update_trail(delta)
+
+
+## Both arms round something big.
+func _carry_on(look: Vector2, stride: float, speed: float, delta: float) -> void:
+	_lifted = move_toward(_lifted, 1.0 if _load else 0.0, delta * (3.4 if _load else 6.0))
+	visible = _lifted > 0.0
+	_update_torch()
+	for part: Node3D in [_hand, _rod, _dirt]:
+		part.hide()
+	for side in 2:
+		_bones[side].show()
+		_arms[side].show()
+		_fists[side].mesh = CARRYING[side]
+	_raised = _lifted
+	_keep_dry = move_toward(_keep_dry, float(is_swimming), delta * 3.0)
+	_steady = Transform3D(Basis.IDENTITY, Vector3(0.0, -LOAD_TOP - _load_size.y + 0.15 * _keep_dry, -LOAD_AWAY - 0.12 * _keep_dry))
+	_pose = _steady
+	_add_life(look, stride, speed, delta)
+	_load_model.transform = _pose
+	var middle := _pose
+	var palms := Basis(Vector3.RIGHT, PI * 0.5 + 0.12)
+	var high := _load_size.y - (0.055 if _load_size.x > 0.7 else 0.15) # your fingers go over the top of a wide one
+	for side in 2:
+		var way := -1.0 if side == 0 else 1.0
+		var out := 0.014 + (0.1 if not _load else 0.0) # they come apart when you've let go
+		var palm := middle * Transform3D(Basis(Vector3.UP, way * 0.1) * palms, Vector3(way * (_load_size.x * 0.5 + out), high, 0.1))
+		if side == 0:
+			_left_pose = palm
+		else:
+			_pose = palm
+	_elbow = ELBOWS[1]
+	_ram = 0.0
+	for side in 2:
+		_place_arm(side)
+	_trail.clear()
+	(_streak.mesh as ImmediateMesh).clear_surfaces()
+	_raised = 0.0
 
 
 ## Works out the pose, not counting the swaying.

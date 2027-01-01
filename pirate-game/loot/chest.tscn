@@ -4,5 +4,5 @@
 
 [node name="Chest" type="Node3D"]
 script = ExtResource("1")
-gold_min = 10
-gold_max = 30
+gold_min = 25
+gold_max = 55

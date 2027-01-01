@@ -6,14 +6,11 @@ const LEFT := 48.0
 const LINE := 27.0
 
 var _haul: Haul
-var _sold := 0
 var _footnote := ""
 
 
-## `sold` is what you got for things that wouldn't fit in your hold.
-func open(haul: Haul, sold: int, footnote := "") -> void:
+func open(haul: Haul, footnote := "") -> void:
 	_haul = haul
-	_sold = sold
 	_footnote = footnote
 	_unfold()
 
@@ -36,15 +33,12 @@ func _draw_marks() -> void:
 	_write("Gold", Vector2(LEFT, y), 21)
 	_write_right(str(_haul.gold), Vector2(right, y), 21)
 	y += LINE
-	var counts := _haul.count_goods()
-	for good in counts:
-		_write(good.display_name if counts[good] == 1 else "%d x %s" % [counts[good], good.display_name], Vector2(LEFT, y), 18)
-		_write_right("worth about %d" % (good.value * counts[good]), Vector2(right, y), 16, Color(INK, 0.7))
-		y += LINE
-	if _sold > 0:
-		_write("Sold what wouldn't fit in your hold", Vector2(LEFT, y), 16, Color(INK, 0.85))
-		_write_right("+%d gold" % _sold, Vector2(right, y), 16)
-		y += LINE
+	for list: Array[Good] in [_haul.goods, _haul.sent]:
+		var counts := Haul.count(list)
+		for good in counts:
+			_write(Haul.name_of(good, counts[good]), Vector2(LEFT, y), 18)
+			_write_right("waiting on the beach" if list == _haul.sent else "in your satchel", Vector2(right, y), 16, Color(INK, 0.7))
+			y += LINE
 	for gear in _haul.gear:
 		y += 6.0
 		_write(gear.title, Vector2(LEFT, y), 22, RED)

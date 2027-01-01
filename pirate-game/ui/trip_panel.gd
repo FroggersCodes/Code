@@ -1,6 +1,6 @@
 class_name TripPanel
 extends Control
-## What you've found on this trip into the mountain, in the corner, and the powers you've picked up.
+## What you've found on this trip underground, in the corner, and the powers you've picked up.
 
 const GOLD := Color("ffcc54")
 const PAPER := Color("f7edd6")
@@ -35,19 +35,25 @@ func _draw() -> void:
 		return
 	var font := get_theme_font("font", "Label")
 	var right := size.x - 28.0
-	_write(font, "%d gold" % roundi(_shown), Vector2(right, 46.0), 28 + int(_pop * 5.0), GOLD, true)
-	var y := 72.0
-	_write(font, "in your sack", Vector2(right, y), 16, Color(PAPER, 0.75), true)
-	var counts: Dictionary[String, int] = {}
-	for good in _dungeon.haul.goods:
-		counts[good.display_name] = counts.get(good.display_name, 0) + 1
-	for gear in _dungeon.haul.gear:
-		counts[gear.title] = 1
+	_write(font, "+%d gold" % roundi(_shown), Vector2(right, 46.0), 28 + int(_pop * 5.0), GOLD, true)
+	var y := 48.0
+	var haul := _dungeon.haul
 	if _dungeon.has_key:
-		counts["Vault key"] = 1
-	for title in counts:
 		y += 24.0
-		_write(font, title if counts[title] == 1 else "%d x %s" % [counts[title], title], Vector2(right, y), 18, PAPER, true)
+		_write(font, "Vault key", Vector2(right, y), 18, PAPER, true)
+	if not haul.sent.is_empty():
+		y += 24.0
+		_write(font, "%d sent up" % haul.sent.size(), Vector2(right, y), 18, PAPER, true)
+	var counts := Haul.count(haul.goods)
+	if not counts.is_empty() or not haul.gear.is_empty():
+		y += 28.0
+		_write(font, "yours once you're out", Vector2(right, y), 15, Color(PAPER, 0.75), true)
+	for good in counts:
+		y += 24.0
+		_write(font, Haul.name_of(good, counts[good]), Vector2(right, y), 18, PAPER, true)
+	for gear in haul.gear:
+		y += 24.0
+		_write(font, gear.title, Vector2(right, y), 18, PAPER, true)
 	y = TOP
 	for brand in _dungeon.brands:
 		draw_circle(Vector2(LEFT + 7.0, y - 6.0), 7.0, EDGE, true, -1.0, true)

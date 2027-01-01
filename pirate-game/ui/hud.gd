@@ -6,7 +6,8 @@ const GOOD := Color("41f0ae") # same green as the light on planks
 const GOLD := Color("ffcc54")
 const BAD := Color("ff7a5c")
 const PLAIN := Color("f7edd6")
-const SUPPLIES_AT := 112.0
+const CARGO_AT := 58.0
+const CARGO_LINE := 25.5
 
 var _message_tween: Tween
 var _flash_tween: Tween
@@ -125,13 +126,19 @@ func show_health(health: float, show_it: bool) -> void:
 
 func show_captain(captain: Captain) -> void:
 	_gold_text.text = "%d gold" % captain.gold
-	_cargo_text.text = "Hold %d / %d\nScrolls %d / %d" % [captain.hold_used(), captain.hold_size(), captain.scrolls.size(), Captain.MAX_SCROLLS]
+	var lines: Array[String] = ["Shelves %d / %d" % [captain.shelves.size(), captain.ship.shelves()], "Hold %d / %d" % [captain.hold_used(), captain.hold_size()], "Scrolls %d / %d" % [captain.scrolls.size(), Captain.MAX_SCROLLS]]
+	if captain.satchel:
+		lines.append("Satchel %d" % captain.in_satchel())
+	_cargo_text.text = "\n".join(lines)
+	var below := CARGO_AT + CARGO_LINE * lines.size()
 	var special := captain.dungeon_scrolls.size()
 	%Special.visible = special > 0
 	if special > 0:
 		%Special.text = captain.dungeon_scrolls[0].delve.scroll_title
 		%Special.add_theme_color_override("font_color", captain.dungeon_scrolls[0].delve.color.lightened(0.2))
-	%Supplies.position.y = SUPPLIES_AT + (26.0 if special > 0 else 0.0)
+		%Special.position.y = below
+		below += CARGO_LINE
+	%Supplies.position.y = below + 3.0
 	for supply in _counts:
 		var left := captain.supplies[supply]
 		_counts[supply].text = str(left)
@@ -179,6 +186,11 @@ func show_trip(dungeon: Dungeon) -> void:
 ## Shows what's in your hands, in the corner. Null for nothing.
 func show_held(gear: Gear) -> void:
 	%HeldIcon.texture = gear.icon if gear else ItemWheel.HAND
+
+
+## The same, for something big that you've got in both arms.
+func show_load(prize: Prize) -> void:
+	%HeldIcon.texture = prize.good.icon
 
 
 ## Says what pressing E does right now. Pass "" to hide it. `progress` is for holding E down.

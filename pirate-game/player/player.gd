@@ -33,6 +33,7 @@ var frozen := false: # true while a menu is open
 ## True while you're looking at a map or the pause menu, but the game's still going because of your friends.
 var is_reading := false
 var digging := false # true while you're holding E to dig
+var is_laden := false # you've got something heavy in your arms
 ## What brands do to your legs.
 var powers := Powers.new()
 var has_fallen := false # knocked out
@@ -184,6 +185,7 @@ func update(delta: float) -> void:
 	camera.position = Vector3(0.0, lerpf(EYES + 0.045 * sin(_stride * TAU), 0.3, ease(_down, 2.2)), 0.0)
 	camera.fov = lerpf(camera.fov, AIMING_FOV if hands.is_aiming else FOV, 1.0 - exp(-12.0 * delta))
 	hands.is_digging = digging
+	hands.is_swimming = swimming
 	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode != Mode.WHEEL and not swimming and not frozen, delta)
 
 
@@ -208,6 +210,8 @@ func _wants_jump() -> bool:
 func _speed() -> float:
 	if hands.is_blocking or hands.is_aiming:
 		return WALK * 0.55
+	if is_laden:
+		return WALK * 0.9 * powers.speed
 	return (RUN if Input.is_action_pressed("run") else WALK) * powers.speed
 
 

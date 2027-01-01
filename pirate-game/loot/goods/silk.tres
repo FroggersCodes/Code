@@ -1,9 +1,13 @@
 [gd_resource type="Resource" script_class="Good" format=3 uid="uid://c1ch2wdpgposf"]
 
 [ext_resource type="Script" path="res://loot/good.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/silk.webp" id="icon"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Silk"
+many = "Silk"
 value = 26
 color = Color(0.6902, 0.3098, 0.5412, 1)
+icon = ExtResource("icon")
+look = 2

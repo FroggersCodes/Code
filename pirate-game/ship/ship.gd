@@ -50,6 +50,8 @@ const NEWS: Array[Track.Kind] = [Track.Kind.GLIDES, Track.Kind.GLIDES, Track.Kin
 		_rebuild()
 ## Puts someone at the wheel. Yours is empty because that's your job.
 @export var has_helmsman := false
+## Somewhere on deck for treasure. Only captains who go looking for it have them.
+@export var has_shelves := false
 
 # Upgrades, from 0 to 3.
 var hull_level := 0
@@ -78,6 +80,12 @@ var loading: Array[float] = [0.0, 0.0] # seconds until the guns on the left and 
 var balls := 0 # cannonballs left
 var is_mending := false
 var could_mend := false # something's badly broken, and they've got something to fix it with
+var treasure: Array[Prize] = []: # what's on the shelves
+	set(value):
+		treasure = value
+		if shelves:
+			shelves.show_things(treasure)
+var shelves: Shelves
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _turn := 0.0
@@ -103,6 +111,10 @@ func _ready() -> void:
 	_fire.size = 1.5
 	_fire.visible = false
 	add_child(_fire)
+	if has_shelves:
+		shelves = Shelves.new()
+		shelves.name = "Shelves"
+		add_child(shelves)
 	_rebuild()
 
 
@@ -395,7 +407,11 @@ func _flat(vector: Vector3) -> Vector3:
 func _rebuild() -> void:
 	if _busy or not is_node_ready() or type == null:
 		return
+	model.has_shelves = has_shelves
 	model.build(type, hull_color, sail_color, guns(), _style(), flag)
+	if shelves:
+		shelves.fit(type)
+		shelves.show_things(treasure)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_add_crew()
 	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)

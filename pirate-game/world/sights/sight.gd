@@ -84,9 +84,10 @@ func _solid_ramp(from: Vector3, to: Vector3, width: float, thick := 0.5) -> void
 	_solid_box((from + to) * 0.5 - turn.y * thick * 0.5, Vector3(width, thick, along.length()), turn)
 
 
-func _hide_find(look: Find.Look, where: Vector3, turn := 0.0) -> Find:
+func _hide_find(look: Find.Look, where: Vector3, turn := 0.0, good: Good = null) -> Find:
 	var find := Find.new()
 	find.look = look
+	find.good = good
 	find.position = where
 	find.rotation.y = turn
 	_add(find, "Find")

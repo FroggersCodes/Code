@@ -67,7 +67,7 @@ func _build() -> void:
 		var away := pool * 1.12 + 2.5
 		var spot := Vector3(cos(angle) * away, 0.0, sin(angle) * away)
 		spot.y = _ground(spot.x, spot.z)
-		_hide_find(Find.Look.GEM, spot, angle).good = ruby
+		_hide_find(Find.Look.GEM, spot, angle, ruby)
 
 	var smoke := Smoke.make(46.0, 7.5, 26.0, 52, Color("575253"))
 	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
