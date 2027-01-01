@@ -162,7 +162,7 @@ func _is_close(a: Variant, b: Variant, by: float, what: String) -> void:
 # --- In the dungeon -------------------------------------------------------------------
 
 func _gate() -> ForgeGate:
-	return get_first_node_in_group("gates")
+	return get_nodes_in_group("gates").filter(func(gate: WayIn) -> bool: return gate is ForgeGate)[0]
 
 
 func _stand_at_gate(aside := 0.0) -> void:

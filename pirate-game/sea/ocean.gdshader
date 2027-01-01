@@ -24,17 +24,28 @@ uniform vec4 hull_sizes[4]; // half length, half width, speed from 0 to 1, heigh
 uniform vec4 hull_paints[4];
 uniform vec4 wakes[64]; // 16 points for each ship: x, z, age from 0 to 1
 uniform int ship_count = 0;
+uniform vec4 well; // a whirlpool: its x and z, how wide it is, and how far it has opened from 0 to 1
 
 varying vec3 world;
 varying vec2 slope; // how the waves tilt the water here
 varying float swell; // -1 in the troughs, 1 on the crests
+varying float in_well; // 1 for the finer piece of sea that the whirlpool is made of
+
+const float WELL_DEEP = 9.0;
 
 float ground_at(vec2 p) {
 	return seabed_size > 0.0 ? textureLod(seabed, p / seabed_size + 0.5, 0.0).r : -12.0;
 }
 
+// How far the water has been pulled down in the whirlpool. Ocean.drop_at() does the same.
+float drop_at(vec2 p) {
+	float x = clamp(1.0 - distance(p, well.xy) / max(well.z, 0.001), 0.0, 1.0);
+	return WELL_DEEP * well.w * (0.25 * x * x + 0.75 * pow(x, 5.0));
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	in_well = 1.0 - COLOR.r;
 	// Waves flatten out in the distance, where the mesh turns into one big flat sheet.
 	float near = 1.0 - smoothstep(150.0, 225.0, distance(world.xz, center));
 	// Waves are smaller in shallow water. Ocean.height_at() does the same.
@@ -50,11 +61,18 @@ void vertex() {
 	}
 	world.y += height * size;
 	slope *= size;
+	if (in_well > 0.5) {
+		world.y -= drop_at(world.xz);
+		slope += vec2(drop_at(world.xz - vec2(0.2, 0.0)) - drop_at(world.xz + vec2(0.2, 0.0)), drop_at(world.xz - vec2(0.0, 0.2)) - drop_at(world.xz + vec2(0.0, 0.2))) / 0.4;
+	}
 	swell = height / max(tallest, 0.001) * near;
 	VERTEX = world - MODEL_MATRIX[3].xyz;
 }
 
 void fragment() {
+	if (well.w > 0.0 && in_well < 0.5 && distance(world.xz, well.xy) < well.z) {
+		discard; // the whirlpool has its own piece of sea
+	}
 	vec3 view = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 	float away = length(VERTEX);
 	float depth = max(world.y - ground_at(world.xz), 0.0); // how much water is under this spot
@@ -116,6 +134,18 @@ void fragment() {
 			foam = max(foam, (1.0 - age) * 0.8 * size.z * (1.0 - smoothstep(0.4, 1.05, across)));
 		}
 	}
+	// The whirlpool: streaks of foam winding down into the dark.
+	float throat = 0.0;
+	if (in_well > 0.5) {
+		vec2 from = p - well.xy;
+		float out_to = length(from) / well.z;
+		float turn = atan(from.y, from.x) / TAU;
+		float down = log(out_to + 0.04);
+		throat = smoothstep(0.75, 0.05, out_to) * well.w;
+		float streak = texture(ripples, vec2(turn * 2.0 + down * 0.55 + wave_time * 0.3, down * 0.8 + wave_time * 0.16)).b * 0.6
+				+ texture(ripples, vec2(turn * 5.0 + down * 1.1 + wave_time * 0.5, down * 1.7 + wave_time * 0.3)).b * 0.4;
+		foam = max(foam, smoothstep(0.35, 0.75, streak) * 0.95 * well.w * smoothstep(1.0, 0.8, out_to) * smoothstep(0.02, 0.2, out_to));
+	}
 	float lace = texture(ripples, p / 6.5 + push * 0.012 + tilt * 0.02).b * 0.62 + texture(ripples, p.yx / 2.7 - push * 0.02).b * 0.38;
 	float mask = smoothstep(1.0 - foam, 1.3 - foam, lace + foam * 0.32) * smoothstep(0.02, 0.2, foam);
 
@@ -129,6 +159,9 @@ void fragment() {
 	// Sun shining through the back of a wave towards you.
 	float through = pow(max(dot(-view.xz, light_way.xz), 0.0), 3.0) * max(swell, 0.0) * max(normal.x * view.x + normal.z * view.z + 0.3, 0.0);
 	vec3 inside = water * light * 0.62 + thin * sun_light * through * 0.55;
+
+	inside = mix(inside, real(vec3(0.02, 0.1, 0.13)) * (light + 0.3), throat * 0.9);
+	inside += vec3(0.03, 0.75, 0.62) * pow(smoothstep(0.3, 1.0, throat), 2.0) * 0.55; // there's a light on down there
 
 	// Reflections of the sky, stronger the flatter you look along the water.
 	float mirror = 0.02 + 0.98 * pow(1.0 - facing * 0.96 - 0.04, 5.0);
@@ -149,5 +182,6 @@ void fragment() {
 	SHOW;
 	// You can see the sand through shallow water, and it thins out to nothing up the beach.
 	ALPHA = clamp(max(mix(0.12, 1.0, 1.0 - exp(-depth * 0.55)), mask) + mirror * 0.8, 0.0, 1.0);
+	ALPHA = max(ALPHA, throat);
 	ALPHA *= smoothstep(0.03, 0.2, depth + (lace - 0.5) * 0.24 - 0.05 * wash);
 }

@@ -13,6 +13,7 @@ scroll_title = "The Ember Scroll"
 note = "Follow the trail up from the beach and knock on the iron door."
 rumour = "At midnight, a burning ship comes up off Mount Cinder. She carries the scroll that opens the iron door."
 color = Color(1, 0.55, 0.17, 1)
+locked = "Scratched into the iron: \"The Ember Scroll opens me. She who burns has it. She sleeps till midnight.\""
 first_boss = 0
 first_prize = ExtResource("4")
 steel = ExtResource("2")

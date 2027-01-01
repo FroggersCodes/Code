@@ -1293,7 +1293,7 @@ func sunken() -> void:
 	await _set_sail()
 	var captain: Captain = main.captain
 	var drowned: DrownedShips = main.drowned
-	main.ship.position = Vector3(-700.0, 0.0, 60.0)
+	main.ship.position = Vector3(200.0, 0.0, 450.0) # open sea
 	_check(drowned.wrecks.is_empty(), "there's nothing there at first")
 	drowned.next = 0.5
 	_check(await _until(func() -> bool: return not drowned.wrecks.is_empty(), 10.0), "then the sea starts to boil")
@@ -1315,7 +1315,7 @@ func sunken() -> void:
 	_check(wreck.ward_off(main.ship) == 0.0 and main.ship.distance_to(wreck.position) > 8.0, "the two ships aren't inside each other")
 	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 2.0
 	await _wait(3)
-	_check(main.ship.distance_to(wreck.position) > 5.5, "you can't sail through her")
+	_check(main.ship.distance_to(wreck.position) > 5.5, "you can't sail through her (%.1f m)" % main.ship.distance_to(wreck.position))
 	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 16.0
 	main.ship.speed = 0.0
 
@@ -1358,7 +1358,7 @@ func sunken() -> void:
 func scroll() -> void:
 	await _set_sail()
 	var captain: Captain = main.captain
-	var gate: ForgeGate = get_first_node_in_group("gates")
+	var gate: ForgeGate = _gate_to(Quests.CINDER)
 	main.player.go_ashore(gate.to_global(Vector3(0.0, 0.3, -2.5)), rad_to_deg(gate.global_rotation.y))
 	await _wait(15)
 	_check(await _press_for("Knock on the iron door") and not gate.is_open, "the iron door won't open without the scroll")
@@ -1440,7 +1440,7 @@ func dungeon() -> void:
 	main.spawn_menu.spawned.emit(main.villages()[0])
 	await _wait(5)
 	var captain: Captain = main.captain
-	var gate: ForgeGate = get_first_node_in_group("gates")
+	var gate: ForgeGate = _gate_to(Quests.CINDER)
 	var down: Dungeon = main.dungeon
 	captain.take_scroll_to(gate.delve)
 	captain.scroll_to(gate.delve).number = 1
@@ -1519,6 +1519,13 @@ func _put_near(prize: Prize) -> void:
 
 
 ## Knocks, waits for the door to roll aside and walks in.
+func _gate_to(delve: Delve) -> WayIn:
+	for gate: WayIn in get_nodes_in_group("gates"):
+		if gate.delve == delve:
+			return gate
+	return null
+
+
 func _go_inside(gate: ForgeGate) -> void:
 	main.player.go_ashore(gate.to_global(Vector3(0.0, 0.3, -2.5)), rad_to_deg(gate.global_rotation.y))
 	await _wait(15)

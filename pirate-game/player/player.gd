@@ -272,6 +272,8 @@ func _walk(delta: float) -> void:
 
 	var top_speed := SWIM * _speed() / WALK if swimming else _speed() * (0.6 if depth > 0.5 else 1.0)
 	var wanted := _wanted_direction() * top_speed
+	if swimming:
+		wanted += _ocean.current_at(position)
 	var grip := 1.0 - exp(-(3.0 if swimming else 12.0 if is_on_floor() else 1.5) * delta)
 	velocity.x = lerpf(velocity.x, wanted.x, grip)
 	velocity.z = lerpf(velocity.z, wanted.z, grip)

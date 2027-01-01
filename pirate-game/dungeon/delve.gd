@@ -13,6 +13,27 @@ extends Resource
 @export_multiline var rumour := ""
 @export var color := Color("ff8c2a")
 
+@export_group("Words")
+enum Realm { MOUNTAIN, SEA }
+## What it's like inside.
+@export var realm := Realm.MOUNTAIN
+## The way in, for the middle of a sentence. And for the compass.
+@export var door := "the iron door"
+@export var door_title := "The iron door"
+@export var place := "the mountain"
+## What happens when you've got what opens it. %s is the scroll's title.
+@export var opens := "%s flares up, and the door starts to roll."
+## What you find out when you haven't.
+@export_multiline var locked := ""
+@export var answer := "Something knocks back."
+@export var used_up := "%s has burned away. Somebody out at sea has another."
+## For friends who came along without one of their own.
+@export var win_one := "You can win a scroll of your own from somebody out at sea."
+@export var sent_up := "Up it goes. It'll be waiting for you on the beach."
+@export var saved := "Not yet, says the mountain. You get back up."
+## For drawing it on a map.
+@export var ink := Color("b8481c")
+
 @export_group("The first time")
 ## Who's at the bottom until you've got what they carry. It's a number from RoomShapes.Boss, and -1 is for anybody.
 @export var first_boss := -1

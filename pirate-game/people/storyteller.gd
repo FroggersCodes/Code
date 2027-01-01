@@ -23,6 +23,7 @@ func _ready() -> void:
 	super()
 	_bubble.position.y = 1.75
 	spot = Spot.make("Listen to Granny Brine", Vector3(0.0, 1.0, -0.4), _on_used, 3.2)
+	spot.pull = 2.0 # people stop right next to her
 	add_child(spot)
 
 

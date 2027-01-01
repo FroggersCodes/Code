@@ -45,7 +45,7 @@ func _fill() -> void:
 	posts.transform = way
 	Doorway.add_solids(posts)
 	add_child(posts)
-	_way_out = Spot.make("Leave the mountain", way * Vector3(0.0, 1.0, 0.7), dungeon.leaving.emit, 3.0)
+	_way_out = Spot.make("Leave %s" % dungeon.delve.place, way * Vector3(0.0, 1.0, 0.7), dungeon.leaving.emit, 3.0)
 	_way_out.hold = 1.0
 	add_child(_way_out)
 	var rune := Props.glowing(Kit.mesh(StringName("omen%d" % dungeon.which_omen()), Callable()), dungeon.omen.color)
@@ -59,9 +59,9 @@ func update(delta: float) -> void:
 	if dungeon.is_led_by_you and not dungeon.company().is_empty():
 		_way_out.prompt = "Leave, and take everyone with you"
 	elif dungeon.haul.is_empty():
-		_way_out.prompt = "Leave the mountain"
+		_way_out.prompt = "Leave %s" % dungeon.delve.place
 	else:
-		_way_out.prompt = "Leave with what you've found (this uses up the scroll)" if dungeon.is_led_by_you else "Leave with what you've found"
+		_way_out.prompt = "Leave with what you've found (this uses up %s)" % dungeon.delve.scroll_title.replace("The ", "the ") if dungeon.is_led_by_you else "Leave with what you've found"
 
 
 func meet() -> void:

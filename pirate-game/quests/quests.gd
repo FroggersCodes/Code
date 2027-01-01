@@ -134,7 +134,7 @@ func compass_marks(from: Vector3) -> Array[Dictionary]:
 				marks.append({"at": teller.global_position, "kind": Compass.Kind.QUEST, "label": "An old story"})
 		Step.RIDDLE:
 			if _captain.riddles > HINTS.size():
-				for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+				for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 					if gate.delve == CINDER and World.flat_distance(gate.global_position, from) > 300.0:
 						marks.append({"at": gate.global_position, "kind": Compass.Kind.QUEST, "label": "Where the mountain smokes"})
 	return marks

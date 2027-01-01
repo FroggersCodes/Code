@@ -66,7 +66,7 @@ func _fill() -> void:
 
 
 func meet() -> void:
-	dungeon.explain("Take one of these brands. It's yours until you leave the mountain.")
+	dungeon.explain("Take one of these brands. It's yours until you leave %s." % dungeon.delve.place)
 
 
 ## Everybody chooses their own, so nobody else needs to know.

@@ -208,8 +208,8 @@ func is_sail_at(point: Vector3) -> bool:
 
 ## Stops two ships sailing through each other. Returns how hard they hit.
 static func push_apart(a: Ship, b: Ship) -> float:
-	var a_ends := a._keel_ends()
-	var b_ends := b._keel_ends()
+	var a_ends := a.keel_ends()
+	var b_ends := b.keel_ends()
 	var closest := Geometry2D.get_closest_points_between_segments(a_ends[0], a_ends[1], b_ends[0], b_ends[1])
 	var gap := Vector3(closest[0].x - closest[1].x, 0.0, closest[0].y - closest[1].y)
 	var overlap := (a.type.beam + b.type.beam) * 0.5 - gap.length()
@@ -372,7 +372,11 @@ func distance_to(point: Vector3) -> float:
 
 ## Moves the ship out of a rock and bounces it back.
 func bump(rock_position: Vector3, overlap: float) -> void:
-	position += _flat(_closest_on_keel(rock_position) - rock_position).normalized() * overlap
+	bounce(_flat(_closest_on_keel(rock_position) - rock_position).normalized() * overlap)
+
+
+func bounce(out: Vector3) -> void:
+	position += out
 	speed = -speed * 0.35
 
 
@@ -393,7 +397,7 @@ func outline() -> PackedVector3Array:
 	return points
 
 
-func _keel_ends() -> PackedVector2Array:
+func keel_ends() -> PackedVector2Array:
 	var half := forward() * (type.length - type.beam) * 0.5
 	return PackedVector2Array([
 			Vector2(position.x - half.x, position.z - half.z), Vector2(position.x + half.x, position.z + half.z)])

@@ -116,9 +116,9 @@ func treasure_on(island: Island, whose: int) -> Treasure:
 ## Shows the way to every treasure you have a scroll for.
 func compass_marks() -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		if _captain.scroll_to(gate.delve) and World.flat_distance(_player.global_position, gate.global_position) > 14.0:
-			marks.append({"at": gate.global_position, "kind": Compass.Kind.TREASURE, "label": "The iron door"})
+			marks.append({"at": gate.global_position, "kind": Compass.Kind.TREASURE, "label": gate.delve.door_title})
 	for treasure in _treasures:
 		var island := _world.island_named(treasure.scroll.island)
 		if World.flat_distance(_player.global_position, treasure.position) < 32.0:
@@ -266,5 +266,6 @@ func _on_camp_visited() -> void:
 	_hud.say(line, Hud.PLAIN, 5.0)
 	_next_line = (_next_line + 1) % CASTAWAY_LINES.size()
 	if "on fire" in line:
-		for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
-			heard.emit(gate.delve)
+		for gate: WayIn in get_tree().get_nodes_in_group("gates"):
+			if gate is ForgeGate:
+				heard.emit(gate.delve)

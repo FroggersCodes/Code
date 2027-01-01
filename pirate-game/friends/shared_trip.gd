@@ -148,7 +148,7 @@ func forget(mate: Mate) -> void:
 	_followers.erase(mate.id)
 	if mate == leader:
 		_forget_it()
-		called_off.emit("%s has gone home, and the mountain shuts." % mate.called)
+		called_off.emit("%s has gone home, and %s shuts." % [mate.called, delve.door])
 
 
 func _forget_it() -> void:
@@ -176,7 +176,7 @@ func _leads(which: int, with_number: int, looks_like: int, inside: bool) -> void
 		if is_inside and not inside or is_inside == inside and leaders_seat() < mate.seat:
 			return
 		_forget_it()
-		called_off.emit("%s opened the iron door just before you did." % mate.called)
+		called_off.emit("%s opened %s just before you did." % [mate.called, _party.delves[which].door])
 	var is_news := leader == null
 	leader = mate
 	delve = _party.delves[which]
@@ -192,7 +192,7 @@ func _shut() -> void:
 	var mate := _sender()
 	if mate and mate == leader:
 		_forget_it()
-		called_off.emit("%s has left the mountain, and it shuts behind you." % mate.called)
+		called_off.emit("%s has come out, and %s shuts behind you." % [mate.called, delve.door])
 
 
 # --- Friends coming in and going out --------------------------------------------------

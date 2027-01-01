@@ -1,11 +1,8 @@
 @tool
 class_name ForgeGate
-extends Sight
+extends WayIn
 ## The way into the mountain: a black galleon that the rock has swallowed, with a great iron door
 ## under its bow. +Z points away from the mountain. A trail leads up to it from the beach.
-
-signal knocked # you pressed E at the door
-signal entered # you've walked in
 
 const HIGH := 25.0 # how far the cliff sticks up
 const FACE := -7.0 # where the cliff is
@@ -14,15 +11,11 @@ const DOOR_SIZE := 2.7
 const SHIP_SIZE := 1.65
 const ROCK := Color("4b4644")
 
-## The dungeon behind the door.
-@export var delve: Delve
 @export var type: ShipType
 ## How high up the mountain it is.
 @export var height := 32.0
 ## Which way the trail down to the beach leaves the middle of the island, in degrees. 90 is +Z.
 @export var beach := 151.0
-
-var is_open := false
 
 var _door: Node3D
 var _spot: Spot
@@ -440,5 +433,5 @@ func is_in_tunnel(point: Vector3) -> bool:
 	return absf(spot.x) < 3.4 and spot.z < FACE + 0.6 and spot.z > FACE - 16.0 and absf(spot.y) < 4.0
 
 
-func _ready() -> void:
-	add_to_group("gates")
+func doorstep() -> Transform3D:
+	return global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.3, 2.0))

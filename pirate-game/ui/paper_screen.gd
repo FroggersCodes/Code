@@ -102,5 +102,12 @@ func _write_lines(text: String, at: Vector2, width: float, font_size: int, color
 	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
 
 
+## The biggest size up to `largest` that fits on one line.
+func _size_for(text: String, width: float, largest: int) -> int:
+	while largest > 8 and _width(text, largest) > width:
+		largest -= 1
+	return largest
+
+
 func _width(text: String, font_size: int) -> float:
 	return get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

@@ -171,14 +171,20 @@ func _foam(ocean: Ocean) -> void:
 
 ## Ships go round her. Returns how fast one hit her, or 0.
 func ward_off(ship: Ship) -> float:
-	for along: float in [-0.3, 0.0, 0.3]:
-		var spot := Vector3(position.x, 0.0, position.z) + Basis(Vector3.UP, heading) * Vector3(0.0, 0.0, along * TYPE.length)
-		var overlap := (TYPE.beam + ship.type.beam) * 0.5 - ship.distance_to(spot)
-		if overlap > 0.0:
-			var impact := absf(ship.speed)
-			ship.bump(spot, overlap)
-			return impact
-	return 0.0
+	var along := Vector2(sin(heading), cos(heading)) * (TYPE.length - TYPE.beam) * 0.5
+	var middle := Vector2(position.x, position.z)
+	var theirs := ship.keel_ends()
+	var closest := Geometry2D.get_closest_points_between_segments(theirs[0], theirs[1], middle - along, middle + along)
+	var gap := closest[0] - closest[1]
+	var overlap := (TYPE.beam + ship.type.beam) * 0.5 - gap.length()
+	if overlap <= 0.0:
+		return 0.0
+	var impact := absf(ship.speed)
+	if gap.length() < 0.01: # right across her, so off to the side it's mostly on
+		gap = along.orthogonal() * (1.0 if (Vector2(ship.position.x, ship.position.z) - middle).dot(along.orthogonal()) >= 0.0 else -1.0)
+	gap = gap.normalized() * overlap
+	ship.bounce(Vector3(gap.x, 0.0, gap.y))
+	return impact
 
 
 ## True if somebody swimming right next to her could pull themselves over the rail there.

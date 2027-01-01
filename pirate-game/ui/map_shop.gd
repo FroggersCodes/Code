@@ -12,8 +12,8 @@ func open(for_captain: Captain, world: World) -> void:
 	_world = world
 	%About.text = _pitch
 	if captain.chests > 0:
-		for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
-			if not captain.scroll_to(gate.delve):
+		for gate: WayIn in get_tree().get_nodes_in_group("gates"):
+			if gate is ForgeGate and not captain.scroll_to(gate.delve):
 				%About.text += "\n\nThere's one scroll I'll never have. %s" % gate.delve.rumour
 				captain.hear_of(gate.delve)
 	show()

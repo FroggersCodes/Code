@@ -275,7 +275,7 @@ func whereabouts() -> Vector3:
 	match place:
 		Place.WORLD: return global_position
 		Place.DUNGEON:
-			for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+			for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 				return gate.global_position
 	return ship.position
 

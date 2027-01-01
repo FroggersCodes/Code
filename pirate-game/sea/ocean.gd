@@ -16,6 +16,8 @@ const NEAR_SIZE := 480.0
 const FAR_SIZE := 5000.0
 const MAX_ROCKS := 32
 const MAX_SHIPS := 4 # how many ships get foam and a wake
+const WELL_DEEP := 9.0 # metres, for a whirlpool that's wide open
+const WELL_PULL := 2.3 # metres a second
 
 ## 1 is a normal sea. The weather raises this as a storm builds.
 @export_range(0.0, 3.0) var wave_scale := 0.55:
@@ -28,9 +30,12 @@ var material := ShaderMaterial.new()
 
 var _world: World
 var _packed := PackedVector4Array()
+var _well := Vector4.ZERO # a whirlpool: its x and z, how wide it is, and how far it has opened
+var _well_part: MeshInstance3D
 
 
 func _ready() -> void:
+	add_to_group("ocean")
 	material.shader = preload("res://sea/ocean.gdshader")
 	material.set_shader_parameter("ripples", preload("res://textures/ripples.webp"))
 	material.set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
@@ -70,7 +75,58 @@ func height_at(point: Vector3) -> float:
 	for wave in _packed:
 		height += wave.z * sin(wave.x * point.x + wave.y * point.z + wave.w * time)
 	var calm := lerpf(0.3, 1.0, smoothstep(0.5, 8.0, -_world.height_at(point))) if _world else 1.0
-	return height * wave_scale * calm
+	return height * wave_scale * calm - drop_at(point)
+
+
+# --- A whirlpool ----------------------------------------------------------------------
+
+## Opens one, or shuts it. `share` goes from 0 to 1.
+func open_well(at: Vector3, wide: float, share: float) -> void:
+	_well = Vector4(at.x, at.z, wide, share)
+	_send("well", _well)
+	if not _well_part:
+		_well_part = _add_mesh(_well_mesh(wide))
+		_well_part.top_level = true
+		_well_part.extra_cull_margin = WELL_DEEP
+	_well_part.visible = share > 0.0
+	_well_part.global_position = Vector3(at.x, 0.0, at.z) # the shader can't deal with turned or stretched ones
+
+
+## How far down it has pulled the water at a point.
+func drop_at(point: Vector3) -> float:
+	if _well.w <= 0.0:
+		return 0.0
+	var x := clampf(1.0 - Vector2(point.x - _well.x, point.z - _well.y).length() / _well.z, 0.0, 1.0)
+	return WELL_DEEP * _well.w * (0.25 * x * x + 0.75 * pow(x, 5.0))
+
+
+## Which way the water carries you, in metres a second.
+func current_at(point: Vector3) -> Vector3:
+	var to := Vector3(_well.x - point.x, 0.0, _well.y - point.z)
+	if _well.w <= 0.0 or to.length() > _well.z * 1.25 or to.length() < 0.3:
+		return Vector3.ZERO
+	var strength := _well.w * smoothstep(_well.z * 1.25, _well.z * 0.5, to.length())
+	return (to.normalized() * WELL_PULL + to.normalized().cross(Vector3.UP) * WELL_PULL * 0.8) * strength
+
+
+## A disc with more and more corners towards the middle, where it gets steep.
+func _well_mesh(wide: float) -> ArrayMesh:
+	const RINGS := 34
+	const SIDES := 56
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(Color.BLACK)
+	surface.set_normal(Vector3.UP)
+	for i in RINGS + 1:
+		for j in SIDES:
+			var out := Vector2.from_angle(TAU * j / SIDES) * pow(float(i) / RINGS, 1.5) * wide
+			surface.add_vertex(Vector3(out.x, 0.0, out.y))
+	for i in RINGS:
+		for j in SIDES:
+			var next := (j + 1) % SIDES
+			for corner: int in [i * SIDES + j, (i + 1) * SIDES + j, (i + 1) * SIDES + next, i * SIDES + j, (i + 1) * SIDES + next, i * SIDES + next]:
+				surface.add_index(corner)
+	return surface.commit()
 
 
 ## Keeps the sea under whatever is looking at it.
@@ -133,13 +189,14 @@ func _send(uniform_name: StringName, value: Variant) -> void:
 	material.set_shader_parameter(uniform_name, value)
 
 
-func _add_mesh(mesh: Mesh) -> void:
+func _add_mesh(mesh: Mesh) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.extra_cull_margin = 20.0
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+	return instance
 
 
 ## A flat frame around the wavy part that carries the sea out to the horizon.

@@ -22,6 +22,9 @@
 [ext_resource type="Script" path="res://world/sights/forge_gate.gd" id="sight_gate"]
 [ext_resource type="Resource" path="res://ship/galleon.tres" id="galleon"]
 [ext_resource type="Resource" path="res://dungeon/delves/mount_cinder.tres" id="delve_mount_cinder"]
+[ext_resource type="Script" path="res://world/sights/kings_well.gd" id="sight_well"]
+[ext_resource type="Script" path="res://world/sights/reef.gd" id="sight_reef"]
+[ext_resource type="Resource" path="res://dungeon/delves/drowned_court.tres" id="delve_drowned_court"]
 [ext_resource type="Script" path="res://world/sights/bone_yard.gd" id="sight_bone_yard"]
 [ext_resource type="Script" path="res://world/sights/stones.gd" id="sight_stones"]
 [ext_resource type="Script" path="res://world/sights/camp.gd" id="sight_camp"]
@@ -294,6 +297,40 @@ script = ExtResource("sight_landing")
 clearing = 5.5
 on_maps = false
 shot = ExtResource("cannonballs")
+
+[node name="CrownReef" type="Node3D" parent="."]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -880, 0, -20)
+script = ExtResource("2")
+display_name = "Crown Reef"
+radius = 140.0
+hill_height = 4.0
+wiggle = 0.1
+shape_seed = 52
+palms = 120
+bushes = 130
+ferns = 40
+boulders = 30
+sand = Color(0.9098, 0.8627, 0.749, 1)
+grass = Color(0.4235, 0.5176, 0.2431, 1)
+rock = Color(0.5529, 0.5255, 0.4627, 1)
+
+[node name="KingsWell" type="Node3D" parent="CrownReef"]
+script = ExtResource("sight_well")
+delve = ExtResource("delve_drowned_court")
+clearing = 32.0
+
+[node name="Reef" type="Node3D" parent="CrownReef"]
+script = ExtResource("sight_reef")
+clearing = 0.0
+on_maps = false
+
+[node name="Lagoon" type="Node3D" parent="CrownReef"]
+script = ExtResource("sight_lagoon")
+clearing = 0.0
+clams = 6
+reach = 0.68
+pearl = ExtResource("pearl")
+on_maps = false
 
 [node name="SkullRock" type="Node3D" parent="."]
 transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 760, 0, -700)

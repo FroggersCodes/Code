@@ -6,7 +6,7 @@ const PAGE := Vector2(1180, 660)
 const CHART := Rect2(28, 28, 604, 604)
 const CARD := Rect2(660, 28, 492, 192)
 const LOW_CARD := 142.0 # how high they are when there are four of them
-const EMBER := Color("b4440f")
+const EMBER := Color("b4440f") # the burning ship
 
 var party: Party # so that your friends are on it too
 
@@ -120,11 +120,13 @@ func _draw_marks() -> void:
 			_draw_cross(_on_chart(treasure.position), 5.0, 2.5, BLUE)
 	for scroll in _captain.scrolls:
 		_draw_cross(_on_chart(_world.island_named(scroll.island).to_global(scroll.spot)), 6.0, 3.0)
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		if _captain.scroll_to(gate.delve):
-			_draw_wheel(_on_chart(gate.global_position), 8.0, EMBER)
-		elif gate.delve in _delves:
+			_draw_door(gate.delve, _on_chart(gate.global_position), 8.0, gate.delve.ink)
+		elif gate.delve in _delves and gate is ForgeGate:
 			_draw_burning_ship(gate)
+		elif gate.delve in _delves:
+			_draw_door(gate.delve, _on_chart(gate.global_position), 7.0, Color(gate.delve.ink, 0.6))
 	if not _aboard:
 		_draw_boat(_on_chart(_your_ship))
 	for mate in party.mates:
@@ -180,6 +182,7 @@ func _draw_scroll(scroll: Scroll, card: Rect2) -> void:
 ## The scroll that opens a dungeon, or what you've heard about it.
 func _draw_dungeon_scroll(delve: Delve, card: Rect2) -> void:
 	var scroll := _captain.scroll_to(delve)
+	var ink := delve.ink
 	var island := _world.island_named(delve.island)
 	var little := _card_map(card)
 	var middle := little.get_center()
@@ -188,23 +191,23 @@ func _draw_dungeon_scroll(delve: Delve, card: Rect2) -> void:
 	var text := Vector2(little.end.x + 18.0, card.position.y + 40.0 * tight)
 	var wide := card.end.x - text.x - 12.0
 	if not scroll:
-		_marks.draw_rect(card, Color(EMBER, 0.5), false, 1.5)
-		_write_middle("?", middle + Vector2(0, 26), 72, Color(EMBER, 0.75))
-		_write(delve.scroll_title, text, 25, Color(EMBER, 0.8))
+		_marks.draw_rect(card, Color(ink, 0.5), false, 1.5)
+		_write_middle("?", middle + Vector2(0, 26), 72, Color(ink, 0.75))
+		_write(delve.scroll_title, text, _size_for(delve.scroll_title, wide, 25), Color(ink, 0.8))
 		_write_lines(delve.rumour, text + Vector2(0, 32 * tight), wide, 17)
 		return
-	_marks.draw_rect(card.grow(-1.0), Color(EMBER, 0.12))
-	_marks.draw_rect(card, EMBER, false, 3.0)
-	_marks.draw_rect(card.grow(-5.0), Color(EMBER, 0.6), false, 1.0)
+	_marks.draw_rect(card.grow(-1.0), Color(ink, 0.12))
+	_marks.draw_rect(card, ink, false, 3.0)
+	_marks.draw_rect(card.grow(-5.0), Color(ink, 0.6), false, 1.0)
 	for sight in island.get_children():
-		if sight is ForgeGate and sight.delve == delve:
+		if sight is WayIn and sight.delve == delve:
 			var trail := PackedVector2Array()
 			for point: Vector3 in sight.trail():
 				trail.append(middle + _flat(island.to_global(point) - island.position) * to_card)
 			for i in range(0, trail.size() - 1, 2):
-				_marks.draw_line(trail[i], trail[i + 1], EMBER, 2.0, true)
-			_draw_wheel(middle + _flat(sight.global_position - island.position) * to_card, 9.0 * lerpf(0.7, 1.0, tight), EMBER)
-	_write(delve.scroll_title, text, 27, EMBER)
+				_marks.draw_line(trail[i], trail[i + 1], ink, 2.0, true)
+			_draw_door(delve, middle + _flat(sight.global_position - island.position) * to_card, 9.0 * lerpf(0.7, 1.0, tight), ink)
+	_write(delve.scroll_title, text, _size_for(delve.scroll_title, wide, 27), ink)
 	var omen := Dungeon.omen_of(scroll.number)
 	var to := island.position - _you
 	var away := _flat(to).length()
@@ -220,6 +223,22 @@ func _draw_dungeon_scroll(delve: Delve, card: Rect2) -> void:
 	_write_lines(omen.note, text + Vector2(0, y + 23.0), wide, 16)
 
 
+func _draw_door(delve: Delve, at: Vector2, reach: float, color: Color) -> void:
+	if delve.realm == Delve.Realm.SEA:
+		_draw_trident(at, reach, color)
+	else:
+		_draw_wheel(at, reach, color)
+
+
+## The king's trident, over the hole in the reef.
+func _draw_trident(at: Vector2, reach: float, color: Color) -> void:
+	_marks.draw_circle(at, reach * 1.25, PAPER, true, -1.0, true)
+	_marks.draw_circle(at, reach * 1.25, color, false, 1.6, true)
+	_marks.draw_line(at + Vector2(0, reach), at - Vector2(0, reach), color, 2.0, true)
+	for side: float in [-1.0, 1.0]:
+		_marks.draw_polyline(PackedVector2Array([at, at + Vector2(side * reach * 0.34, -reach * 0.06), at + Vector2(side * reach * 0.5, -reach * 0.3), at + Vector2(side * reach * 0.48, -reach * 0.86)]), color, 1.8, true)
+
+
 ## The iron door, seen from the front.
 func _draw_wheel(at: Vector2, reach: float, color: Color) -> void:
 	_marks.draw_circle(at, reach, PAPER, true, -1.0, true)
@@ -231,7 +250,7 @@ func _draw_wheel(at: Vector2, reach: float, color: Color) -> void:
 
 
 ## The way she goes round the mountain, as people tell it.
-func _draw_burning_ship(gate: ForgeGate) -> void:
+func _draw_burning_ship(gate: WayIn) -> void:
 	var middle := _on_chart(gate.island.position)
 	var reach := (gate.island.radius * 1.35 + 60.0) * CHART.size.x / (World.EDGE * 2.0)
 	for i in 28:

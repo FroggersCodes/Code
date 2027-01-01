@@ -141,7 +141,7 @@ func _ready() -> void:
 	party.digs.set_up(party, discoveries, world, captain)
 	party.fights.set_up(party, party.digs, ambush, dungeon, world, player, fighter, hud)
 	party.trip.set_up(party, dungeon)
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		party.delves.append(gate.delve)
 	_circled = ship
 	_refit()
@@ -155,7 +155,7 @@ func _ready() -> void:
 		_add_shop(village, village.shipwright_spot, "Talk to the shipwright", _open_shipyard.bind(village))
 		_beds.append(Spot.make("Rest", village.doors[0] + Vector3.UP, _rest, 2.4))
 		village.add_child(_beds[-1])
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		gate.knocked.connect(_knock.bind(gate))
 		gate.entered.connect(enter_dungeon)
 	for yard: BoneYard in get_tree().get_nodes_in_group("bone_yards"):
@@ -294,7 +294,7 @@ func _connect_sounds() -> void:
 	fighter.warded.connect(func() -> void: sounds.play("chime", 0.7, 1.6))
 	fighter.saved.connect(func() -> void:
 		sounds.play("power")
-		hud.say("Not yet, says the mountain. You get back up.", Hud.GOLD, 4.0))
+		hud.say(dungeon.delve.saved, Hud.GOLD, 4.0))
 	for local: Local in folk.everyone():
 		if local.person.kind in [Person.Kind.SHIPWRIGHT, Person.Kind.SMITH]:
 			var title := "hammer" if local.person.kind == Person.Kind.SHIPWRIGHT else "anvil"
@@ -847,6 +847,7 @@ func _wake_up() -> void:
 	if dungeon.is_on:
 		_behind_curtain(func() -> void:
 			var lost := dungeon.haul.describe()
+			var door := dungeon.delve.door
 			var scroll := captain.scroll_to(dungeon.delve) if dungeon.is_led_by_you else null
 			if scroll and dungeon.haul.gold > 0:
 				scroll.times_robbed += 1
@@ -854,7 +855,7 @@ func _wake_up() -> void:
 			fighter.recover()
 			_come_out()
 			pause_menu.allowed = true
-			hud.say("You wake up outside the iron door.%s" % (" You've lost %s." % lost.to_lower() if lost != "" else ""), Hud.BAD, 7.0))
+			hud.say("You wake up outside %s.%s" % [door, " You've lost %s." % lost.to_lower() if lost != "" else ""], Hud.BAD, 7.0))
 		return
 	_behind_curtain(func() -> void:
 		var lost := mini(int(captain.gold * 0.1), MOST_ROBBED)
@@ -870,51 +871,55 @@ func _wake_up() -> void:
 		hud.say("You wake up on your ship.%s" % (" %d gold is missing." % lost if lost > 0 else ""), Hud.BAD, 5.0))
 
 
-# --- Under the mountain ---------------------------------------------------------------
+# --- Down below ---------------------------------------------------------------
 
 ## Knocking only works if you've got the right scroll on you.
-func _knock(gate: ForgeGate) -> void:
-	sounds.play_at("clang", gate.global_position)
+func _knock(gate: WayIn) -> void:
+	_hear_gate(gate, &"knock")
 	var scroll := captain.scroll_to(gate.delve)
 	if scroll:
 		_roll_open(gate, scroll.number)
 		party.trip.open(gate.delve, scroll.number)
 		sounds.play("power", 0.8)
 		player.shake(0.35)
-		hud.say("%s flares up, and the door starts to roll." % gate.delve.scroll_title, Hud.GOLD, 5.0)
+		hud.say(gate.delve.opens % gate.delve.scroll_title, Hud.GOLD, 5.0)
 		return
 	captain.hear_of(gate.delve)
 	_save()
-	hud.explain("Scratched into the iron: \"%s opens me. She who burns has it. She sleeps till midnight.\"" % gate.delve.scroll_title, 12.0)
+	hud.explain(gate.delve.locked, 12.0)
 	await get_tree().create_timer(1.3, false).timeout
 	for i in 3: # something on the other side
-		sounds.play_at("thud", gate.global_position + Vector3.UP, 1.0, 0.6)
+		_hear_gate(gate, &"answer", 0.6)
 		await get_tree().create_timer(0.45, false).timeout
 	if state == State.PLAYING and not dungeon.is_on:
-		hud.say("Something knocks back.", Hud.PLAIN, 3.0)
+		hud.say(gate.delve.answer, Hud.PLAIN, 3.0)
 
 
 ## The door starts to roll, and by the time it's open the dungeon has to be there.
-func _roll_open(gate: ForgeGate, number: int) -> void:
+func _roll_open(gate: WayIn, number: int) -> void:
 	dungeon.prepare(number, null, gate.delve)
 	var scroll := captain.scroll_to(gate.delve)
 	dungeon.left_over = scroll.left_over() if scroll else 1.0
 	gate.open()
-	sounds.play_at("grind", gate.global_position)
-	sounds.play_at("rumble", gate.global_position)
+	_hear_gate(gate, &"open")
 
 
-## Digs while an iron door opens, and shuts it again if you walk away. If a friend has opened one, it's open for
+func _hear_gate(gate: WayIn, what: StringName, pitch := 1.0) -> void:
+	for title in gate.sounds_of(what):
+		sounds.play_at(title, gate.global_position + Vector3.UP, 1.0, pitch)
+
+
+## Digs while a door opens, and shuts it again if you walk away. If a friend has opened one, it's open for
 ## you as well.
 func _mind_the_gates(delta: float) -> void:
 	var trip := party.trip
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		var away := gate.global_position.distance_to(player.global_position)
 		if trip.leader and trip.delve == gate.delve and dungeon.number != trip.number and away < LOST_INTEREST * 0.8:
 			_roll_open(gate, trip.number)
 			if _trip_news != trip.number:
 				_trip_news = trip.number
-				hud.say("%s has opened the iron door. You can follow them in." % trip.leader.called, Hud.GOLD, 5.0)
+				hud.say("%s has opened %s. You can follow them in." % [trip.leader.called, gate.delve.door], Hud.GOLD, 5.0)
 		if not gate.is_open:
 			continue
 		dungeon.update(delta)
@@ -930,9 +935,9 @@ func _mind_the_gates(delta: float) -> void:
 func _on_friends_trip(mate: Mate) -> void:
 	if state != State.PLAYING or dungeon.is_on:
 		return
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		if gate.delve == party.trip.delve and gate.global_position.distance_to(player.global_position) > LOST_INTEREST:
-			hud.say("%s has opened the iron door on %s." % [mate.called, gate.delve.island], Hud.GOLD, 5.0)
+			hud.say("%s has opened %s on %s." % [mate.called, gate.delve.door, gate.delve.island], Hud.GOLD, 5.0)
 
 
 ## Whoever was leading has left, so there's no way in any more, and everyone who's in there comes out.
@@ -940,11 +945,11 @@ func _on_trip_called_off(reason: String) -> void:
 	if dungeon.is_on:
 		_leave_dungeon(reason)
 		return
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		if gate.is_open:
 			gate.close()
 			dungeon.clear()
-			sounds.play_at("clang", gate.global_position)
+			_hear_gate(gate, &"shut")
 			if state == State.PLAYING:
 				hud.say(reason, Hud.PLAIN, 5.0)
 				if gate.is_in_tunnel(player.global_position):
@@ -954,13 +959,14 @@ func _on_trip_called_off(reason: String) -> void:
 func _read_ledger() -> void:
 	pause_menu.allowed = false
 	sounds.play("paper")
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
-		captain.hear_of(gate.delve)
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
+		if gate is ForgeGate:
+			captain.hear_of(gate.delve)
 	_save()
 	ledger.open()
 
 
-## Goes in through the iron door. The dungeon has to have been prepared.
+## Goes in. The dungeon has to have been prepared.
 func enter_dungeon() -> void:
 	var trip := party.trip
 	var leader := trip.leader
@@ -1007,7 +1013,7 @@ func _update_trip_hud() -> void:
 	hud.compass.point(player.global_position, _bearing(), marks)
 
 
-## Everything outside the mountain. It carries on without you, but you can't see it from in there.
+## Everything outside. It carries on without you, but you can't see it from in there.
 func _show_world(is_seen: bool) -> void:
 	for each: Node3D in [world, ocean, grass, ship, gangplank, party.fleet, party.fights, flotsam, drowned, discoveries, battle, ambush, skeletons, merchants, folk, wildlife]:
 		each.visible = is_seen
@@ -1016,12 +1022,12 @@ func _show_world(is_seen: bool) -> void:
 ## The hoist takes what's in your arms up to the beach.
 func _send_up() -> void:
 	var good := porter.yours.prize.good
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		if gate.delve == dungeon.delve:
 			porter.send_to(gate.arrival(dungeon.haul.sent.size() + party.seat * 3))
 	dungeon.haul.sent.append(good)
 	dungeon.found.emit()
-	hud.say("Up it goes. It'll be waiting for you on the beach.", Hud.GOLD, 4.0)
+	hud.say(dungeon.delve.sent_up, Hud.GOLD, 4.0)
 
 
 ## Back out into the daylight, with whatever's in your sack. `reason` is why, if it wasn't your own idea.
@@ -1057,7 +1063,7 @@ func _leave_dungeon(reason := "") -> void:
 		_save(), func() -> void:
 		pause_menu.allowed = false
 		sounds.play("treasure")
-		trip_report.open(haul, "%s has burned away. Somebody out at sea has another." % delve.scroll_title if scroll else "You can win a scroll of your own from somebody out at sea."))
+		trip_report.open(haul, delve.used_up % delve.scroll_title if scroll else delve.win_one))
 
 
 ## "The Ember Scroll" is "the Ember Scroll" when it isn't at the start.
@@ -1073,7 +1079,7 @@ func _stand_up() -> void:
 	fighter.recover()
 
 
-## Puts you down in front of the iron door. If you still have the scroll it was opened with, it leads somewhere
+## Puts you down in front of the door. If you still have the scroll it was opened with, it leads somewhere
 ## else now.
 func _come_out() -> void:
 	var delve := dungeon.delve
@@ -1086,14 +1092,15 @@ func _come_out() -> void:
 	if scroll:
 		scroll.move_the_tunnels(captain.boss_for(delve))
 		_save()
-	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
+	for gate: WayIn in get_tree().get_nodes_in_group("gates"):
 		gate.close()
 		if gate.delve == delve:
 			_put_outside(gate)
 
 
-func _put_outside(gate: ForgeGate) -> void:
-	player.go_ashore(gate.to_global(Vector3(0.0, 0.3, 2.0)), rad_to_deg(gate.global_rotation.y) + 180.0)
+func _put_outside(gate: WayIn) -> void:
+	var step := gate.doorstep()
+	player.go_ashore(step.origin, rad_to_deg(step.basis.get_euler().y) + 180.0)
 
 
 # --- Resting --------------------------------------------------------------------------
@@ -1724,5 +1731,5 @@ func _on_loot_taken(loot: Loot) -> void:
 		captain.take_scroll_to(loot.opens)
 		sounds.play("power")
 		hud.say("%s! Press M to read it." % loot.opens.scroll_title, Hud.GOLD, 6.0)
-		hud.explain("It opens the iron door on %s. Bring your best weapons.\nWhat you find in there is only yours once you've carried it out." % loot.opens.island, 14.0)
+		hud.explain("It opens %s on %s. Bring your best weapons.\nWhat you find in there is only yours once you've carried it out." % [loot.opens.door, loot.opens.island], 14.0)
 	_save()
