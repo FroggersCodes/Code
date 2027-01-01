@@ -14,11 +14,6 @@ func _name_it(title: String, toughness: float) -> void:
 	beast.toughen(toughness * dungeon.omen.health)
 
 
-func _begin() -> void:
-	if not dungeon.is_catching_up:
-		beast.toughen(beast.most_health * (1.0 + Guardian.TOUGHER_BOSS * (people().size() - 1)))
-
-
 func _add_beast() -> void:
 	beast.struck.connect(_feel)
 	beast.shrugged.connect(_shrug)
@@ -43,6 +38,9 @@ func _why_not() -> String:
 
 
 func _watch_it() -> void:
+	var how_many := clampi(beast.crowd, people().size(), dungeon.company().size() + 1)
+	if how_many != beast.crowd:
+		beast.fit_for(how_many)
 	struggle = boss.title
 	boss_left = clampf(beast.health / beast.most_health, 0.0, 1.0)
 	if part < 2 and boss_left < 0.67 - part * 0.33:

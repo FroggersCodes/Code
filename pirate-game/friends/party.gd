@@ -15,7 +15,7 @@ signal helped_up(by: Mate) # you were lying on the ground
 enum State { ALONE, KNOCKING, HOSTING, VISITING }
 
 ## Goes up when an older copy of the game wouldn't understand this one any more.
-const VERSION := 1
+const VERSION := 2
 const PORT := 28455
 const PORTS := 4 # how many to try, in case something else is using the first one
 const MOST := 4 # captains, counting you
@@ -53,6 +53,7 @@ var _net: SceneMultiplayer
 @onready var orders: Orders = $Orders
 @onready var fights: SharedFights = $Fights
 @onready var digs: SharedDigs = $Digs
+@onready var loads: SharedLoads = $Loads
 @onready var trip: SharedTrip = $Trip
 @onready var neighbours: Neighbours = $Neighbours
 @onready var front_door: FrontDoor = $FrontDoor
@@ -128,6 +129,7 @@ func leave() -> void:
 	if state == State.ALONE:
 		return
 	var was_together := state != State.KNOCKING
+	var was_visiting := state == State.VISITING
 	state = State.ALONE
 	neighbours.stop_answering()
 	front_door.shut()
@@ -140,6 +142,8 @@ func leave() -> void:
 	seat = 0
 	if was_together:
 		sea.take_over()
+	if was_visiting:
+		loads.take_over()
 	changed.emit()
 
 
@@ -206,12 +210,14 @@ func _on_arrived(id: int) -> void:
 	if state == State.KNOCKING and id == HOST:
 		state = State.VISITING
 		sea.hand_over()
+		loads.hand_over()
 		got_in.emit()
 		changed.emit()
 	if state == State.HOSTING or id == HOST: # the only ones you're really connected to
 		(_net.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, HICCUP * 1000, HICCUP * 1500)
 	introduce(id)
 	digs.tell(id)
+	loads.tell(id)
 	trip.tell(id)
 	fights.catch_up(id)
 	if state == State.HOSTING:
@@ -239,6 +245,7 @@ func _say_goodbye(mate: Mate) -> void:
 	sea.forget(mate.ship)
 	fights.forget(mate)
 	digs.forget(mate)
+	loads.forget(mate)
 	trip.forget(mate)
 	left.emit(mate)
 	mate.ship.queue_free()
@@ -270,11 +277,13 @@ func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color
 		mate.seat = their_seat
 		mate.name = "Mate%d" % their_seat
 		mate.gear = _fighter.everything
+		mate.trip = trip
 		mate.ship = preload("res://ship/ship.tscn").instantiate()
 		mate.ship.name = "Ship%d" % their_seat
 		mate.ship.crew = Ship.Crew.SAILORS
 		mate.ship.type = _ships[clampi(vessel, 0, _ships.size() - 1)]
 		mate.ship.is_copy = true
+		mate.ship.has_shelves = true
 		mate.ship.hide() # until we know where it is
 		fleet.add_child(mate.ship)
 		people.add_child(mate)

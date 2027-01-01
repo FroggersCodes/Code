@@ -16,7 +16,7 @@ const AHEAD := 0.95 # metres in front of you that you put things down
 const DROP := 5.0 # the furthest something falls
 const DECK_REACH := 1.7
 const HAUL_REACH := 3.0 # how close to the hull things have to float for your crew to pull them out
-const ANNOUNCED := 100000 # numbers for each seat
+const ANNOUNCED := 4000000 # numbers for each seat
 const BELOW := 250.0 # anything higher up than this is in a dungeon, which is above the clouds so that it's out of the way
 
 var burdens: Array[Burden] = []
@@ -31,7 +31,8 @@ var _fighter: Fighter
 var _captain: Captain
 var _hud: Hud
 var _ocean: Ocean
-var _count := 0
+var _count := randi() % 3900000 # somebody else could have had your seat before you
+var _hauling := -1 # what your crew's pulling out of the water, so it goes straight to where it belongs
 var _before: Gear # what you were holding when you picked it up
 var _solid_ground := Vector3.INF # the last safe place you stood
 var _knows_how := false
@@ -48,12 +49,14 @@ func set_up(party: Party, player: Player, fighter: Fighter, captain: Captain, hu
 
 # --- Things that turn up --------------------------------------------------------------
 
-## Something new, lying there for anybody to pick up.
-func leave(prize: Prize, where: Transform3D, afloat := false, is_lost := false) -> Burden:
+## Something new, lying there for anybody to pick up, or it will be in `later` seconds.
+func leave(prize: Prize, where: Transform3D, afloat := false, is_lost := false, later := 0.0) -> Burden:
 	_count += 1
 	var burden := add(prize, _party.seat * ANNOUNCED + _count)
 	burden.lie(where, null, afloat)
 	burden.is_lost = is_lost
+	if later > 0.0:
+		burden.wait(later)
 	_tidy_up()
 	appeared.emit(burden)
 	return burden
@@ -72,6 +75,7 @@ func hand_you(prize: Prize) -> bool:
 		return false
 	_count += 1
 	var burden := add(prize, _party.seat * ANNOUNCED + _count)
+	burden.carrier = _party.seat
 	appeared.emit(burden)
 	lift(burden)
 	return true
@@ -114,13 +118,41 @@ func clear_dungeon() -> void:
 			remove(burden)
 
 
-## Everything of yours that hasn't got to your ship yet. With friends about, what's on the ground is everybody's.
+## Everything of yours that hasn't got to your shelves yet. With friends about, what's on the ground is everybody's.
 func belongings() -> Array[Prize]:
 	var list: Array[Prize] = []
 	for burden in burdens:
-		if burden == yours or not Party.together and burden.carrier == Burden.NOBODY and burden.at.origin.y < BELOW:
+		if _is_yours(burden) or not Party.together and burden.carrier == Burden.NOBODY and burden.at.origin.y < BELOW:
 			list.append(burden.prize)
 	return list
+
+
+## In your arms, or on your deck.
+func _is_yours(burden: Burden) -> bool:
+	return burden == yours or burden.carrier == Burden.NOBODY and burden.vessel != null and burden.vessel == _party.ship_in(_party.seat)
+
+
+## You're off to play with somebody else, so everything of yours goes on your shelves.
+func pack_up() -> void:
+	_captain.left_behind = belongings()
+	for burden: Burden in burdens.duplicate():
+		remove(burden)
+	_take_out_again()
+	_captain.find_room()
+	changed.emit()
+
+
+## You've stopped playing together. What's on the ground stays in their game, and the rest gets new numbers, because you
+## could have a different seat next time.
+func start_over() -> void:
+	for burden: Burden in burdens.duplicate():
+		if not _is_yours(burden):
+			remove(burden)
+			continue
+		_count += 1
+		burden.id = _party.seat * ANNOUNCED + _count
+		if burden == yours:
+			burden.carrier = _party.seat
 
 
 ## Whatever was lying on a deck floats away when the ship goes down.
@@ -142,8 +174,10 @@ func _tidy_up() -> void:
 
 # --- Picking up and putting down ------------------------------------------------------
 
-## You want to pick something up. With friends about, whoever's hosting decides who gets it.
-func reach_for(burden: Burden) -> void:
+## You want to pick something up. With friends about, whoever's hosting decides who gets it. If it's your crew that's
+## `hauling` it in, it goes straight to where it belongs.
+func reach_for(burden: Burden, is_hauling := false) -> void:
+	_hauling = burden.id if is_hauling else -1
 	if yours and not burden.prize.is_small():
 		_hud.say("Your arms are full.", Hud.BAD)
 	elif Party.together:
@@ -163,6 +197,14 @@ func lift(burden: Burden) -> void:
 		return
 	if yours:
 		put_down()
+	if burden.id == _hauling:
+		_hauling = -1
+		if store(burden.prize):
+			gone.emit(burden)
+			remove(burden)
+			stowed.emit(burden.prize)
+			changed.emit()
+			return
 	_before = _fighter.gear
 	yours = burden
 	burden.go_with(_party.seat)
@@ -173,6 +215,9 @@ func lift(burden: Burden) -> void:
 	_hud.show_load(burden.prize)
 	lifted.emit(burden)
 	changed.emit()
+	if _player.has_fallen or _player.mode == Player.Mode.WHEEL or not _player.visible: # things have moved on since you reached for it
+		put_down()
+		return
 	if not _knows_how:
 		_knows_how = true
 		_hud.explain("Carry it to your ship and put it on the shelves below the back deck. Villages buy what's there.\nYou can't run or fight like this. E puts it down, and a click drops it and gets your weapon out.", 14.0)
@@ -287,41 +332,56 @@ func on_deck() -> Burden:
 ## Puts what you're carrying on your shelves, or in your hold if it's a crate. Returns false if there's no room.
 func put_away() -> bool:
 	var prize := yours.prize
-	if prize.good.kind == Good.Kind.CARGO:
-		if not _captain.stow(prize.good):
-			_hud.say("Your hold is full. Sell some of your cargo first.", Hud.BAD, 3.0)
-			return false
-	elif not _captain.shelve(prize.take(prize.count)):
-		prize.count = 1
-		_hud.say("Your shelves are full. Sell something first.", Hud.BAD, 3.0)
+	if not store(prize):
+		_hud.say("Your hold is full. Sell some of your cargo first." if prize.good.kind == Good.Kind.CARGO else "Your shelves are full. Sell something first.", Hud.BAD, 3.0)
 		return false
-	else:
-		prize.count = 1
 	let_go()
 	stowed.emit(prize)
 	changed.emit()
 	return true
 
 
-## It isn't in your arms any more, because it's been put away or sold.
-func let_go() -> void:
+## Finds a place for something big on your ship. Returns false if there isn't any.
+func store(prize: Prize) -> bool:
+	if not _captain.can_take(prize.good):
+		return false
+	if prize.good.kind == Good.Kind.CARGO:
+		return _captain.stow(prize.good)
+	return _captain.shelve(prize.duplicate() as Prize)
+
+
+## It isn't in your arms any more, because it's been put away or sold. If a friend's computer says so, everybody `knows`.
+func let_go(knows := false) -> void:
 	var burden := yours
-	gone.emit(burden)
+	if not knows:
+		gone.emit(burden)
 	remove(burden)
 	_take_out_again()
 
 
+## There's no room for it where you wanted to put it.
+func refuse(why: String) -> void:
+	_hud.say(why, Hud.BAD, 3.0)
+
+
 # --- Every frame ----------------------------------------------------------------------
 
-func update(mates: Array[Mate], delta: float) -> void:
+func update(mates: Array[Mate], _delta: float) -> void:
+	for mate in mates:
+		mate.carrying = null
 	for burden: Burden in burdens.duplicate():
 		if burden.vessel and not is_instance_valid(burden.vessel):
 			remove(burden) # a friend's taken it home
 			continue
 		if burden == yours:
-			burden.global_position = _player.global_position # friends need to know where it is if you leave
+			burden.global_position = _player.global_position
 		elif burden.carrier == Burden.NOBODY:
 			burden.stay(_ocean)
+		else:
+			var mate := _party.mate_in(burden.carrier)
+			if mate:
+				mate.carrying = burden.prize.good
+				burden.global_position = mate.global_position
 		# On deck it isn't a spot that you press E for, and you can only pick up small things while you're carrying a big one.
 		burden.spot.enabled = burden.carrier == Burden.NOBODY and burden.vessel == null and burden.visible and (yours == null or burden.prize.is_small())
 	if yours and _fighter.gear: # you've got something else in your hands now
@@ -344,7 +404,7 @@ func in_reach_of(ship: Ship) -> Burden:
 func compass_marks() -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
 	for burden in burdens:
-		if burden.carrier != Burden.NOBODY or burden.vessel:
+		if burden.carrier != Burden.NOBODY or burden.vessel or (burden.global_position.y > BELOW) != (_player.global_position.y > BELOW):
 			continue
 		var away := World.flat_distance(burden.global_position, _player.global_position)
 		if away > 3.0 and (away < 130.0 or burden.is_lost):

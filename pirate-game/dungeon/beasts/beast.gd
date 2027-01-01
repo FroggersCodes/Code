@@ -6,6 +6,7 @@ extends Breakable
 signal shrugged # somebody hit it where it doesn't hurt
 
 var most_health := 100.0
+var crowd := 1 # how many of you it's ready for
 ## How much of a blow gets through. It's below 1 when its hide's in the way.
 var softness := 1.0
 var flinch := 0.0 # goes from 1 to 0 after it's been hit
@@ -14,6 +15,14 @@ var flinch := 0.0 # goes from 1 to 0 after it's been hit
 func toughen(how_much: float) -> void:
 	most_health = how_much
 	health = how_much
+
+
+## It's got more in it if there are more of you, like the skeletons.
+func fit_for(how_many: int) -> void:
+	var times := (1.0 + Guardian.TOUGHER_BOSS * (how_many - 1)) / (1.0 + Guardian.TOUGHER_BOSS * (crowd - 1))
+	crowd = how_many
+	health *= times
+	most_health *= times
 
 
 func hurt(amount: float, where: Vector3) -> void:

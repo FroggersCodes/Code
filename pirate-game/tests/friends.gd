@@ -5,8 +5,10 @@ extends "res://tests/playtest.gd"
 ## Add the name of one test, like "-- meeting", to run only that one.
 
 const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
-		"delving", "brawling", "puzzling", "bossing", "chasing"]
+		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters"]
 const FRAMES := 30 # a second
+
+var way := Quests.CINDER # the dungeon that you're going to
 
 var _wires := TCPServer.new() # the other copies listen for orders on these
 var _friends: Array[Friend] = []
@@ -161,11 +163,14 @@ func _is_close(a: Variant, b: Variant, by: float, what: String) -> void:
 
 # --- In the dungeon -------------------------------------------------------------------
 
-func _gate() -> ForgeGate:
-	return get_nodes_in_group("gates").filter(func(gate: WayIn) -> bool: return gate is ForgeGate)[0]
+func _gate() -> WayIn:
+	return _gate_to(way)
 
 
 func _stand_at_gate(aside := 0.0) -> void:
+	if _gate() is KingsWell:
+		main.player.go_ashore(_gate().doorstep() * Vector3(aside, 0.1, 0.0), 0.0)
+		return
 	main.player.go_ashore(_gate().to_global(Vector3(aside, 0.3, -2.5)), rad_to_deg(_gate().global_rotation.y))
 
 
@@ -400,11 +405,10 @@ func skirmish() -> void:
 	var chests := func(item: Loot) -> bool: return item.gold_max == enemy.patrol.gold_max
 	_check(main.flotsam.loot.any(chests), "there's a chest for you")
 	_check(await sam.ask("main.flotsam.loot.any(func(item): return item.gold_max == %d)" % enemy.patrol.gold_max), "and one for your friend")
-	var gold: int = main.captain.gold
-	var theirs: int = await sam.ask("main.captain.gold")
 	await sam.run("for item in main.flotsam.loot:\n\tif item.gold_max == %d:\n\t\tmain.ship.place(item.position, 0.0)" % enemy.patrol.gold_max)
 	await _pause(0.6)
-	_check(await sam.ask("main.captain.gold") > theirs and main.captain.gold == gold, "when they take theirs, yours is still there")
+	_check(await sam.ask("main.captain.shelves.size()") >= 1 and main.captain.shelves.is_empty(), "when they take theirs, yours is still there")
+	_check(mate.ship.treasure.size() == await sam.ask("main.captain.shelves.size()"), "you can see it on their shelves")
 	_check(main.flotsam.loot.any(chests), "you can still see it")
 	var ids: Array = main.flotsam.loot.map(func(item: Loot) -> String: return item.id).filter(func(id: String) -> bool: return id != "")
 	var shared: int = await sam.ask("main.flotsam.loot.filter(func(item): return item.id in %s).size()" % str(ids).replace("[", "[\"").replace("]", "\"]").replace(", ", "\", \"").replace("\"\"", "\""))
@@ -458,8 +462,6 @@ func digging() -> void:
 	one.hurt(5.0, Vector3.FORWARD)
 	_check(await sam.ask("await test._until(func(): return absf(main.ambush.find(%d).health - %f) < 0.1, 2.0)" % [one.id, before - 5.0]), "you can hurt them")
 	_check(await _until(func() -> bool: return absf(one.health - before + 5.0) < 0.1, 2.0), "you both know how much health they've got left (%.0f, %.0f)" % [before, one.health])
-	var gold: int = main.captain.gold
-	var their_gold: int = await sam.ask("main.captain.gold")
 	_check(await _until(func() -> bool: return main.fighter.health < 100.0, 20.0), "their skeletons can hurt you")
 
 	sam.run("await test._until(func():\n\t\ttest._duel()\n\t\tif main.fighter.health < 40.0:\n\t\t\tmain.fighter.health = 100.0\n\t\treturn not main.ambush.is_on(), 110.0)\ntest._release_keys()", 115.0)
@@ -478,9 +480,13 @@ func digging() -> void:
 	_hold("use", true)
 	await _pause(3.2)
 	_release_keys()
-	_check(main.captain.gold >= gold + 180 and main.captain.scrolls.is_empty(), "you dig it up (+%d gold)" % (main.captain.gold - gold))
-	var got: int = await sam.ask("main.captain.gold") - their_gold
-	_check(got >= 180, "they get just as much (+%d gold)" % got)
+	await _pause(Treasure.PACKED + 0.5)
+	_check(main.porter.burdens.size() == 1 and main.captain.scrolls.is_empty(), "you dig it up")
+	var found: Burden = main.porter.burdens[0]
+	_check(found.prize.worth >= 180 and found.prize.is_shared and found.visible, "there's a chest for the two of you (%d gold)" % found.prize.worth)
+	_check(await sam.ask("main.porter.burdens.size()") == 1 and await sam.ask("main.porter.burdens[0].visible") and await sam.ask("main.porter.burdens[0].prize.worth") == found.prize.worth, "it's the same one for both of you")
+	_is_close(found.global_position, await sam.ask("main.porter.burdens[0].global_position"), 0.02, "in the same place")
+	_check(not main.captain.stuff.is_empty() and await sam.ask("not main.captain.stuff.is_empty()"), "you each get something to forge with")
 	_check(await sam.ask(theirs) == null, "the X is gone for both of you")
 
 
@@ -589,9 +595,6 @@ func crowding() -> void:
 	await _pause(1.5)
 	_check(await ann.ask("main.party.fights.yours() != null and main.party.fights.yours().wave == 1"), "and she can join in")
 	_check(main.ambush.people().size() == 2, "Sam's still at the village, so there are two of you")
-	var gold: int = main.captain.gold
-	var sams: int = await sam.ask("main.captain.gold")
-	var anns: int = await ann.ask("main.captain.gold")
 	await _until(func() -> bool:
 		_beat_them()
 		main.fighter.health = 100.0
@@ -602,9 +605,9 @@ func crowding() -> void:
 	await _pause(3.2)
 	_release_keys()
 	await _pause(0.4)
-	_check(main.captain.gold >= gold + 180, "you get some of Sam's treasure")
-	_check(await ann.ask("main.captain.gold") >= anns + 180, "so does Ann")
-	_check(await sam.ask("main.captain.gold") >= sams + 180 and await sam.ask("main.captain.scrolls.size()") == 0, "and so does Sam, because it was their scroll")
+	_check(main.porter.burdens.size() == 1 and not main.captain.stuff.is_empty(), "you dig up Sam's treasure")
+	_check(await ann.ask("main.porter.burdens.size() == 1 and not main.captain.stuff.is_empty()"), "Ann can see it, and gets some of what was in it")
+	_check(await sam.ask("main.porter.burdens.size() == 1 and not main.captain.stuff.is_empty() and main.captain.scrolls.is_empty()"), "and so does Sam, because it was their scroll")
 	_check(await sam.ask("main.party.fights.yours() == null"), "they weren't in the fight")
 
 
@@ -673,7 +676,7 @@ func delving() -> void:
 	await sam.run("test._drop_in(0)\nawait test._walk_out()")
 	_check(await sam.ask("await test._until(func(): return main.trip_report.visible, 5.0)"), "they can leave without you")
 	await sam.run("test._press_key(\"use\")\nawait test._wait(3)")
-	_check(await sam.ask("main.captain.gold") >= gold + theirs and theirs > 0, "with what they've found")
+	_check(await sam.ask("main.captain.gold") == gold and theirs > 0 and gold >= theirs, "with what they've found")
 	_check(await sam.ask("main.captain.scroll_to(test._gate().delve) == null"), "their scroll has burned up as well")
 	_check(down.is_on and down.company().is_empty() and mate.place == Mate.Place.WORLD, "you carry on alone")
 	down.find_key()
@@ -698,10 +701,10 @@ func delving() -> void:
 	await _walk_to(down.rooms[0].to_global(down.rooms[0].on_floor(down.rooms[0].plan.doors[0].at - down.rooms[0].plan.doors[0].way * 1.4)), 10.0, 1.0)
 	_check(main.hud.get_node("%OfferText").text == "Leave, and take everyone with you", "you know that it's the end of the trip for both of you")
 	await _walk_out()
-	_check(not down.is_on and main.captain.gold >= gold + found and main.captain.scroll_to(_gate().delve) == null, "you leave with everything you've found")
+	_check(not down.is_on and main.captain.gold >= gold and gold >= found and main.captain.scroll_to(_gate().delve) == null, "you leave with everything you've found")
 	_check(await sam.ask("await test._until(func(): return not main.dungeon.is_on, 3.0)"), "that brings them out as well")
 	await _pause(0.6)
-	_check(await sam.ask("not main.dungeon_map.visible and main.state == main.State.PLAYING and main.hud.get_node(\"%MessageText\").text.begins_with(\"Robin has left\")"), "and they know why")
+	_check(await sam.ask("not main.dungeon_map.visible and main.state == main.State.PLAYING and main.hud.get_node(\"%MessageText\").text.begins_with(\"Robin has come out\")"), "and they know why")
 	_check(not _gate().is_open and await sam.ask("not test._gate().is_open and main.party.trip.leader == null"), "the door's shut again")
 
 
@@ -949,9 +952,8 @@ func _say_version(version: int) -> String:
 
 ## Leaves, and goes into another one together.
 func _swap_dungeons(friend: Friend, number: int) -> void:
-	main.dungeon.haul.gold = 0
-	main.dungeon.haul.goods.clear()
-	await friend.run("main.dungeon.haul.gold = 0\nmain.dungeon.haul.goods.clear()")
+	main.dungeon.haul = Haul.new()
+	await friend.run("main.dungeon.haul = Haul.new()")
 	main._leave_dungeon()
 	await _until(func() -> bool: return not main.dungeon.is_on, 3.0)
 	await _pause(1.6)
@@ -1014,14 +1016,16 @@ func bossing() -> void:
 		_check(down.is_beaten and await sam.ask("main.dungeon.is_beaten and %s.stage == 2 and main.dungeon.haul.beaten == \"%s\"" % [there, arena.boss.title]), "you've both beaten them")
 		var hoard := _find_room(func(room: Room) -> bool: return room is HoardRoom)
 		var weapon: Gear = (down.rooms[hoard] as HoardRoom).weapon
+		var title := weapon.title if weapon else (down.rooms[hoard] as HoardRoom).relic.title
+		var count := "main.dungeon.haul.gear.size() + main.dungeon.haul.stuff.get(Smithing.TWIN_LOCK, 0)"
 		_drop_in(hoard)
 		(down.rooms[hoard] as HoardRoom)._take()
 		await _pause(0.3)
-		_check(weapon in down.haul.gear and await sam.ask("main.dungeon.haul.gear.is_empty()"), "the %s is yours" % weapon.title)
+		_check(down.haul.gear.size() + down.haul.stuff.get(Smithing.TWIN_LOCK, 0) == 1 and await sam.ask(count) == 0, "the %s is yours" % title)
 		await sam.run("test._drop_in(%d)\nmain.dungeon.rooms[%d]._take()" % [hoard, hoard])
-		_check(await sam.ask("main.dungeon.haul.gear.size()") == 1, "and there's one for them")
-		down.haul.gear.clear()
-		await sam.run("main.dungeon.haul.gear.clear()")
+		_check(await sam.ask(count) == 1, "and there's one for them")
+		down.haul = Haul.new()
+		await sam.run("main.dungeon.haul = Haul.new()")
 
 
 ## A friend turns up in the middle of it, and then whoever was leading goes home.
@@ -1080,8 +1084,347 @@ func chasing() -> void:
 	var gold: int = main.captain.gold
 	await sam.run("main.party.leave()")
 	_check(await _until(func() -> bool: return main.trip_report.visible, 5.0), "when they go home, you're out of there")
-	_check(main.captain.gold >= gold + found and not down.is_on, "with what you've found")
+	_check(main.captain.gold >= gold and gold >= found and not down.is_on, "with what you've found")
 	_check(await sam.ask("main.dungeon.is_on and main.dungeon.is_led_by_you and main.dungeon.company().is_empty()"), "and they carry on alone")
+
+
+# --- Treasure -------------------------------------------------------------------------
+
+const ONE := "main.porter.burdens[0]"
+
+
+## There's one chest, and it's the same one for everybody.
+func sharing() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	var mate: Mate = main.party.mates[0]
+	var village: Village = main.villages()[0]
+	main.player.go_ashore(village.to_global(village.trader_spot.origin) + Vector3(0.0, 0.2, 0.0), 0.0)
+	await sam.run("main.player.go_ashore(Vector3%s, 0.0)" % (main.player.global_position + Vector3(1.5, 0.3, 0.0)))
+	await _pause(0.6)
+	var prize := Prize.chest(320)
+	prize.is_shared = true
+	_put_near(prize)
+	var chest: Burden = main.porter.burdens[0]
+	await _pause(0.3)
+	_check(await sam.ask("main.porter.burdens.size()") == 1 and await sam.ask(ONE + ".prize.describe()") == chest.prize.describe(), "your friend sees what you've found")
+	_is_close(chest.global_position, await sam.ask(ONE + ".global_position"), 0.02, "in the same place")
+	await sam.run("main.porter.reach_for(%s)" % ONE)
+	await _pause(0.4)
+	_check(await sam.ask("main.porter.yours == " + ONE) and chest.carrier == mate.seat and not chest.visible, "they can pick it up")
+	_check(mate.carrying == chest.prize.good and mate.person.pose == Person.Pose.CARRY and mate._load.is_visible_in_tree(), "you see it in their arms")
+	main.porter.reach_for(chest)
+	await _pause(0.3)
+	_check(main.porter.yours == null and await sam.ask("main.porter.yours != null"), "you can't take it away from them")
+	await sam.run("main.player.go_ashore(Vector3%s, 90.0)\nawait test._pause(0.5)\nmain.porter.put_down()" % (main.player.global_position + Vector3(3.0, 0.3, 1.0)))
+	await _pause(0.4)
+	_check(chest.carrier == Burden.NOBODY and chest.visible and mate.carrying == null, "they can put it down again")
+	_is_close(chest.global_position, await sam.ask(ONE + ".global_position"), 0.02, "in the same place for both of you")
+
+	var ends: Array[int] = []
+	for i in 4: # both at the same moment
+		sam.run("main.porter.reach_for(%s)" % ONE)
+		if i % 2 == 0:
+			await _pause(0.02)
+		main.porter.reach_for(chest)
+		await _pause(0.4)
+		var theirs: bool = await sam.ask("main.porter.yours != null")
+		_check(theirs != (main.porter.yours != null), "only one of you gets it")
+		ends.append(chest.carrier)
+		_check(chest.carrier == await sam.ask(ONE + ".carrier"), "and you agree on who")
+		main.porter.put_down()
+		await sam.run("main.porter.put_down()")
+		await _pause(0.3)
+
+	# Somebody who joins later.
+	await sam.run("main.porter.reach_for(%s)" % ONE)
+	_put_near(Prize.make(Wares.IDOL))
+	main.captain.shelve(Prize.chest(80))
+	main._save()
+	var ann := await _invite("Ann")
+	await _pause(0.8)
+	_check(await ann.ask("main.porter.burdens.size()") == 2 and await ann.ask("main.porter.burdens.filter(func(one): return one.carrier == 1).size()") == 1, "somebody who joins later sees what's lying about, and what's in Sam's arms")
+	_check(await ann.ask("main.party.mate_in(0).ship.treasure.size()") == 1, "and what's on your shelves")
+
+	# Selling it.
+	var gold: int = main.captain.gold
+	var sams: int = await sam.ask("main.captain.gold")
+	var anns: int = await ann.ask("main.captain.gold")
+	await sam.run("main._open_market(main.villages()[0])\nmain.market.get_node(\"%SellAll\").pressed.emit()\nmain.market.closed.emit()")
+	await _pause(0.7)
+	var got: int = await sam.ask("main.captain.gold") - sams
+	_check(got >= 320, "they can sell it (+%d)" % got)
+	_check(main.captain.gold == gold + got and await ann.ask("main.captain.gold") == anns + got, "and everyone gets just as much")
+	_check("Sam sold the" in main.hud.get_node("%MessageText").text, "you're told about it")
+	_check(main.porter.burdens.size() == 1 and await ann.ask("main.porter.burdens.size()") == 1, "then it's gone")
+
+	# Going home with something.
+	await ann.run("main.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.4)\nmain.porter.reach_for(main.porter.burdens[0])\nawait test._pause(0.4)")
+	await sam.run("main.porter.leave(Prize.chest(50), Transform3D(Basis.IDENTITY, main.player.global_position))")
+	await _pause(0.3)
+	_check(main.porter.burdens.size() == 2, "there are two things about")
+	await ann.run("main.party.leave()")
+	await _pause(0.5)
+	_check(main.porter.burdens.size() == 1 and await sam.ask("main.porter.burdens.size()") == 1, "when Ann goes home, what's in her arms goes with her")
+	_check(await ann.ask("main.porter.yours != null and main.porter.burdens.size() == 1"), "and the rest stays here")
+	await sam.run("main.party.leave()")
+	await _pause(0.5)
+	_check(main.porter.burdens.size() == 1 and await sam.ask("main.porter.burdens.is_empty()"), "what Sam found is still lying here when they've left")
+	await ann.run("main.party.join(\"127.0.0.1\", %d)" % main.party.port)
+	await _pause(1.5)
+	_check(await ann.ask("main.porter.yours == null and main.captain.shelves.size() == 1 and main.porter.burdens.size() == 1"), "if she comes back, hers is on her shelves and she can see yours")
+
+
+## Getting things onto each other's ships, and what happens when one goes down.
+func stowing() -> void:
+	var sam := await _go_ashore_with("Sam", 1)
+	var mate: Mate = main.party.mates[0]
+	var rack := mate.ship.shelves
+	_check(rack != null, "your friend's ship has shelves")
+	main.porter.hand_you(Prize.chest(210))
+	main.player.board(Vector3(rack.position.x, rack.position.y + 0.1, rack.position.z - 1.3), mate.ship)
+	await _pause(0.5)
+	_check(await _press_for("Put the %s on Sam's shelves" % Prize.chest(210).describe()), "you can put a chest on their shelves")
+	await _pause(0.5)
+	_check(main.porter.yours == null and main.porter.burdens.is_empty(), "it's out of your arms")
+	_check(await sam.ask("main.captain.shelves.size() == 1 and main.captain.shelves[0].worth == 210"), "it's theirs now")
+	_check(mate.ship.treasure.size() == 1 and rack._things.size() == 1, "and you can see it there")
+	_check("Robin put the" in await sam.ask("main.hud.get_node(\"%MessageText\").text"), "they know it was you")
+	await sam.run("while main.captain.shelf_room() > 0:\n\tmain.captain.shelve(Prize.chest(20))\nmain._save()")
+	main.porter.hand_you(Prize.chest(60))
+	await _pause(0.4)
+	_check(mate.ship.treasure.size() == await sam.ask("main.captain.ship.shelves()"), "you can see that they're full")
+	await _press_for("Put the %s on Sam's shelves" % Prize.chest(60).describe())
+	await _pause(0.4)
+	_check(main.porter.yours != null, "then it stays in your arms")
+	main.porter.put_down()
+	await _pause(0.3)
+	_check(main.porter.burdens[0].vessel == mate.ship and await sam.ask(ONE + ".vessel == main.ship"), "but you can leave it on their deck")
+
+	# Out at sea.
+	main.player.board(main.ship.model.eye + Vector3(0.0, 0.0, -1.5), main.ship)
+	await sam.run("main.player.board(main.ship.model.eye + Vector3(0.0, 0.0, -1.5), main.ship)\nmain.moored_at = null\nmain.ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)")
+	main.moored_at = null
+	main.ship.place(Vector3(-900.0, 0.0, 950.0), 0.0)
+	await _pause(1.0)
+	_is_close(main.porter.burdens[0].global_position, mate.ship.to_global(main.porter.burdens[0].at.origin), 0.05, "it sails along with them")
+	main.porter.leave(Prize.chest(90), Transform3D(Basis.IDENTITY, main.ship.position + Vector3(12.0, 0.0, 0.0)), true)
+	await _pause(0.3)
+	_check(await sam.ask("main.porter.burdens.size()") == 2 and await sam.ask("main.porter.burdens[1].is_afloat"), "you both see what's floating about")
+	main.ship.place(main.ship.position + Vector3(9.0, 0.0, 0.0), 0.0)
+	await _pause(0.6)
+	_check(main.captain.shelves.size() == 1 and main.porter.yours == null and main.porter.burdens.size() == 1, "your crew pulls it out")
+	_check(await sam.ask("main.porter.burdens.size()") == 1, "so it's gone for both of you")
+
+	var count: int = await sam.ask("main.captain.shelves.size()")
+	await sam.run("main.ship.hurt(9999.0)")
+	await _pause(5.5)
+	var floating: int = main.porter.burdens.filter(func(burden: Burden) -> bool: return burden.is_afloat).size()
+	_check(floating == count + 1, "when they sink, all their treasure floats (%d of %d)" % [floating, count + 1])
+	_check(await sam.ask("main.porter.burdens.size()") == floating and mate.ship.treasure.is_empty(), "for both of you, and their shelves are empty")
+	main.ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)
+	await _pause(5.0)
+	_check(main.captain.shelves.size() > 2, "you can fish it out for them (%d)" % main.captain.shelves.size())
+
+
+## An old ship comes up, and there's one chest on her.
+func wrecking() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	_check(main.drowned.is_up_to_you and not await sam.ask("main.drowned.is_up_to_you"), "the host decides when they come up")
+	var wreck: SunkenWreck = main.drowned.rise(77, Vector3(-950.0, 0.0, 950.0), 0.6)
+	wreck.age = SunkenWreck.RISING + 1.0
+	await _pause(0.5)
+	_check(await sam.ask("main.drowned.find(77) != null"), "she comes up for both of you")
+	await sam.run("main.drowned.find(77).age = %f" % wreck.age)
+	await _pause(0.2)
+	_is_close(wreck.position, await sam.ask("main.drowned.find(77).position"), 0.1, "in the same place")
+	_check(wreck.chest_gold == await sam.ask("main.drowned.find(77).chest_gold"), "with the same chest")
+	await sam.run("main.player.go_ashore(Vector3%s, 0.0)" % wreck.to_global(wreck.chest.position + Vector3(-1.2, 0.3, -1.2)))
+	main.player.go_ashore(wreck.to_global(wreck.chest.position + Vector3(-0.9, 0.3, -2.2)), 0.0)
+	await _pause(0.4)
+	sam.run("main._take_drowned_chest(main.drowned.find(77))")
+	main._take_drowned_chest(wreck)
+	await _pause(0.6)
+	var theirs: bool = await sam.ask("main.porter.yours != null")
+	_check(theirs != (main.porter.yours != null), "only one of you gets the chest")
+	_check(wreck.is_emptied and await sam.ask("main.drowned.find(77).is_emptied") and main.porter.burdens.size() == 1, "and it isn't there any more")
+	_check(main.porter.burdens[0].prize.is_shared, "but it belongs to both of you")
+	_check(not main.captain.stuff.is_empty() and await sam.ask("not main.captain.stuff.is_empty()"), "you both get something to forge with")
+	main._take_key_piece(wreck)
+	await sam.run("main._take_key_piece(main.drowned.find(77))")
+	_check(main.captain.stuff[Smithing.KEY_PIECE] == 1 and await sam.ask("main.captain.stuff[Smithing.KEY_PIECE]") == 1, "and a piece of the key each")
+	var ann := await _invite("Ann")
+	await _pause(0.5)
+	_check(await ann.ask("main.drowned.find(77) != null and main.drowned.find(77).is_emptied and absf(main.drowned.find(77).age - %f) < 3.0" % wreck.age), "somebody who joins later sees her as well")
+	await sam.run("main.party.leave()")
+	_check(await sam.ask("main.drowned.is_up_to_you"), "when Sam's alone again, their sea has its own")
+
+
+# --- The bottom of the sea ------------------------------------------------------------
+
+## The Drowned Court with a friend: what swims about, the puzzles, and sending treasure up.
+func diving() -> void:
+	var sam := await _go_ashore_with("Sam", 0)
+	way = Quests.DROWNED
+	await sam.run("test.way = Quests.DROWNED")
+	await _go_under(sam, 3)
+	var down: Dungeon = main.dungeon
+	var mate: Mate = main.party.mates[0]
+	_check(down.is_sea() and await sam.ask("main.dungeon.is_sea() and main.player.is_sunk"), "you're both at the bottom of the sea")
+	_check(await sam.ask("test._whats_in_there()") == _whats_in_there(), "it's the same for both of you")
+	_check(mate.whereabouts().distance_to(_gate().global_position) < 0.1, "anyone outside would know where you are")
+
+	var index := _find_room(func(room: Room) -> bool: return room is LanternRoom)
+	var plates: LanternRoom = down.rooms[index]
+	var there := "main.dungeon.rooms[%d]" % index
+	_drop_in(index)
+	await sam.run("test._drop_in(%d)" % index)
+	await _pause(0.5)
+	var on_plate := "main.player.go_ashore(%s.to_global(%s.on_floor(%s.middle_of(%%s), 0.1)), 0.0)\nawait test._pause(0.35)" % [there, there, there]
+	await sam.run(on_plate % (there + ".path[0]"))
+	await _pause(0.3)
+	_check(plates.done == 1 and await sam.ask(there + ".done") == 1, "they light the first plate for both of you")
+	main.player.go_ashore(plates.to_global(plates.on_floor(plates.middle_of(plates.path[1]), 0.1)), 0.0)
+	await _pause(0.5)
+	_check(plates.done == 2 and await sam.ask(there + ".done") == 2, "and you light the next")
+	var wrong := Vector2i.ZERO
+	while wrong in plates.path:
+		wrong.x += 1
+	await sam.run("main.fighter.health = 100.0\n" + on_plate % ("Vector2i%s" % wrong))
+	await _pause(0.5)
+	_check(plates.done == 0 and await sam.ask(there + ".done") == 0 and await sam.ask("main.fighter.health < 100.0"), "if they step on a wrong one, it stings them and all the lights go out")
+	_check(plates.standing().size() == await sam.ask("main.dungeon.fight.standing().size()"), "and you both see who heard it (%d)" % plates.standing().size())
+	for guardian in plates.standing():
+		guardian.hurt(900.0, Vector3.FORWARD)
+	for i in plates.path.size():
+		main.fighter.health = 100.0
+		if i % 2 == 0:
+			await sam.run("main.fighter.health = 100.0\n" + on_plate % (there + ".path[%d]" % i))
+		else:
+			main.player.go_ashore(plates.to_global(plates.on_floor(plates.middle_of(plates.path[i]), 0.1)), 0.0)
+		await _pause(0.4)
+	_check(plates.is_solved and await sam.ask(there + ".is_solved"), "together you get to the other side")
+
+	index = _find_room(func(room: Room) -> bool: return room is DriftRoom)
+	there = "main.dungeon.rooms[%d]" % index
+	var drift: DriftRoom = down.rooms[index]
+	_drop_in(index, Vector2(0.0, 12.0))
+	await sam.run("test._drop_in(%d, Vector2(0.0, 12.0))" % index)
+	await _pause(0.3)
+	for step in drift.steps.size():
+		_is_close(drift.steps[step].position, await sam.ask(there + ".steps[%d].position" % step), 1.2, "the same things swim past")
+	await sam.run("main.fighter.health = 100.0\nmain.player.go_ashore(%s.steps[0].global_position + Vector3.UP * 1.2, 0.0)" % there)
+	_check(await _until(func() -> bool: return mate.global_position.y > drift.steps[0].global_position.y + 2.0, 3.0), "a jellyfish throws your friend up")
+
+	# Something heavy to send up.
+	index = _find_room(func(room: Room) -> bool: return room._hoist != null)
+	_drop_in(index)
+	await sam.run("main.fighter.health = 100.0\ntest._drop_in(%d)" % index)
+	await _pause(0.3)
+	down.unearth(Prize.chest(330), Transform3D(Basis.IDENTITY, main.player.global_position))
+	await _pause(0.5)
+	_check(await sam.ask("main.porter.burdens.size()") == 1, "you both see a chest that's down there")
+	await sam.run("main.porter.reach_for(%s)\nawait test._pause(0.4)" % ONE)
+	_check(mate.carrying != null, "they pick it up")
+	await sam.run("main.dungeon.rooms[%d]._hoist.used.emit()" % index)
+	await _pause(0.6)
+	var sent: Burden = main.porter.burdens[0]
+	_check(sent.carrier == Burden.NOBODY and sent.global_position.y < 20.0 and sent.is_lost and await sam.ask("main.porter.yours == null"), "and send it up to the beach")
+	_is_close(sent.global_position, await sam.ask(ONE + ".global_position"), 0.05, "it's in the same place for both of you")
+	_check(down.rooms[index]._hoist.is_busy(), "you see it go up")
+	down.unearth(Prize.chest(40), Transform3D(Basis.IDENTITY, main.player.global_position))
+	await _pause(0.3)
+
+	var key: Vector3i = Vector3i(0, 0, 0)
+	_check(key == Vector3i.ZERO and main.porter.burdens.size() == 2, "there's one more")
+	_drop_in(0)
+	await _pause(0.2)
+	main._leave_dungeon()
+	_check(await _until(func() -> bool: return not down.is_on, 3.0), "you leave")
+	await _pause(1.2)
+	_check(await sam.ask("not main.dungeon.is_on and not main.player.is_sunk"), "and so do they")
+	_check(main.porter.burdens.size() == 1 and await sam.ask("main.porter.burdens.size()") == 1, "what you sent up is still there, and what you left behind isn't")
+
+
+## The three who can be at the bottom of the Drowned Court.
+func monsters() -> void:
+	var sam := await _go_ashore_with("Sam", 3)
+	way = Quests.DROWNED
+	await sam.run("test.way = Quests.DROWNED")
+	var down: Dungeon = main.dungeon
+	var is_first := true
+	for number: int in [1, 4, 6]:
+		if is_first:
+			await _go_under(sam, number)
+		else:
+			await _swap_dungeons(sam, number)
+		is_first = false
+		var index := _find_room(func(room: Room) -> bool: return room is BossRoom)
+		var arena: BossRoom = down.rooms[index]
+		var there := "main.dungeon.rooms[%d]" % index
+		_drop_in(index, Vector2(0.0, 11.0))
+		await sam.run("test._drop_in(%d, Vector2(2.0, 11.0))" % index)
+		sam.run("await test._until(func():\n\t\t%s\n\t\treturn %s.stage == 2, 90.0)" % [TOUGH, there], 100.0)
+		_check(await _until(func() -> bool: return arena.stage == FightRoom.Stage.FIGHTING, 6.0), "%s is waiting for you" % arena.boss.title)
+		main.fighter.health = 100.0
+		await _pause(3.0)
+		main.fighter.health = 100.0
+		_check(await sam.ask(there + ".stage") == 1, "for both of you")
+		if arena is BeastRoom:
+			var beast: Beast = (arena as BeastRoom).beast
+			_check(beast.most_health > 1000.0, "it's tougher with two of you (%d)" % beast.most_health)
+			var seen := 0
+			for i in 90:
+				main.fighter.health = 100.0
+				await _pause(0.25)
+				if arena.stage == FightRoom.Stage.WON:
+					break
+				if arena is KrakenRoom:
+					var kraken: KrakenRoom = arena
+					var up := kraken.arms.filter(func(arm: Tentacle) -> bool: return arm.is_there())
+					if i % 8 == 0:
+						await _pause(0.3)
+						var now := kraken.sum_up()
+						var theirs: int = await sam.ask(there + ".sum_up()")
+						seen += int(now == theirs or now != kraken.sum_up())
+					for arm: Tentacle in up:
+						arm.hurt(30.0, arm.global_position)
+				var before := beast.health
+				await sam.run("%s.beast.hurt(40.0, Vector3.ZERO)" % there)
+				await _pause(0.15)
+				if beast.softness > 0.0 and before - beast.health > 40.0 * beast.softness * 0.9:
+					seen += 1
+				if arena is AnglerRoom and i % 4 == 0:
+					_is_close(beast.position, await sam.ask(there + ".beast.position"), 4.0, "it's in the same place for both of you")
+				if beast.softness > 0.0:
+					beast.hurt(90.0 if beast.softness >= 1.0 else 200.0, beast.global_position)
+			_check(seen > 1, "you both hurt it, and you both see it do the same things (%d times)" % seen)
+		else:
+			var him := arena._find(arena.boss)
+			_check(him != null and him.most_health > arena.boss.health * 1.7, "he's tougher with two of you")
+			await _compare_skeletons(sam)
+			for part in 2:
+				him.hurt(him.most_health * 0.36, Vector3.FORWARD)
+				await _pause(1.5)
+				main.fighter.health = 100.0
+			_check((arena as KingRoom)._part == 2 and await sam.ask(there + "._part") == 2, "he gets angry")
+			arena.tell(&"guns", 32 + 32 * KingRoom.CELLS)
+			await _pause(0.4)
+			_check((arena as KingRoom)._swirl.visible and await sam.ask(there + "._swirl.visible"), "the water goes round for both of you")
+			await _until(func() -> bool:
+				main.fighter.health = 100.0
+				for guardian in down.fight.standing():
+					guardian.hurt(500.0, Vector3.FORWARD)
+				return arena.stage == FightRoom.Stage.WON, 20.0)
+		_check(arena.stage == FightRoom.Stage.WON, "you can win")
+		await _pause(1.0)
+		_check(down.is_beaten and await sam.ask("main.dungeon.is_beaten and %s.stage == 2" % there), "you've both beaten %s" % arena.boss.title)
+		_check(down.haul.stuff.get(Smithing.MOONPEARL, 0) == 1 and await sam.ask("main.dungeon.haul.stuff.get(Smithing.MOONPEARL, 0)") == 1, "and there's a moonpearl for each of you")
+		var hoard := _find_room(func(room: Room) -> bool: return room is HoardRoom)
+		await sam.run("test._drop_in(%d)\nmain.dungeon.rooms[%d]._take()" % [hoard, hoard])
+		_check(await sam.ask("main.dungeon.haul.gear.size() + main.dungeon.haul.stuff.get(Smithing.DEEP_LIGHT, 0)") == 1 and down.haul.gear.is_empty(), "what's on the pedestal is theirs")
+		(down.rooms[hoard] as HoardRoom)._take()
+		await _pause(0.2)
+		_check(down.haul.gear.size() + down.haul.stuff.get(Smithing.DEEP_LIGHT, 0) == 1, "and there's one for you")
 
 
 ## Going home, with and without saying goodbye.

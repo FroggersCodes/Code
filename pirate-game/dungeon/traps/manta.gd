@@ -39,9 +39,9 @@ func _ready() -> void:
 	add_child(part)
 	var light := OmniLight3D.new()
 	light.light_color = Color("7fe9dc")
-	light.light_energy = 0.7
-	light.omni_range = 5.0
-	light.position.y = 1.0
+	light.light_energy = 1.5
+	light.omni_range = 5.5
+	light.position.y = 1.3
 	add_child(light)
 
 

@@ -252,8 +252,9 @@ static func manta(model: MeshMaker) -> void:
 		if point.y < -0.1 - absf(point.x) * 0.02:
 			return Color(3.4, 3.1, 2.7) # white underneath
 		var patch := smoothstep(0.35, 0.5, sin(absf(point.x) * 2.6 + 0.4) * smoothstep(0.1, -0.7, point.z) * smoothstep(-1.5, -0.9, point.z))
-		return Color.WHITE.lerp(Color(2.5, 2.4, 2.2), patch)
-	model.use(Surface.LEATHER, Color("2c4152"))
+		var rim := smoothstep(0.62, 1.0, absf(point.x) / HALF) * 0.5
+		return Color.WHITE.lerp(Color(2.1, 2.1, 1.95), maxf(patch, rim))
+	model.use(Surface.LEATHER, Color("4f7f96"))
 	var rows: Array[PackedVector3Array] = []
 	for i in 33:
 		var across := lerpf(-1.0, 1.0, i / 32.0)
@@ -277,14 +278,14 @@ static func manta(model: MeshMaker) -> void:
 	for side: float in [-1.0, 1.0]: # the horns in front of its mouth
 		model.tube(PackedVector3Array([Vector3(side * 0.5, -0.12, -0.95), Vector3(side * 0.53, -0.15, -1.25), Vector3(side * 0.44, -0.2, -1.52), Vector3(side * 0.34, -0.24, -1.66)]), PackedFloat32Array([0.12, 0.1, 0.075, 0.02]), 8)
 		model.use(Surface.GEM, Color("10141a")).ball(Vector3(side * 0.64, -0.1, -0.94), Vector3.ONE * 0.1, 8)
-		model.use(Surface.LEATHER, Color("2c4152"))
+		model.use(Surface.LEATHER, Color("4f7f96"))
 	model.tube(PackedVector3Array([Vector3(0.0, -0.06, 1.0), Vector3(0.0, -0.05, 1.6), Vector3(0.06, -0.02, 2.3), Vector3(-0.04, 0.0, 3.1)]), PackedFloat32Array([0.075, 0.045, 0.026, 0.006]), 7)
 	model.triangle(Vector3(0.0, -0.02, 0.95), Vector3(0.0, 0.2, 1.22), Vector3(0.0, -0.02, 1.3), Vector3.RIGHT)
 	model.triangle(Vector3(0.0, -0.02, 0.95), Vector3(0.0, -0.02, 1.3), Vector3(0.0, 0.2, 1.22), Vector3.LEFT)
 	model.glow = 0.5
 	model.use(Surface.PLAIN, Color("7fe9dc"))
 	for side: float in [-1.0, 1.0]: # lights along the front of its wings, so you can see it coming
-		for i in 6:
-			var out := 0.3 + i * 0.13
-			model.ball(Vector3(side * out * HALF, 0.0, -1.05 + 1.35 * pow(out, 1.7) - 0.14 * sin(PI * minf(out * 2.2, 1.0)) + 0.07), Vector3(0.07, 0.035, 0.07), 6)
+		for i in 9:
+			var out := 0.22 + i * 0.09
+			model.ball(Vector3(side * out * HALF, 0.0, -1.05 + 1.35 * pow(out, 1.7) - 0.14 * sin(PI * minf(out * 2.2, 1.0)) + 0.07), Vector3(0.1, 0.05, 0.1), 6)
 	model.glow = 0.0

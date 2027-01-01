@@ -16,7 +16,7 @@ func _init() -> void:
 		_tube.rings = 0
 		_tube.cap_top = false
 		_tube.cap_bottom = false
-		for strong: float in [0.22, 1.0]:
+		for strong: float in [0.2, 1.0]:
 			var paint := StandardMaterial3D.new()
 			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -28,7 +28,7 @@ func _init() -> void:
 		var part := MeshInstance3D.new()
 		part.mesh = _tube
 		part.material_override = _paints[i]
-		part.scale = Vector3(0.11, 1.0, 0.11) if i == 0 else Vector3(0.03, 1.0, 0.03)
+		part.scale = Vector3(0.055, 1.0, 0.055) if i == 0 else Vector3(0.014, 1.0, 0.014)
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(part)
 

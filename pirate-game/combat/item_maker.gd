@@ -26,6 +26,8 @@ const LEFT_HAND: Dictionary[Item, Vector3] = {
 }
 ## You push these forwards instead of swinging them.
 const POLES: Array[Item] = [Item.PIKE, Item.TRIDENT]
+## You need both hands to aim these.
+const LONG_GUNS: Array[Item] = [Item.BLUNDERBUSS, Item.MUSKET, Item.HELLMOUTH, Item.STORM_GUN, Item.HARPOON_GUN]
 ## Where a torch burns.
 const TORCH_TOP := Vector3(0.0, 0.5, 0.0)
 ## The end of the barrel.

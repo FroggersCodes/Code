@@ -5,6 +5,7 @@ class_name CaptainMoves
 
 const Joint := Figure.Joint
 const DIGS := 1.15 # a second
+const LOAD_AT := 0.86 # how high the bottom is of whatever they're carrying
 
 
 ## Weapon across the body. `way`, `stride` and `speed` are the same as for FightMoves.guard().
@@ -64,6 +65,13 @@ static func leap(figure: Figure) -> void:
 	figure.bend(Joint.KNEE_R, -0.7)
 	figure.reach(true, Vector3(0.46, 1.32, -0.28), Vector3(0.9, -0.6, 0.4))
 	figure.reach(false, Vector3(-0.52, 1.36, -0.16), Vector3(0.9, -0.6, 0.4))
+
+
+## Both arms under something heavy. Their legs do whatever they were doing.
+static func carry(figure: Figure) -> void:
+	figure.bend(Joint.CHEST, 0.12)
+	for side: float in [-1.0, 1.0]:
+		figure.reach(side > 0.0, Vector3(0.27 * side, LOAD_AT + 0.02, -0.46), Vector3(0.9, -0.6, 0.5))
 
 
 ## Flat on their back.

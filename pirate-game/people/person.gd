@@ -8,7 +8,7 @@ signal struck # their hammer came down
 
 const Kind := Outfit.Kind
 const Item := Outfit.Item
-enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE }
+enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE, CARRY }
 
 const Joint := Figure.Joint
 const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
@@ -217,7 +217,7 @@ func _animate(delta: float) -> void:
 		Pose.SWING:
 			FightMoves.swing(figure, which_swing + (FightMoves.THRUST if holding in ItemMaker.POLES and which_swing != FightMoves.SLAM else 0), progress)
 			quickness = 40.0
-		Pose.AIM: FightMoves.aim(figure, aim_up, kick)
+		Pose.AIM: FightMoves.aim(figure, aim_up, kick, holding in ItemMaker.LONG_GUNS)
 		Pose.RELOAD: FightMoves.load_gun(figure, _time)
 		Pose.REEL:
 			FightMoves.reel(figure, progress, 1.0 if which_swing == 1 else -1.0)
@@ -229,6 +229,13 @@ func _animate(delta: float) -> void:
 		Pose.DIG: CaptainMoves.dig(figure, _time)
 		Pose.SWIM: CaptainMoves.swim(figure, pace, _time)
 		Pose.LEAP: CaptainMoves.leap(figure)
+		Pose.CARRY:
+			if absf(pace) > 0.4:
+				_walk(delta)
+			else:
+				_stand()
+			CaptainMoves.carry(figure)
+			quickness = 16.0
 		Pose.LIE:
 			CaptainMoves.lie(figure, _time)
 			quickness = 6.0

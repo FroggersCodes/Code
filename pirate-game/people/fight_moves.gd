@@ -121,14 +121,21 @@ static func swing(figure: Figure, kind: int, done: float) -> void:
 		figure.reach(false, Vector3(-0.4 + 0.12 * turn, 1.12 - 0.12 * lean, -0.18 + 0.3 * turn), Vector3(0.9, -0.5, 0.4))
 
 
-## Points a pistol. `up` is how high to aim, in radians. `kick` goes from 1 to 0 after firing.
-static func aim(figure: Figure, up: float, kick: float) -> void:
+## Points a gun. `up` is how high to aim, in radians. `kick` goes from 1 to 0 after firing. Long ones need both hands
+## and a shoulder.
+static func aim(figure: Figure, up: float, kick: float, is_long := false) -> void:
 	_stance(figure, 0.0, Vector2.ZERO, 0.0)
 	figure.bend(Joint.HIPS, -0.02, -0.45)
 	figure.bend(Joint.CHEST, 0.04 + 0.15 * kick, -0.35)
 	figure.flatten_feet()
 	figure.stand_on_feet()
 	var way := Vector3(0.0, sin(up), -cos(up))
+	if is_long:
+		var fist := Vector3(0.1, 1.37, 0.0) + way * (0.34 - 0.08 * kick)
+		figure.reach(true, fist, Vector3(0.9, -0.8, 0.3))
+		figure.point(true, Vector3(0.0, cos(up), sin(up) + 0.25 * kick), way + Vector3.UP * 0.25 * kick)
+		figure.reach(false, fist + way * 0.34 + Vector3(-0.03, -0.02, 0.0), Vector3(0.5, -1.0, 0.1))
+		return
 	figure.reach(true, Vector3(0.12, 1.46, 0.0) + way * (0.6 - 0.12 * kick) + Vector3.UP * 0.1 * kick, Vector3(0.6, -0.9, 0.1))
 	figure.point(true, Vector3(0.0, cos(up), sin(up) + 0.6 * kick), way + Vector3.UP * 0.6 * kick)
 	figure.reach(false, Vector3(-0.3, 1.0, 0.1), Vector3(0.9, -0.3, 0.6))

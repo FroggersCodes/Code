@@ -78,6 +78,7 @@
 [ext_resource type="Script" path="res://friends/shared_fights.gd" id="66"]
 [ext_resource type="Script" path="res://friends/shared_digs.gd" id="67"]
 [ext_resource type="Script" path="res://friends/shared_trip.gd" id="68"]
+[ext_resource type="Script" path="res://friends/shared_loads.gd" id="shared_loads"]
 [ext_resource type="Script" path="res://player/porter.gd" id="69"]
 [ext_resource type="Script" path="res://forge/anvil.gd" id="70"]
 [ext_resource type="Script" path="res://quests/quests.gd" id="71"]
@@ -243,6 +244,9 @@ script = ExtResource("66")
 
 [node name="Digs" type="Node" parent="Party"]
 script = ExtResource("67")
+
+[node name="Loads" type="Node" parent="Party"]
+script = ExtResource("shared_loads")
 
 [node name="Trip" type="Node" parent="Party"]
 script = ExtResource("68")

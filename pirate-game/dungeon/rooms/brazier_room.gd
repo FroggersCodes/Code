@@ -163,7 +163,7 @@ func update(delta: float) -> void:
 	super(delta)
 	if _going_out > 0.0:
 		_going_out -= delta
-		if _going_out <= 0.0:
+		if _going_out <= 0.0 and dungeon.is_led_by_you:
 			tell(&"out")
 
 

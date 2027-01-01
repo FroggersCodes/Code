@@ -14,6 +14,7 @@ var carrier := NOBODY # the seat of whoever has it in their arms
 var vessel: Ship # the one whose deck it's on, or null
 var at := Transform3D.IDENTITY # where it is, in the ship's own space if it's on one
 var is_afloat := false
+var later := 0.0 # seconds before you can see it
 var is_lost := false # it went down with a ship or up on a hoist, so the compass shows where it is from anywhere
 var spot: Spot
 
@@ -62,8 +63,10 @@ func stay(ocean: Ocean) -> void:
 
 ## You can't see it or pick it up yet.
 func wait(seconds: float) -> void:
+	later = seconds
 	hide()
 	await get_tree().create_timer(seconds, false).timeout
+	later = 0.0
 	if carrier == NOBODY:
 		show()
 

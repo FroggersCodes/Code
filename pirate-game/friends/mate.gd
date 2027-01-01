@@ -50,6 +50,8 @@ var look := 0:
 var ship: Ship
 var gangplank := Gangplank.new()
 var gear: Array[Gear] = [] # everything anybody could be holding
+var trip: SharedTrip
+var carrying: Good # what they've got in their arms, or null
 
 # What they've told us about themselves.
 var place := Place.AWAY
@@ -78,6 +80,7 @@ var _hull := INF
 var _tag := Label3D.new()
 var _help := Spot.make("", Vector3.UP * 0.4, helped.emit)
 var _torch: Fire
+var _load := MeshInstance3D.new() # what they're carrying
 
 
 # --- Turning things into numbers ------------------------------------------------------
@@ -180,11 +183,16 @@ func _dress() -> void:
 	if not is_node_ready() or person and person.look_seed == look:
 		return
 	if person:
+		person.remove_child(_load)
 		person.queue_free()
 		_torch = null
 	person = Person.make(Person.Kind.CAPTAIN, look)
 	person.is_watching = true
 	add_child(person)
+	if _load.get_parent():
+		_load.reparent(person, false)
+	else:
+		person.add_child(_load)
 
 
 func hear(stamp: float, about_you: PackedFloat32Array, about_ship: PackedFloat32Array) -> void:
@@ -276,7 +284,8 @@ func whereabouts() -> Vector3:
 		Place.WORLD: return global_position
 		Place.DUNGEON:
 			for gate: WayIn in get_tree().get_nodes_in_group("gates"):
-				return gate.global_position
+				if gate.delve == trip.delve:
+					return gate.global_position
 	return ship.position
 
 
@@ -295,7 +304,7 @@ func _act(delta: float) -> void:
 	var speed := steps.length()
 	var now := int(_row[Row.HOLDING]) - 1
 	_held = gear[now] if now >= 0 and now < gear.size() else null
-	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING]
+	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING] or carrying != null
 	person.holding = Outfit.Item.NONE if hands_full or not _held and doing != Doing.DIGGING else Outfit.Item.SHOVEL if doing == Doing.DIGGING else _held.item
 	_help.enabled = doing == Doing.LYING
 	person.watching = eye() + look_direction() * 12.0
@@ -329,6 +338,9 @@ func _act(delta: float) -> void:
 		turned = 0.0
 		var done := _swinging / swing_seconds
 		person.progress = done / HIT_AT * FightMoves.HIT if done < HIT_AT else remap(done, HIT_AT, 1.0, FightMoves.HIT, 2.0)
+	if carrying and person.pose in [Person.Pose.STAND, Person.Pose.WALK, Person.Pose.GUARD, Person.Pose.RELOAD, Person.Pose.LEAP]:
+		person.pose = Person.Pose.CARRY
+	_show_load()
 	person.rotation.y = lerp_angle(person.rotation.y, turned, 1.0 - exp(-12.0 * delta))
 	_carry_torch()
 
@@ -359,9 +371,22 @@ func _notice_shots() -> void:
 		person.kick = 1.0
 		_swinging = INF
 		var barrel := eye() + look_direction() * 0.9 - global_basis.y * 0.15
-		Burst.smoke(get_parent(), barrel, look_direction(), 0.24 if _held.balls > 1 else 0.16)
-		made_noise.emit("blast" if _held.balls > 1 else "pistol", barrel, 1.0)
+		if _held.item == Outfit.Item.HARPOON_GUN:
+			Harpoon.shoot(get_parent() as Node3D, barrel, look_direction())
+			made_noise.emit("thud", barrel, 1.5)
+			made_noise.emit("swing", barrel, 1.7)
+		else:
+			Burst.smoke(get_parent(), barrel, look_direction(), 0.24 if _held.balls > 1 else 0.16)
+			made_noise.emit("blast" if _held.balls > 1 else "pistol", barrel, 1.0)
 	_shots = shots
+
+
+## What they're carrying is in front of their chest.
+func _show_load() -> void:
+	_load.visible = carrying != null
+	if carrying:
+		_load.mesh = Wares.mesh(carrying)
+		_load.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, CaptainMoves.LOAD_AT, -0.26 - Wares.size_of(carrying).z * 0.5))
 
 
 ## Lights up whatever they're near.

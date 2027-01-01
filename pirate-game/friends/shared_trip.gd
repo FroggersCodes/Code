@@ -17,6 +17,8 @@ var is_yours := false
 var is_inside := false
 var number := 0
 var delve: Delve
+## How much gold is left in there, from 0 to 1.
+var left_over := 1.0
 
 var _party: Party
 var _dungeon: Dungeon
@@ -81,6 +83,7 @@ func open(which: Delve, with_number: int) -> void:
 	is_inside = false
 	delve = which
 	number = with_number
+	left_over = _dungeon.left_over
 	_looks_like = _dungeon.fingerprint()
 	tell()
 
@@ -114,7 +117,7 @@ func come_out() -> void:
 func tell(id := 0) -> void:
 	if not is_yours:
 		return
-	var about := [_party.delves.find(delve), number, _looks_like, is_inside]
+	var about := [_party.delves.find(delve), number, _looks_like, is_inside, left_over]
 	if id != 0:
 		_leads.rpc_id.callv([id] + about)
 	elif Party.together:
@@ -168,9 +171,9 @@ func _sender() -> Mate:
 ## If two of you open a door at the same moment, it's the trip of whoever went in first, or else of whoever joined
 ## the game first.
 @rpc("any_peer", "call_remote", "reliable")
-func _leads(which: int, with_number: int, looks_like: int, inside: bool) -> void:
+func _leads(which: int, with_number: int, looks_like: int, inside: bool, gold_left: float) -> void:
 	var mate := _sender()
-	if not mate or which < 0 or which >= _party.delves.size():
+	if not mate or which < 0 or which >= _party.delves.size() or not is_finite(gold_left):
 		return
 	if is_on() and mate != leader:
 		if is_inside and not inside or is_inside == inside and leaders_seat() < mate.seat:
@@ -181,6 +184,7 @@ func _leads(which: int, with_number: int, looks_like: int, inside: bool) -> void
 	leader = mate
 	delve = _party.delves[which]
 	number = with_number
+	left_over = clampf(gold_left, 0.0, 1.0)
 	_looks_like = looks_like
 	is_inside = inside
 	if is_news:

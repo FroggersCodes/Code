@@ -139,13 +139,13 @@ func _on_opened(treasure: Treasure) -> void:
 	var threat := Threat.of(treasure.scroll.level)
 	var chest := Prize.chest(randi_range(threat.gold_min, threat.gold_max), threat.level)
 	chest.is_shared = Party.together
-	porter.leave(chest, treasure.resting_place()).wait(Treasure.PACKED)
+	porter.leave(chest, treasure.resting_place(), false, false, Treasure.PACKED)
 	var side := ASIDE
 	for good in threat.goods:
 		if good.kind == Good.Kind.TREASURE:
 			var prize := Prize.make(good)
 			prize.is_shared = Party.together
-			porter.leave(prize, treasure.resting_place(side)).wait(Treasure.PACKED * 0.5)
+			porter.leave(prize, treasure.resting_place(side), false, false, Treasure.PACKED * 0.5)
 			side *= -1.0
 	_hud.say("Buried treasure! %s %s, worth %d gold" % ["An" if chest.good.rank == 4 else "A", chest.describe(), chest.worth], Hud.GOLD, 5.0)
 

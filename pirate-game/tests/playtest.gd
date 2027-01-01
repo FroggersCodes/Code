@@ -288,7 +288,7 @@ func gear() -> void:
 	_check(captain.in_hand.title == "Cutlass", "you can't choose a pistol you don't have")
 	await _choose(7)
 	_check(captain.in_hand == null and not hands.visible, "you can put everything away")
-	_check(main.item_wheel._things.size() == 7 and main.fighter.everything.size() == 16, "the wheel keeps quiet about what the bosses carry")
+	_check(main.item_wheel._things.size() == 7 and main.fighter.everything.size() == 17, "the wheel keeps quiet about what the bosses carry")
 	_check(Engine.time_scale == 1.0, "time goes back to normal")
 
 	captain.gold = 900

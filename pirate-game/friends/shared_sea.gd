@@ -4,6 +4,8 @@ extends Node
 ## merchants and the weather, and the others follow along. Cannonballs fly on everybody's screen, but
 ## only one computer decides what each of them hits.
 
+signal wreck_emptied(wreck: SunkenWreck, by_you: bool) # somebody's got the drowned chest
+
 const SKELETONS := 10 # ships go by numbers: 0 to 3 are captains', and these are where the others start
 const MERCHANTS := 20
 const NOBODY := -1
@@ -23,6 +25,7 @@ var _battle: Battle
 var _flotsam: Flotsam
 var _weather: Weather
 var _ocean: Ocean
+var _drowned: DrownedShips
 var _tracks: Dictionary[int, Track] = {}
 var _met: Dictionary[int, bool] = {} # the ships you've heard about since you joined
 var _knows_sky := false
@@ -31,7 +34,7 @@ var _beat := 0
 var _next_sky := 0.0
 
 
-func set_up(party: Party, skeletons: SkeletonFleet, merchants: Merchants, battle: Battle, flotsam: Flotsam, weather: Weather, ocean: Ocean) -> void:
+func set_up(party: Party, skeletons: SkeletonFleet, merchants: Merchants, battle: Battle, flotsam: Flotsam, weather: Weather, ocean: Ocean, drowned: DrownedShips) -> void:
 	_party = party
 	_skeletons = skeletons
 	_merchants = merchants
@@ -39,6 +42,10 @@ func set_up(party: Party, skeletons: SkeletonFleet, merchants: Merchants, battle
 	_flotsam = flotsam
 	_weather = weather
 	_ocean = ocean
+	_drowned = drowned
+	drowned.rose.connect(func(wreck: SunkenWreck) -> void:
+		if _party.state == Party.State.HOSTING:
+			_rose.rpc(wreck.number, wreck.position, wreck.heading, wreck.age, false))
 	battle.decides = _decides
 	battle.launched.connect(_on_launched)
 	flotsam.stocked.connect(_on_stocked)
@@ -80,6 +87,8 @@ func _all() -> Array[Ship]:
 func hand_over() -> void:
 	_battle.clear()
 	_flotsam.clear()
+	_drowned.clear()
+	_drowned.is_up_to_you = false
 	_knows_sky = false
 	_tracks.clear()
 	_met.clear()
@@ -90,6 +99,7 @@ func hand_over() -> void:
 ## You're alone again, so it all carries on from where it is.
 func take_over() -> void:
 	_tracks.clear()
+	_drowned.is_up_to_you = true
 	for ship in _all():
 		ship.is_copy = false
 
@@ -108,6 +118,8 @@ func forget(lost: Ship) -> void:
 ## Tells someone who has just joined what they've missed.
 func catch_up(id: int) -> void:
 	_tell_sky(id)
+	for wreck in _drowned.wrecks:
+		_rose.rpc_id(id, wreck.number, wreck.position, wreck.heading, wreck.age, wreck.is_emptied)
 	for item in _flotsam.loot:
 		if item.id != "" and _flotsam.kind_of(item) >= 0:
 			_float.rpc_id(id, item.id, _flotsam.kind_of(item), Vector2(item.position.x, item.position.z))
@@ -247,6 +259,50 @@ func _speaks_for(number: int) -> bool:
 		return id == Party.HOST
 	var mate := _party.mate_of(id)
 	return mate != null and mate.seat == number
+
+
+# --- Ships that come back up ----------------------------------------------------------
+
+@rpc("authority", "call_remote", "reliable")
+func _rose(number: int, where: Vector3, heading: float, age: float, is_emptied: bool) -> void:
+	if not where.is_finite() or not is_finite(heading) or not is_finite(age) or _drowned.find(number):
+		return
+	var wreck := _drowned.rise(number, where, heading, clampf(age, 0.0, SunkenWreck.RISING + SunkenWreck.STAYS + SunkenWreck.SINKING))
+	if is_emptied:
+		wreck.empty()
+
+
+## You want the chest. There's only one, so the host decides.
+func empty_wreck(wreck: SunkenWreck) -> void:
+	if _party.runs_the_sea():
+		_let_have(wreck, _party.seat)
+	else:
+		_wants.rpc_id(Party.HOST, wreck.number)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _wants(number: int) -> void:
+	var mate := _party.mate_of(multiplayer.get_remote_sender_id())
+	var wreck := _drowned.find(number)
+	if mate and wreck and _party.runs_the_sea():
+		_let_have(wreck, mate.seat)
+
+
+func _let_have(wreck: SunkenWreck, seat: int) -> void:
+	if wreck.is_emptied:
+		return
+	if Party.together:
+		_emptied.rpc(wreck.number, seat)
+	wreck.empty()
+	wreck_emptied.emit(wreck, seat == _party.seat)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _emptied(number: int, seat: int) -> void:
+	var wreck := _drowned.find(number)
+	if wreck and not wreck.is_emptied:
+		wreck.empty()
+		wreck_emptied.emit(wreck, seat == _party.seat)
 
 
 # --- Things that float ----------------------------------------------------------------

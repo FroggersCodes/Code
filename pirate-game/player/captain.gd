@@ -82,12 +82,7 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 		var boss := captain.boss_for(scroll.delve)
 		if boss >= 0 and DungeonPlan.boss_of(scroll.number, scroll.delve.realm) != boss:
 			scroll.move_the_tunnels(boss)
-	for prize in captain.left_behind:
-		if prize.good.kind == Good.Kind.CARGO:
-			captain.cargo[prize.good] = captain.cargo.get(prize.good, 0) + 1
-		else:
-			captain.shelve(prize, true)
-	captain.left_behind.clear()
+	captain.find_room()
 	if captain.nickname == "": # or a name
 		captain.nickname = "%s %s" % [FIRST_NAMES.pick_random(), LAST_NAMES.pick_random()]
 		captain.look = randi() % Person.LOOKS[Person.Kind.CAPTAIN]
@@ -176,6 +171,16 @@ func in_satchel() -> int:
 	for prize in satchel:
 		total += prize.count
 	return total
+
+
+## Puts everything you've left behind on your shelves and in your hold, even if it's a squeeze.
+func find_room() -> void:
+	for prize in left_behind:
+		if prize.good.kind == Good.Kind.CARGO:
+			cargo[prize.good] = cargo.get(prize.good, 0) + 1
+		else:
+			shelve(prize.duplicate() as Prize, true)
+	left_behind.clear()
 
 
 ## Whether there's room for one more.

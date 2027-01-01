@@ -23,9 +23,9 @@ signal chipped(room: int, thing: int, amount: float, where: Vector3) # you've da
 ## Everything lasting that can happen in a room, in the same order on every computer. The first few are things that
 ## anybody can do. The rest is up to whoever's leading.
 const EVENTS: Array[StringName] = [&"urn", &"keg", &"secret", &"opened", &"scooped", &"lit", &"totem", &"listen", &"ring", &"light",
-		&"taken", &"loaded", &"lit_fuse", &"unlocked", &"hoisted",
-		&"begin", &"guards", &"wave", &"breath", &"flare", &"called", &"worse", &"guns", &"swap", &"out", &"solved", &"won"]
-const DEEDS := 15
+		&"taken", &"loaded", &"lit_fuse", &"unlocked", &"hoisted", &"out",
+		&"begin", &"guards", &"wave", &"breath", &"flare", &"called", &"worse", &"guns", &"swap", &"solved", &"won"]
+const DEEDS := 16
 ## These can happen again and again. Everything else only happens once.
 const REPEATS: Array[StringName] = [&"listen", &"ring", &"light", &"flare", &"guns", &"swap", &"out", &"hoisted"]
 const ASK_AGAIN := 0.4 # seconds
