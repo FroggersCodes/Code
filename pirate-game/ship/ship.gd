@@ -59,6 +59,14 @@ const NEWS: Array[Track.Kind] = [Track.Kind.GLIDES, Track.Kind.GLIDES, Track.Kin
 var hull_level := 0
 var sail_level := 0
 var gun_level := 0
+## Which side there's a gangplank on: 1 is the right, -1 is the left, and 0 is neither.
+var plank_side := 0.0
+## True if her ladders are down, so you can come aboard.
+var is_welcoming := false:
+	set(value):
+		is_welcoming = value
+		if is_node_ready():
+			_show_ladders()
 
 var hull := 100.0 # health left
 var torn := 0.0 # holes in the sails
@@ -115,6 +123,7 @@ func _ready() -> void:
 	_fire.visible = false
 	add_child(_fire)
 	if has_shelves:
+		is_welcoming = true
 		shelves = Shelves.new()
 		shelves.name = "Shelves"
 		add_child(shelves)
@@ -432,12 +441,18 @@ func _rebuild() -> void:
 		shelves.fit(type)
 		shelves.show_things(treasure)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
+	_show_ladders()
 	_add_crew()
 	_smoke.position = Vector3(-type.beam * 0.28, type.deck_height + type.stern_deck_height + 0.3, type.length * 0.45)
 	_fire.position = _smoke.position - Vector3.UP * 0.3
 	lantern.position = model.lantern
 	lantern.light_color = Color("5dffb0") if _style() == ShipPaint.Style.HAUNTED else Color("ff7a26") if _style() == ShipPaint.Style.CINDER else Color("ffcf7a")
 	rebuilt.emit()
+
+
+func _show_ladders() -> void:
+	for ladder in model.ladders:
+		ladder.visible = is_welcoming
 
 
 func _style() -> ShipPaint.Style:

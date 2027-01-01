@@ -10,7 +10,7 @@ signal guns_loaded # one side of their ship is ready to fire again
 signal helped # you've got them back on their feet
 
 enum Place { AWAY, WORLD, DUNGEON } # AWAY is when they're in a menu or have just sunk
-enum Doing { NOTHING, STEERING, SWIMMING, DIGGING, BLOCKING, AIMING, RELOADING, LEAPING, LYING }
+enum Doing { NOTHING, STEERING, SWIMMING, DIGGING, BLOCKING, AIMING, RELOADING, LEAPING, LYING, CLIMBING }
 enum Sight { HIDDEN, AFLOAT, SINKING }
 
 ## The numbers in a row about a person. DECK is 0 on foot, or 1 more than the seat of whoever owns the
@@ -126,6 +126,8 @@ static func _doing_now(player: Player) -> Doing:
 		return Doing.LYING
 	if player.mode == Player.Mode.WHEEL:
 		return Doing.STEERING
+	if player.mode == Player.Mode.CLIMB:
+		return Doing.CLIMBING
 	if player.swimming:
 		return Doing.SWIMMING
 	if player.digging:
@@ -304,7 +306,7 @@ func _act(delta: float) -> void:
 	var speed := steps.length()
 	var now := int(_row[Row.HOLDING]) - 1
 	_held = gear[now] if now >= 0 and now < gear.size() else null
-	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING] or carrying != null
+	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING, Doing.CLIMBING] or carrying != null
 	person.holding = Outfit.Item.NONE if hands_full or not _held and doing != Doing.DIGGING else Outfit.Item.SHOVEL if doing == Doing.DIGGING else _held.item
 	_help.enabled = doing == Doing.LYING
 	person.watching = eye() + look_direction() * 12.0
@@ -322,6 +324,7 @@ func _act(delta: float) -> void:
 		Doing.STEERING: person.pose = Person.Pose.STEER
 		Doing.DIGGING: person.pose = Person.Pose.DIG
 		Doing.LEAPING: person.pose = Person.Pose.LEAP
+		Doing.CLIMBING: turned = _hold_ladder()
 		Doing.BLOCKING: person.pose = Person.Pose.BLOCK
 		Doing.AIMING: person.pose = Person.Pose.AIM
 		_:
@@ -343,6 +346,16 @@ func _act(delta: float) -> void:
 	_show_load()
 	person.rotation.y = lerp_angle(person.rotation.y, turned, 1.0 - exp(-12.0 * delta))
 	_carry_torch()
+
+
+## Turns them to face whatever they're climbing. They can look anywhere they like.
+func _hold_ladder() -> float:
+	person.pose = Person.Pose.CLIMB
+	var ladder := Ladder.under(global_position, self)
+	if not ladder:
+		return 0.0
+	person.progress = ladder.to_local(global_position).y - ladder.tall + 0.02
+	return (global_basis.inverse() * ladder.global_basis).orthonormalized().get_euler().y
 
 
 ## Their body turns towards where they're walking, up to a point. Then they walk backwards.
@@ -387,6 +400,8 @@ func _show_load() -> void:
 	if carrying:
 		_load.mesh = Wares.mesh(carrying)
 		_load.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, CaptainMoves.LOAD_AT, -0.26 - Wares.size_of(carrying).z * 0.5))
+		if doing == Doing.CLIMBING: # on their back
+			_load.position = Vector3(0.0, 1.0, 0.2 + Wares.size_of(carrying).z * 0.5)
 
 
 ## Lights up whatever they're near.

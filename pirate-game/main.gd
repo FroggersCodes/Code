@@ -43,6 +43,7 @@ var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _knows_swords := false
+var _knows_the_plank := false
 var _knows_mending := false
 var _knows_shelves := false
 var _page_to_read := -1 # of the journal, as soon as you've got a moment
@@ -72,6 +73,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var graphics: Graphics = $Graphics
 @onready var ship: Ship = $Ship
 @onready var gangplank: Gangplank = $Gangplank
+@onready var murk: Murk = $Murk
 @onready var flotsam: Flotsam = $Flotsam
 @onready var drowned: DrownedShips = $DrownedShips
 @onready var discoveries: Discoveries = $Discoveries
@@ -271,7 +273,7 @@ func _connect_sounds() -> void:
 	porter.lifted.connect(func(_burden: Burden) -> void: sounds.play("pickup", 0.8, 0.8))
 	porter.set_down.connect(func(burden: Burden) -> void: sounds.play_at("splash" if burden.is_afloat else "thud", burden.global_position, 0.7, 0.8))
 	porter.stowed.connect(func(prize: Prize) -> void: sounds.play("pickup" if prize.is_small() else "chop", 0.8, 1.0 if prize.is_small() else 0.6))
-	player.splashed.connect(func() -> void: sounds.play("splash"))
+	player.splashed.connect(_on_splash)
 	player.dug.connect(func() -> void: sounds.play("dig"))
 	player.footstep.connect(_on_footstep)
 	player.bounced.connect(func() -> void: Burst.bubbles(dungeon, dungeon.to_local(player.global_position + Vector3.UP * 0.2), Vector3.UP, 0.35, 8))
@@ -315,11 +317,39 @@ func _on_footstep() -> void:
 		else:
 			sounds.play("step_wood" if dungeon.is_on_wood(feet) else "step_stone")
 		return
+	if player.mode == Player.Mode.CLIMB:
+		sounds.play("step_wood", 0.8, 1.3)
+		return
 	var on_pier := villages().any(func(village: Village) -> bool: return village.is_on_pier(feet, 0.0))
 	if player.is_aboard() or on_pier:
 		sounds.play("step_wood")
 	else:
 		sounds.play("step_water" if ocean.height_at(feet) > feet.y + 0.1 else "step_sand")
+
+
+## The gates in a ship's rail are open when there's a gangplank there or somebody's on the ladder.
+func _open_gates(delta: float) -> void:
+	var used: Array[Ladder] = [player.ladder if player.mode == Player.Mode.CLIMB else null]
+	for mate in party.mates:
+		if mate.doing == Mate.Doing.CLIMBING:
+			used.append(Ladder.under(mate.global_position, self))
+	for vessel in player.vessels:
+		var ladders := vessel.model.ladders
+		vessel.model.open_up(vessel.plank_side < 0.0 or ladders[0] in used, vessel.plank_side > 0.0 or ladders[1] in used, delta)
+
+
+## You've hit the water. From high up you make a proper hole in it.
+func _on_splash(speed: float) -> void:
+	var hard := clampf(speed / 9.0, 0.25, 1.1)
+	sounds.play("splash", lerpf(0.5, 1.1, hard), lerpf(1.25, 0.85, hard))
+	if dungeon.is_on:
+		return
+	var feet := player.global_position
+	Burst.splash(self, Vector3(feet.x, ocean.height_at(feet), feet.z), 0.5 * hard)
+	if hard > 0.6:
+		var ahead := (player.look_direction() * Vector3(1, 0, 1)).normalized()
+		for side: float in [-0.5, 0.0, 0.5]: # they come up past your face
+			Burst.bubbles(self, feet + Vector3.UP * 0.3 + ahead.rotated(Vector3.UP, side) * 1.5, Vector3.UP, 0.7, 30, 0.22)
 
 
 func villages() -> Array[Village]:
@@ -390,6 +420,7 @@ func _process(delta: float) -> void:
 	ship.float_on(ocean, delta)
 	party.move_ships(ocean, delta)
 	player.vessels = captains_ships()
+	_open_gates(delta)
 
 	# They only chase ships that somebody's on, and merchants while there's somebody to see it.
 	var eyes := PackedVector3Array([get_viewport().get_camera_3d().global_position]) + party.eyes()
@@ -482,6 +513,7 @@ func _process(delta: float) -> void:
 	ocean.follow(eye)
 	ocean.show_ships(ships, eye)
 	ocean.show_rocks(world.rocks, eye)
+	murk.look_from(get_viewport().get_camera_3d(), ocean)
 	grass.follow(eye, world.nearest_island(eye))
 
 
@@ -615,7 +647,7 @@ func spawn_at(village: Village) -> void:
 	if not captain.has_journal:
 		_page_to_read = 0
 		_read_in = 0.5
-	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map, J for the journal.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nThe map seller in the village knows where treasure is buried.", 16.0)
+	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map, J for the journal.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nYour ship's at the end of the gangplank. The map seller in the village knows where treasure is buried.", 16.0)
 
 
 ## Straight onto a friend's ship. Yours waits for you in its berth.
@@ -655,7 +687,7 @@ func _free_berth(village: Village) -> int:
 	return 0
 
 
-## Puts you on the pier next to a ship.
+## Puts you on the pier next to a ship, when the game begins.
 func _step_ashore(vessel: Ship, village: Village, berth: int) -> void:
 	player.go_ashore(village.arrival(vessel.type, berth), rad_to_deg(village.island.global_rotation.y))
 
@@ -731,8 +763,10 @@ func _connect_friends() -> void:
 		if is_on(vessel):
 			_behind_curtain(func() -> void:
 				if is_on(vessel):
-					_step_ashore(vessel, village, berth)
-					hud.say("Welcome to %s." % village.island.display_name, Hud.GOLD, 3.0)))
+					if player.mode == Player.Mode.WHEEL:
+						player.leave_wheel()
+					sounds.play("bell")
+					_say_youre_in(village, berth)))
 
 
 # --- The story ------------------------------------------------------------------------
@@ -1645,12 +1679,10 @@ func _deck_action() -> String:
 	if not porter.yours and vessel == ship and _is_by_the_stores(feet) and captain.shelves.any(_is_strongbox) and moored_at:
 		_action = _take_strongbox
 		return "Take Captain Bell's strongbox off the shelf"
-	if vessel.moored_at and feet.distance_to(vessel.gangway()) < 2.4:
-		_action = _step_ashore.bind(vessel, vessel.moored_at, vessel.berth)
-		if vessel.berth < Village.PIER_BERTHS:
-			return "Go ashore"
-		_action = _behind_curtain.bind(_action)
-		return "Row ashore"
+	var ladder := _ladder_over_the_side(vessel, feet)
+	if ladder:
+		_action = player.take_hold.bind(ladder, true)
+		return "Climb down the ladder"
 	if porter.yours:
 		return _put_down_action()
 	var burden := porter.on_deck()
@@ -1658,6 +1690,15 @@ func _deck_action() -> String:
 		_action = porter.reach_for.bind(burden)
 		return "Pick up the %s" % burden.prize.describe()
 	return ""
+
+
+## The ladder you're next to on deck, if you're looking out over the side and there isn't a gangplank there.
+func _ladder_over_the_side(vessel: Ship, feet: Vector3) -> Ladder:
+	for ladder in vessel.model.ladders:
+		var out := ladder.global_basis.z
+		if ladder.is_in_use() and World.flat_distance(feet, ladder.position + ladder.basis * ladder.landing) < 0.8 and player.look_direction().dot(out) > 0.35:
+			return ladder
+	return null
 
 
 func _take_strongbox() -> void:
@@ -1679,32 +1720,18 @@ func _put_down_action() -> String:
 	return "Put down the %s" % porter.yours.prize.describe()
 
 
-## What there is to do with the ships that are close to you on foot.
-func _ship_action() -> String:
-	var best: Ship = null
-	var best_score := INF
+## Ladders that you can get hold of from the bottom.
+func _ladder_action() -> String:
+	var feet := player.global_position
+	var ladder := Ladder.nearest(feet, self)
+	if ladder:
+		_action = player.take_hold.bind(ladder)
+		var friend := party.owner_of(ladder.vessel) if ladder.vessel else null
+		return "Climb the ladder" if not ladder.vessel else "Climb aboard %s's ship" % friend.called if friend else "Climb aboard"
 	for vessel in captains_ships():
-		var score := INF
-		if player.swimming:
-			if vessel.distance_to(player.position) < vessel.type.beam * 0.5 + 3.5:
-				score = vessel.distance_to(player.position)
-		elif vessel.moored_at and player.global_position.distance_to(vessel.moored_at.arrival(vessel.type, vessel.berth)) < 3.2:
-			# Several could be tied up here, so it's the one you're facing.
-			score = -player.look_direction().dot((vessel.position - player.global_position).normalized())
-		if score < best_score:
-			best_score = score
-			best = vessel
-	if not best:
-		return ""
-	if player.swimming:
-		_action = func() -> void: player.board(best.to_local(player.position), best)
-		return "Climb aboard"
-	_action = func() -> void: player.board(best.gangway(), best)
-	var whose := "your ship" if best == ship else "%s's ship" % party.owner_of(best).called
-	if best.berth < Village.PIER_BERTHS:
-		return "Board %s" % whose
-	_action = _behind_curtain.bind(_action)
-	return "Row out to %s" % whose
+		if player.swimming and vessel.hull > 0.0 and vessel.distance_to(feet) < vessel.type.beam * 0.5 + 1.2:
+			_hint("There's a ladder halfway along each side of the ship.")
+	return ""
 
 
 func _foot_action() -> String:
@@ -1712,14 +1739,9 @@ func _foot_action() -> String:
 	if spot and spot.is_urgent:
 		_spot = spot
 		return spot.prompt
-	var text := _ship_action()
+	var text := _ladder_action()
 	if text != "":
 		return text
-	if player.swimming:
-		for village in villages():
-			if village.is_on_pier(player.position, 2.5):
-				_action = func() -> void: player.go_ashore(village.nearest_deck(player.position), player.yaw)
-				return "Climb onto the pier"
 	if not spot:
 		return _put_down_action() if porter.yours else ""
 	_spot = spot
@@ -1746,6 +1768,15 @@ func _nearest_spot() -> Spot:
 	return best
 
 
+func _say_youre_in(village: Village, berth: int) -> void:
+	hud.say("Welcome to %s." % village.island.display_name, Hud.GOLD, 3.0)
+	if berth >= Village.PIER_BERTHS:
+		hud.explain("The pier's full, so you're at anchor.\nClimb down the ladder and swim across. There are ladders on the pier too.", 9.0)
+	elif not _knows_the_plank:
+		_knows_the_plank = true
+		hud.explain("The gangplank's out. It's halfway along the side of the ship.", 7.0)
+
+
 ## Ties up your ship, whoever's at the wheel.
 func _moor(village: Village) -> void:
 	party.orders.say_mooring(village, _free_berth(village))
@@ -1756,10 +1787,11 @@ func _moor(village: Village) -> void:
 	_behind_curtain(func() -> void:
 		_tie_up(village)
 		sounds.play("bell")
-		_step_ashore(ship, village, ship.berth)
+		if player.mode == Player.Mode.WHEEL:
+			player.leave_wheel()
 		if not Party.together:
 			flotsam.clear()
-		hud.say("Welcome to %s. Your ship is being patched up." % village.island.display_name, Hud.GOLD, 3.0))
+		_say_youre_in(village, ship.berth))
 
 
 # --- Menus ----------------------------------------------------------------------------

@@ -92,6 +92,7 @@ func _add_quay() -> void:
 	_solid_floor(Vector3(0.0, -0.15, -0.9), Vector3(4.2, 0.3, 1.9))
 	_model.place = Transform3D.IDENTITY
 	for side: float in [-1.0, 1.0]:
+		_ladder(Vector3(side * 9.75, QUAY, front), Vector3.BACK, DARK_WOOD)
 		for i in 2:
 			_model.place = Transform3D(Basis.IDENTITY, Vector3(side * (6.5 + i * 6.5), QUAY, front - 1.7))
 			Buildings.cannon(_model)

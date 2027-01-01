@@ -37,6 +37,7 @@ const LOAD_TOP := 0.33 # how far below your eyes the top of something you carry 
 const LOAD_AWAY := 0.84 # and how far in front of them its middle is
 const SLEEVE := Color("d8ccb2")
 ## Your arms come from down here, off the bottom of the screen. The right one moves about in a swing.
+const ON_A_RUNG: Array[ArrayMesh] = [preload("res://people/hands/left_pole.res"), preload("res://people/hands/shovel.res")]
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
 const AIMING_ELBOW := Vector3(0.55, -0.56, -0.36) # out to the side, or your sleeve would be too close to see
 const RAMMING_ELBOW := Vector3(-0.62, -0.72, -0.3) # further out, so your sleeve doesn't hide what's coming
@@ -84,6 +85,11 @@ var _load: Good # something big that you've got in both arms
 var _lifted := 0.0 # 1 when you've got it all the way up
 var _keep_dry := 0.0 # 1 when you're holding it up out of the water
 var _load_size := Vector3.ONE
+
+var _ladder: Ladder # the one you're climbing
+var _climbed := 0.0 # how high your feet are on it
+var _let_up := 0.0 # 1 when you've climbed over the top and don't need your hands any more
+var _holding_on := 0.0 # 1 when both hands are on it
 
 var _hand := Node3D.new()
 var _model := MeshInstance3D.new()
@@ -208,6 +214,13 @@ func carry(good: Good) -> void:
 		_load_size = Wares.size_of(good)
 
 
+## Puts your hands on a ladder, or takes them off it if it's null. `over` is how far you've got with climbing over the top.
+func climb(ladder: Ladder, height: float, over: float) -> void:
+	_ladder = ladder
+	_climbed = height
+	_let_up = over
+
+
 func flinch(from_side: float) -> void:
 	_jolt = Vector3(-0.05 * from_side, -0.05, 0.05)
 
@@ -229,11 +242,14 @@ func has_torch() -> bool:
 func update(look: Vector2, stride: float, speed: float, show_them: bool, delta: float) -> void:
 	_time += delta
 	_since_swing += delta
+	if _shown == Item.NONE and (_ladder or _holding_on > 0.0):
+		_climb_on(delta)
+		return
 	if _shown == Item.NONE and (_load or _lifted > 0.0):
 		_carry_on(look, stride, speed, delta)
 		return
 	_hand.show()
-	var wanted := holding if show_them and not _load else Item.NONE
+	var wanted := holding if show_them and not _load and not _ladder else Item.NONE
 	if is_digging and show_them:
 		wanted = Item.SHOVEL
 	if wanted != _shown:
@@ -263,6 +279,54 @@ func update(look: Vector2, stride: float, speed: float, show_them: bool, delta: 
 	_update_trail(delta)
 
 
+## One hand after the other, from rung to rung. Past the top one there's a post on each side to hold.
+func _climb_on(delta: float) -> void:
+	var is_busy := _ladder != null and _let_up < 0.45
+	_holding_on = move_toward(_holding_on, float(is_busy), delta * 5.0)
+	visible = _holding_on > 0.0
+	_lifted = 0.0 # whatever you were carrying is over your shoulder
+	_raised = 0.0
+	_update_torch()
+	for part: Node3D in [_hand, _rod, _dirt, _load_model]:
+		part.hide()
+	if _ladder:
+		var to_eye: Transform3D = get_parent().global_transform.affine_inverse() * _ladder.global_transform
+		var top := _ladder.tall - 0.02
+		for side in 2:
+			var way := -1.0 if side == 0 else 1.0
+			var high := Ladder.hold(_climbed - top, 1 - side, 2.02)
+			var on_post := smoothstep(0.0, 0.3, high)
+			var moving := absf(fposmod((_climbed - top + 2.02 + (1 - side) * Ladder.RUNG) / (Ladder.RUNG * 2.0), 1.0) - 0.2) / 0.2
+			var spot := Vector3(way * 0.15, high, 0.07 * maxf(1.0 - moving * moving, 0.0))
+			spot = spot.lerp(Vector3(way * Ladder.POSTS.x, minf(high, Ladder.POST_HIGH - 0.1), Ladder.POSTS.z), on_post)
+			var along := Vector3(-way, 0.0, 0.0).slerp(Vector3.UP, on_post * 0.98 + 0.01)
+			var grip := _reach(to_eye * (spot + Vector3.UP * top), to_eye.basis.orthonormalized() * along, ELBOWS[side])
+			if side == 0:
+				_left_pose = grip
+			else:
+				_pose = grip
+	var low := (1.0 - _holding_on) * (1.0 - _holding_on)
+	for side in 2:
+		_bones[side].show()
+		_arms[side].show()
+		_fists[side].mesh = ON_A_RUNG[side]
+	_elbow = ELBOWS[1]
+	_ram = 0.0
+	var poses: Array[Transform3D] = [_left_pose, _pose]
+	_left_pose.origin += Vector3(-0.08, -0.6, 0.1) * low
+	_pose.origin += Vector3(0.08, -0.6, 0.1) * low
+	for side in 2:
+		if (_pose if side == 1 else _left_pose).origin.z > -0.16: # you've climbed past it
+			_bones[side].hide()
+			_arms[side].hide()
+		_place_arm(side)
+	_left_pose = poses[0]
+	_pose = poses[1]
+	_steady = _pose
+	_trail.clear()
+	(_streak.mesh as ImmediateMesh).clear_surfaces()
+
+
 ## Both arms round something big.
 func _carry_on(look: Vector2, stride: float, speed: float, delta: float) -> void:
 	_lifted = move_toward(_lifted, 1.0 if _load else 0.0, delta * (3.4 if _load else 6.0))
@@ -270,6 +334,7 @@ func _carry_on(look: Vector2, stride: float, speed: float, delta: float) -> void
 	_update_torch()
 	for part: Node3D in [_hand, _rod, _dirt]:
 		part.hide()
+	_load_model.visible = _load != null
 	for side in 2:
 		_bones[side].show()
 		_arms[side].show()

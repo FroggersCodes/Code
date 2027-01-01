@@ -56,6 +56,25 @@ static func swim(figure: Figure, speed: float, time: float) -> void:
 		figure.reach(side > 0.0, tread.lerp(pull, on), Vector3(1.0, -0.3, 0.5))
 
 
+## Hands and feet on a ladder in front of them. `height` is how far their feet are above the top rung.
+static func climb(figure: Figure, height: float) -> void:
+	figure.bend(Joint.HIPS, 0.06)
+	figure.bend(Joint.CHEST, 0.04)
+	for side: float in [-1.0, 1.0]:
+		var odd := 0 if side > 0.0 else 1
+		var leg := Joint.LEG_R if side > 0.0 else Joint.LEG_L
+		# Each foot goes up just after the hand on the other side.
+		var lift := clampf((Ladder.hold(height, 1 - odd, 0.5) - height + 0.1) / 0.6, 0.0, 1.0)
+		figure.bend(leg, lerpf(0.3, 1.35, lift), 0.0, 0.08 * side)
+		figure.bend(leg + 1, -lerpf(0.5, 1.75, lift))
+		var high := Ladder.hold(height, odd, 2.0) - height
+		if height + high > 0.1: # past the top rung, so they're holding the posts
+			figure.reach(side > 0.0, Vector3(0.4 * side, clampf(high, 0.9, 1.75), -0.42), Vector3(1.0, -0.6, 0.3))
+		else:
+			figure.reach(side > 0.0, Vector3(0.15 * side, high, -0.33), Vector3(1.0, -0.6, 0.3))
+	figure.flatten_feet()
+
+
 static func leap(figure: Figure) -> void:
 	figure.bend(Joint.HIPS, -0.12)
 	figure.bend(Joint.CHEST, -0.1)

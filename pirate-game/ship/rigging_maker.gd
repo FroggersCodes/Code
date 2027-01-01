@@ -79,12 +79,12 @@ func _add_mast(i: int, lowest: float) -> void:
 		var higher := Vector3(0.0, top.y - 0.9, yard_z)
 		_add_square_sail(higher, Vector2(_type.beam * 1.15, _type.beam * 1.45), cloth * 0.38, top, false)
 		_add_yard(higher + Vector3.UP * 0.06, _type.beam * 0.65, top + upper - Vector3.UP * 0.1, t)
-	_add_shrouds(t, nest, thick)
+	_add_shrouds(i, t, nest, thick)
 	if is_broken:
 		return
 	var rope := _details.use(Surface.ROPE, Buildings.ROPE.darkened(0.25))
 	for side: float in [-1.0, 1.0]:
-		var back := maxf(t - 0.24, 0.02)
+		var back := _clear_of_gate(maxf(t - 0.24, 0.02))
 		rope.spar(_shape.side(back, _shape.rail_y(back, back < ShipShape.STERN_DECK)) * Vector3(side, 1, 1), top + upper - Vector3.UP * 0.35, 0.018, 0.016, 5)
 	if i < _type.masts - 1:
 		rope.spar(top + upper - Vector3.UP * 0.4, _shape.mast_foot(i + 1) + Vector3.UP * _shape.mast_high(i + 1) * 0.62, 0.02, 0.02, 5)
@@ -102,7 +102,7 @@ func _add_yard(middle: Vector3, reach: float, held_from: Vector3, t: float) -> v
 		var end := middle + Vector3(side * reach * 0.94, 0.0, 0.0)
 		_details.use(Surface.ROPE, Buildings.ROPE.darkened(0.25))
 		_details.spar(end, held_from, 0.014, 0.014, 4)
-		var back := maxf(t - 0.3, 0.02)
+		var back := _clear_of_gate(maxf(t - 0.3, 0.02))
 		_details.spar(end, _shape.side(back, _shape.rail_y(back, back < ShipShape.STERN_DECK)) * Vector3(side, 1, 1), 0.013, 0.013, 4)
 		# The rope sailors stand on while they roll up the sail.
 		var step := PackedVector3Array()
@@ -112,15 +112,28 @@ func _add_yard(middle: Vector3, reach: float, held_from: Vector3, t: float) -> v
 		_details.tube(step, HullMaker._same(0.012, 7), 4)
 
 
-## Ropes from the sides of the ship up to the crow's nest, with rungs so you can climb them.
-func _add_shrouds(t: float, nest: Vector3, thick: float) -> void:
-	const COUNT := 4
+## Nobody wants a rope across the way aboard.
+func _clear_of_gate(t: float) -> float:
+	var gate := _shape.gate_ends()
+	return gate.x - 0.25 / _type.length if t > gate.x - 0.02 and t < gate.y + 0.02 else t
+
+
+## Ropes from the sides of the ship up to the crow's nest, with rungs so you can climb them. The first mast's are
+## between the back deck and the way aboard.
+func _add_shrouds(mast: int, t: float, nest: Vector3, thick: float) -> void:
+	var count := 4
 	var gap := 0.42 / _type.length
+	var first := t - 0.012
+	if mast == 0:
+		var room := _shape.gate_ends().x - ShipShape.STERN_DECK - 0.3 / _type.length
+		count = clampi(floori(room / gap) + 1, 3, 4)
+		gap = minf(gap, room / count)
+		first = _shape.gate_ends().x - 0.15 / _type.length - (room - (count - 1) * gap) * 0.5
 	for side: float in [-1.0, 1.0]:
 		var feet := PackedVector3Array()
 		var heads := PackedVector3Array()
-		for i in COUNT:
-			var at := t - 0.012 - i * gap
+		for i in count:
+			var at := first - i * gap
 			var rail := _shape.rail_y(at) + 0.16
 			var out := _shape.out(at, rail)
 			var foot := (_shape.side(at, rail) + out * 0.2) * Vector3(side, 1, 1)
@@ -135,17 +148,17 @@ func _add_shrouds(t: float, nest: Vector3, thick: float) -> void:
 			_details.place = Transform3D.IDENTITY
 			var strap := (_shape.side(at, _shape.deck_y(at) - 0.55) + out * 0.03) * Vector3(side, 1, 1)
 			_details.use(Surface.IRON, HullMaker.IRON).spar(foot - Vector3.UP * 0.2, strap, 0.016, 0.016, 4)
-		var middle := t - 0.012 - (COUNT - 1) * 0.5 * gap
+		var middle := first - (count - 1) * 0.5 * gap
 		var shelf := _shape.side(middle, _shape.deck_y(middle) + 0.62)
 		var facing := _shape.out(middle, _shape.deck_y(middle))
 		_solid.place = Transform3D(Basis(Vector3.UP, atan2(facing.x * side, facing.z)), shelf * Vector3(side, 1, 1))
-		_solid.use(Surface.WOOD, _paint.dark).box(Vector3(0.0, 0.0, 0.1), Vector3(0.42 * COUNT + 0.2, 0.07, 0.26))
+		_solid.use(Surface.WOOD, _paint.dark).box(Vector3(0.0, 0.0, 0.1), Vector3(gap * _type.length * (count - 1) + 0.24, 0.07, 0.26))
 		_solid.place = Transform3D.IDENTITY
 		var climb := nest.y - feet[0].y
 		_details.use(Surface.ROPE, Buildings.ROPE.darkened(0.15))
 		for i in int((climb - 0.7) / 0.38):
 			var up := (0.32 + i * 0.38) / climb
-			_details.spar(feet[0].lerp(heads[0], up), feet[COUNT - 1].lerp(heads[COUNT - 1], up), 0.0095, 0.0095, 4)
+			_details.spar(feet[0].lerp(heads[0], up), feet[count - 1].lerp(heads[count - 1], up), 0.0095, 0.0095, 4)
 
 
 ## The pole at the front, the ropes to it, and the three-cornered sails between them.

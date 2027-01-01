@@ -8,7 +8,7 @@ signal struck # their hammer came down
 
 const Kind := Outfit.Kind
 const Item := Outfit.Item
-enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE, CARRY }
+enum Pose { STAND, WALK, HAMMER, STEER, HAUL, WAVE, CHEER, SIT, RISE, GUARD, SWING, AIM, RELOAD, REEL, BLOCK, DIG, SWIM, LEAP, LIE, CARRY, CLIMB }
 
 const Joint := Figure.Joint
 const WHEEL := Vector3(0.49, 0.92, -0.5) # its radius, how high it is, and where
@@ -33,7 +33,7 @@ var is_watching := false
 var is_talking := false
 
 # These are for fighting, and FightMoves explains them.
-var progress := 0.0 # how far through a swing or a climb they are
+var progress := 0.0 # how far through a swing they are, or how far up a ladder
 var which_swing := 0
 var way := Vector2(0.0, 1.0) # where they're stepping while on guard, as right and forwards
 var aim_up := 0.0 # radians
@@ -236,6 +236,9 @@ func _animate(delta: float) -> void:
 		Pose.DIG: CaptainMoves.dig(figure, _time)
 		Pose.SWIM: CaptainMoves.swim(figure, pace, _time)
 		Pose.LEAP: CaptainMoves.leap(figure)
+		Pose.CLIMB:
+			CaptainMoves.climb(figure, progress)
+			quickness = 22.0
 		Pose.CARRY:
 			if absf(pace) > 0.4:
 				_walk(delta)

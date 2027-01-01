@@ -121,6 +121,9 @@ func _add_hut(spot: Vector2, look: int) -> void:
 		_model.box(Vector3(x, 1.05, front + 0.05), Vector3(0.12, 2.1, 0.14))
 	_model.box(Vector3(0.0, 2.12, front + 0.05), Vector3(1.4, 0.12, 0.16))
 	Buildings.cloth(_model, Vector3(-0.54, 2.04, front + 0.1), Vector3(0.62, 0.0, 0.0), Vector3(0.0, -1.85, 0.0), paint, 0.09)
+	var place := _model.place
+	_ladder(Vector3(spot.x + side * edge, PIER_HEIGHT, spot.y + 1.9), Vector3.RIGHT * side, WOOD)
+	_model.place = place
 	_path(PackedVector3Array([Vector3(0, 0, spot.y), _hut_front(spot)]), 0.0)
 	doors.append(_hut_front(spot) + Vector3.UP * PIER_HEIGHT)
 	door_ways.append(Vector3(-side, 0.0, 0.0))

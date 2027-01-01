@@ -17,6 +17,7 @@ var _half_details := MeshMaker.new(9)
 var _ports: Array[Vector2] = [] # where along the ship each gunport starts and ends
 var _haunted := false
 var _has_shelves := false
+var _gate := Vector2.ZERO # where the way aboard starts and ends
 
 
 func _init(shape: ShipShape, paint: ShipPaint, guns: int, has_shelves := false) -> void:
@@ -25,6 +26,7 @@ func _init(shape: ShipShape, paint: ShipPaint, guns: int, has_shelves := false) 
 	_paint = paint
 	_haunted = paint.is_haunted()
 	_has_shelves = has_shelves
+	_gate = shape.gate_ends()
 	for t in shape.guns(guns):
 		var reach := 0.3 * shape.gun_size() / _type.length
 		_ports.append(Vector2(t - reach, t + reach))
@@ -40,6 +42,7 @@ func _init(shape: ShipShape, paint: ShipPaint, guns: int, has_shelves := false) 
 		solid.stamp(_half, mirror)
 		details.stamp(_half_details, mirror)
 	_add_decks()
+	_add_way_aboard()
 	_add_step()
 	_add_stern()
 	_add_bow()
@@ -65,6 +68,8 @@ func _add_sides() -> void:
 		var count := 4 if _type.masts < 3 else 6
 		for i in count:
 			var t := lerpf(0.2, 0.78, i / (count - 1.0))
+			if absf(t - _shape.gate()) * _type.length < 0.66:
+				continue # the ladder's there
 			_half.place = _on_side(t, _shape.deck_y(t) * 0.6)
 			_paint.on_trim(_half).box(Vector3(0.0, 0.0, 0.0), Vector3(0.66, 0.6, 0.07))
 			if _haunted and i % 2 == 0:
@@ -81,9 +86,9 @@ func _add_sides() -> void:
 		_half_details.place = Transform3D.IDENTITY
 
 
-## The wall round the main deck, with gaps for the cannons.
+## The wall round the main deck, with gaps for the cannons and for coming aboard.
 func _add_bulwark() -> void:
-	var edges := PackedFloat32Array([ShipShape.STERN_DECK])
+	var edges := PackedFloat32Array([ShipShape.STERN_DECK, _gate.x, _gate.y])
 	for port in _ports:
 		edges.append_array([port.x, port.y])
 	edges.append(1.0)
@@ -95,38 +100,42 @@ func _add_bulwark() -> void:
 			if t > edges[i] + 0.004 and t < edges[i + 1] - 0.004:
 				span.append(t)
 		span.append(edges[i + 1])
-		var is_port := i % 2 == 1
-		var top := func(t: float) -> float: return _shape.deck_y(t) + (_sill() if is_port else ShipShape.RAIL_HEIGHT - 0.03)
+		var is_gap := i % 2 == 1
+		var is_port := is_gap and i > 1
+		var sill := _sill() if is_port else 0.03
+		var top := func(t: float) -> float: return _shape.deck_y(t) + (sill if is_gap else ShipShape.RAIL_HEIGHT - 0.03)
 		_paint.on_hull(_half)
-		_strip(span, top, under_deck, 1 if is_port else 3)
+		_strip(span, top, under_deck, 1 if is_gap else 3)
 		# The inside.
 		var rows: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 		for j in range(span.size() - 1, -1, -1):
 			rows[0].append(_inside(span[j], top.call(span[j])))
 			rows[1].append(_inside(span[j], _shape.deck_y(span[j]) - 0.02))
 		_half.use(Surface.PLANKS, _paint.wood).sheet(rows)
-		if is_port: # the edges of the hole
+		if is_gap: # the edges of the hole
 			_half.use(Surface.WOOD, _paint.dark)
 			var middle := _shape.side((edges[i] + edges[i + 1]) * 0.5, _shape.deck_y(edges[i]))
 			for t: float in [edges[i], edges[i + 1]]:
-				var low := _shape.deck_y(t) + _sill()
+				var low := _shape.deck_y(t) + sill
 				var high := _shape.deck_y(t) + ShipShape.RAIL_HEIGHT
 				_half.quad(_shape.side(t, low), _shape.side(t, high), _inside(t, high), _inside(t, low), (middle - _shape.side(t, _shape.deck_y(t))) * Vector3(1, 0, 1))
 			_half.quad(_shape.side(edges[i], top.call(edges[i])), _shape.side(edges[i + 1], top.call(edges[i + 1])),
 					_inside(edges[i + 1], top.call(edges[i + 1])), _inside(edges[i], top.call(edges[i])), Vector3.UP)
+			if not is_port:
+				continue
 			_paint.on_trim(_half)
-			var sill := PackedVector3Array()
+			var frame := PackedVector3Array()
 			for t: float in [edges[i], edges[i + 1]]:
-				var low := _shape.side(t, _shape.deck_y(t) + _sill() - 0.03)
+				var low := _shape.side(t, _shape.deck_y(t) + sill - 0.03)
 				_bar(_half, low, _shape.side(t, _shape.deck_y(t) + ShipShape.RAIL_HEIGHT - 0.05), Vector2(0.08, 0.1), middle * Vector3(1, 0, 0))
-				sill.append(low)
-			_bar(_half, sill[0] + Vector3(0, 0, 0.07), sill[1] - Vector3(0, 0, 0.07), Vector2(0.07, 0.12), middle * Vector3(1, 0, 0))
+				frame.append(low)
+			_bar(_half, frame[0] + Vector3(0, 0, 0.07), frame[1] - Vector3(0, 0, 0.07), Vector2(0.07, 0.12), middle * Vector3(1, 0, 0))
 	# The ribs of the ship, showing on the inside.
 	_half_details.use(Surface.WOOD, _paint.wood.darkened(0.15))
 	var count := int(_type.length * 0.6 / 0.85)
 	for i in count:
 		var t := lerpf(ShipShape.STERN_DECK + 0.03, 0.93, i / (count - 1.0))
-		if _ports.any(func(port: Vector2) -> bool: return t > port.x - 0.012 and t < port.y + 0.012):
+		if (_ports + [_gate]).any(func(gap: Vector2) -> bool: return t > gap.x - 0.012 and t < gap.y + 0.012):
 			continue
 		var foot := _inside(t, _shape.deck_y(t))
 		_bar(_half_details, foot, _inside(t, _shape.deck_y(t) + 0.92), Vector2(0.12, 0.16), foot * Vector3(1, 0, 0))
@@ -134,7 +143,6 @@ func _add_bulwark() -> void:
 
 func _add_mouldings() -> void:
 	var all := _stations(0.0, 1.0, 34, 1.25)
-	var front := _stations(ShipShape.STERN_DECK, 1.0, 24, 1.5)
 	var back := _stations(0.0, ShipShape.STERN_DECK, 10)
 	# A belt of thicker planks takes the knocks.
 	_half.use(Surface.WOOD, _paint.dark)
@@ -144,7 +152,8 @@ func _add_mouldings() -> void:
 	_moulding(back, func(t: float) -> float: return _raised(t) + 0.02, [Vector2(0.0, 0.07), Vector2(0.05, 0.05), Vector2(0.055, -0.03), Vector2(0.0, -0.07)])
 	# The rail you lean on.
 	_half.use(Surface.WOOD, _paint.rail)
-	_moulding(front, _shape.rail_y, [Vector2(-0.2, -0.05), Vector2(-0.21, 0.0), Vector2(-0.17, 0.03), Vector2(0.03, 0.03), Vector2(0.07, 0.0), Vector2(0.06, -0.05)])
+	for front: PackedFloat32Array in [_stations(ShipShape.STERN_DECK, _gate.x, 5), _stations(_gate.y, 1.0, 21, 1.5)]:
+		_moulding(front, _shape.rail_y, [Vector2(-0.2, -0.05), Vector2(-0.21, 0.0), Vector2(-0.17, 0.03), Vector2(0.03, 0.03), Vector2(0.07, 0.0), Vector2(0.06, -0.05)])
 	_moulding(back, func(t: float) -> float: return _shape.rail_y(t, true), [Vector2(-0.13, -0.05), Vector2(-0.14, 0.0), Vector2(-0.1, 0.03), Vector2(0.0, 0.03), Vector2(0.04, 0.0), Vector2(0.03, -0.05), Vector2(-0.13, -0.05)])
 
 
@@ -394,12 +403,46 @@ func _add_bow_sides() -> void:
 				path.append(_shape.side(at, step[0]) + _shape.out(at, step[0]) * step[1])
 				radii.append(step[2])
 			_half.use(Surface.BONE, Bones.OLD_BONE.darkened(0.06 * (i % 3))).tube(path, radii, 9)
-	# Steps up the side by the gangway.
-	_paint.on_trim(_half_details)
-	for i in int(_type.deck_height / 0.32):
-		_half_details.place = _on_side(0.37, 0.5 + i * 0.32)
-		_half_details.box(Vector3(0.0, 0.0, 0.05), Vector3(0.5, 0.07, 0.14))
-	_half_details.place = Transform3D.IDENTITY
+
+
+## The way aboard has a post on each side of it.
+func _add_way_aboard() -> void:
+	for t: float in [_gate.x, _gate.y]:
+		var foot := _shape.side(t, _shape.deck_y(t)) - _shape.out(t, _shape.deck_y(t)) * 0.07
+		var high := ShipShape.RAIL_HEIGHT + 0.16
+		for side: float in [-1.0, 1.0]:
+			var spot := foot * Vector3(side, 1.0, 1.0)
+			_paint.on_trim(solid).box(spot + Vector3.UP * (high * 0.5 - 0.12), Vector3(0.24, high + 0.24, 0.14), 0.012)
+			_finial(spot + Vector3.UP * high, 0.075)
+
+
+static func draw_ladder(paint: ShipPaint, tall: float) -> ArrayMesh:
+	var model := MeshMaker.new(6)
+	Ladder.draw(model, Ladder.DEEP, tall, paint.wood, 0.0 if paint.style == ShipPaint.Style.SOUND else 1.0)
+	return model.build()
+
+
+## The piece of rail across the way aboard, which lifts out. It's measured from the middle of the gap, at deck height, and
+## +Z points out from the ship.
+static func draw_bar(paint: ShipPaint) -> ArrayMesh:
+	const WIDE := ShipShape.GATE * 2.0 - 0.1
+	const HIGH := ShipShape.RAIL_HEIGHT
+	var model := MeshMaker.new(6)
+	model.use(Surface.WOOD, paint.rail)
+	model.along = Vector3.RIGHT
+	model.box(Vector3(0.0, HIGH - 0.02, -0.07), Vector3(WIDE, 0.07, 0.17), 0.015)
+	model.along = Vector3.ZERO
+	model.use(Surface.IRON, IRON)
+	for side: float in [-1.0, 1.0]:
+		model.box(Vector3(side * (WIDE * 0.5 - 0.02), HIGH - 0.03, -0.07), Vector3(0.05, 0.11, 0.19), 0.006)
+	model.use(Surface.ROPE, Buildings.ROPE)
+	for y: float in [0.34, 0.62]:
+		var rope := PackedVector3Array()
+		for i in 9:
+			var u := i / 4.0 - 1.0
+			rope.append(Vector3(u * WIDE * 0.5, y - 0.07 * (1.0 - u * u), -0.07))
+		model.tube(rope, _same(0.017, 9), 7)
+	return model.build()
 
 
 func _add_bow() -> void:

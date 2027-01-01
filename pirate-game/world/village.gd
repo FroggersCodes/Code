@@ -76,18 +76,6 @@ class Deck:
 			return -INF
 		return lerpf(from.y, to.y, clampf(along / length, 0.0, 1.0))
 
-	## The closest spot to stand on, a little way in from the edges.
-	func nearest(x: float, z: float) -> Vector3:
-		var way := Vector2(to.x - from.x, to.z - from.z)
-		var length := way.length()
-		way /= length
-		var spot := Vector2(x - from.x, z - from.z)
-		var along := clampf(spot.dot(way), minf(1.0, length * 0.5), maxf(length - 1.0, length * 0.5))
-		var room := maxf(width * 0.5 - 1.6, 0.0)
-		var aside := clampf(-spot.cross(way), -room, room)
-		var here := way * along + way.orthogonal() * -aside
-		return Vector3(from.x + here.x, lerpf(from.y, to.y, along / length), from.z + here.y)
-
 
 # --- Filled in by each village --------------------------------------------------------
 
@@ -150,17 +138,6 @@ func deck_height(point: Vector3, margin: float) -> float:
 	for deck in _decks:
 		highest = maxf(highest, deck.height_over(spot.x, spot.z, margin))
 	return highest
-
-
-## The closest place to climb out of the water.
-func nearest_deck(point: Vector3) -> Vector3:
-	var spot := to_local(point) * Vector3(1, 0, 1)
-	var closest := Vector3.INF
-	for deck in _decks:
-		var here := deck.nearest(spot.x, spot.z)
-		if here.y > 0.5 and World.flat_distance(here, spot) < World.flat_distance(closest, spot):
-			closest = here
-	return to_global(closest)
 
 
 ## The way from one place to another along the paths. Heights are left out.
@@ -440,6 +417,17 @@ func _post(top: Vector3, color: Color, radius := 0.14) -> void:
 		_model.use(Surface.WOOD, color).spar(top - Vector3.UP * (minf(depth, 7.0) + 0.6), top, radius * 1.1, radius)
 
 
+## A way up out of the water onto the edge of a deck. `out` points away from the deck.
+func _ladder(edge: Vector3, out: Vector3, wood := Buildings.PLANK) -> void:
+	_model.place = Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), Vector3(edge.x, 0.0, edge.z) + out * 0.16)
+	Ladder.draw(_model, Ladder.DEEP, edge.y, wood.darkened(0.1))
+	Ladder.draw_posts(_model, edge.y, wood)
+	var ladder := Ladder.make(edge.y, 0.75)
+	ladder.transform = _model.place
+	island.add_part(ladder, "Ladder")
+	_model.place = Transform3D.IDENTITY
+
+
 ## Gets you up onto a deck from the ground.
 func _ramp(foot: Vector3, top: Vector3, width: float, wood := Buildings.PLANK) -> void:
 	foot.y = island.ground(foot.x, foot.z) - 0.05
@@ -487,6 +475,10 @@ func _dress_pier(wood: Color) -> void:
 	for i in 6:
 		var z := pier_end - 2.0 - i * 5.0
 		_details.spar(Vector3(PIER_WIDTH * 0.5 + 0.16, 0.35, z), Vector3(PIER_WIDTH * 0.5 + 0.16, 1.3, z), 0.16, 0.16, 10)
+	for side: float in [-1.0, 1.0]:
+		for back: float in [4.3, 28.8]: # between the posts, and clear of where the gangplanks go
+			_ladder(Vector3(side * PIER_WIDTH * 0.5, PIER_HEIGHT, pier_end - back), Vector3.RIGHT * side, wood)
+	_ladder(Vector3(-0.6, PIER_HEIGHT, pier_end), Vector3.BACK, wood)
 	island.keep_clear(0.0, pier_start, 8.0)
 	_path(PackedVector3Array([Vector3(0.0, 0.0, pier_start + 19.0), Vector3(0.0, 0.0, pier_start + 4.0), Vector3(0.0, 0.0, pier_start - 3.5)]), 0.0)
 	_stop(Vector3(-1.3, 0.0, pier_start + 19.0), Vector3(-30.0, 0.0, pier_start + 60.0)) # looking out to sea

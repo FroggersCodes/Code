@@ -7,6 +7,8 @@ extends Node3D
 
 const EYE_HEIGHT := 1.7
 const RAIL_HEIGHT := ShipShape.RAIL_HEIGHT
+const PULL_UP := 0.3 # if your feet are this close to the top of the rail, you can get onto it
+const GATE := ShipShape.GATE
 const BLACK_FLAG := Color("1b1b1e")
 const BONE_WHITE := Color("ece6d2")
 const CLOTH := preload("res://ship/sail.tres")
@@ -18,12 +20,14 @@ var muzzles: Array[Vector3] = []
 ## Places on deck for the crew to stand.
 var crew_spots: Array[Vector3] = []
 var lantern := Vector3.ZERO
-## Where the gangplank meets the deck.
+## The middle of the opening in the right-hand rail, where the gangplank meets the deck. The left side has one as well.
 var gangway := Vector3.ZERO
 ## The middle of the hatch to the hold.
 var hatch := Vector3.ZERO
 ## Leaves room for treasure shelves below the back deck. Set it before build().
 var has_shelves := false
+## The ladders up to the two openings, left and right. Ships that don't want you aboard keep theirs hidden.
+var ladders: Array[Ladder] = []
 
 var _type: ShipType
 var _shape: ShipShape
@@ -35,12 +39,18 @@ var _jib := ShaderMaterial.new() # and of the three-cornered ones, which fill si
 var _wheel: MeshInstance3D
 var _flag: Flag
 var _posts: Array[Vector3] = [] # x, z, radius of things you can't walk through
+var _tall_posts := 0 # how many of them, from the start, you can't jump over either
+var _bars: Array[MeshInstance3D] = [] # the gates in the rail, left and right
+var _shut: Array[Transform3D] = [] # where they are when they're shut
+var _open: Array[float] = [0.0, 0.0] # 1 when they're open
 
 
 ## The meshes for one design. Ships that look the same share them.
 class Design:
 	var hull: ArrayMesh
 	var details: ArrayMesh
+	var bar: ArrayMesh
+	var ladder: ArrayMesh
 	var wheel: ArrayMesh
 	var cuts: Array[RiggingMaker.Cut] = []
 
@@ -53,6 +63,9 @@ func build(type: ShipType, hull_color: Color, cloth: Color, guns: int, style := 
 	for child in get_children():
 		child.free()
 	_sails.clear()
+	_bars.clear()
+	_shut.clear()
+	ladders.clear()
 	_type = type
 	_shape = ShipShape.new(type)
 	_lay_out(guns)
@@ -68,6 +81,19 @@ func build(type: ShipType, hull_color: Color, cloth: Color, guns: int, style := 
 	details.visibility_range_end_margin = 10.0
 	_wheel = _add("Wheel", design.wheel)
 	_wheel.position = _wheel_spot()
+	for side: float in [-1.0, 1.0]:
+		var bar := _add("Bar", design.bar)
+		bar.transform = Transform3D(Basis(Vector3.UP, side * PI * 0.5), gangway * Vector3(side, 1.0, 1.0))
+		_bars.append(bar)
+		_shut.append(bar.transform)
+		_hang_gate(_bars.size() - 1)
+		var ladder := Ladder.make(gangway.y, LADDER_OUT + BODY_IN, get_parent() as Ship)
+		ladder.transform = ladder_place(_shape, side)
+		var rungs := MeshInstance3D.new()
+		rungs.mesh = design.ladder
+		ladder.add_child(rungs)
+		add_child(ladder)
+		ladders.append(ladder)
 	_square = _canvas(style, cloth)
 	_jib = _canvas(style, cloth)
 	_holes = 0.0
@@ -107,6 +133,8 @@ func _design(paint: ShipPaint, guns: int) -> Design:
 		var rigging := RiggingMaker.new(_shape, paint, hull.solid, hull.details, eye.y + 1.25)
 		design.hull = hull.solid.build()
 		design.details = hull.details.build()
+		design.bar = HullMaker.draw_bar(paint)
+		design.ladder = HullMaker.draw_ladder(paint, gangway.y)
 		design.wheel = _draw_wheel(hull.solid, paint)
 		design.cuts = rigging.cuts
 		_designs[key] = design
@@ -165,23 +193,108 @@ func floor_at(point: Vector3) -> float:
 	return _shape.deck_y(t)
 
 
-## Moves a point back inside the rails and out of masts and cannons.
-func keep_on_deck(point: Vector3, radius: float) -> Vector3:
-	for post in _posts:
+## Moves a point back inside the rails and out of masts and cannons. `plank_side` is 1 or -1 if there's a gangplank on
+## that side, so you can walk out onto it.
+func keep_on_deck(point: Vector3, radius: float, plank_side := 0.0) -> Vector3:
+	point = keep_off_posts(point, radius, _posts.size())
+	if has_shelves: # they're against the wall, so the way out is forwards
+		var rack := _shape.rack().grow(radius)
+		if rack.has_point(Vector2(point.x, point.z)) and point.z < _shape.z(ShipShape.STERN_DECK, 0.0) and not _shape.stairs().has_point(Vector2(point.x, point.z)):
+			point.z = rack.position.y
+	point.z = clampf(point.z, _shape.z(0.93, _type.deck_height), _shape.z(0.03, 0.0))
+	var room := _room(_along(point.z), radius)
+	if plank_side != 0.0 and point.x * plank_side > room:
+		var aside := point.z - gangway.z
+		if absf(aside) < GATE - radius + 0.14:
+			point.z = gangway.z + clampf(aside, radius - GATE, GATE - radius)
+			return point
+	point.x = clampf(point.x, -room, room)
+	return point
+
+
+## The same, but only for things like masts that you can't jump over either.
+func keep_off_posts(point: Vector3, radius: float, count := _tall_posts) -> Vector3:
+	for i in count:
+		var post := _posts[i]
 		var away := Vector2(point.x - post.x, point.z - post.y)
 		var gap := post.z + radius
 		if away.length() < gap:
 			away = away.normalized() * gap if away.length() > 0.001 else Vector2(0.0, gap)
 			point.x = post.x + away.x
 			point.z = post.y + away.y
-	if has_shelves: # they're against the wall, so the way out is forwards
-		var rack := _shape.rack().grow(radius)
-		if rack.has_point(Vector2(point.x, point.z)) and point.z < _shape.z(ShipShape.STERN_DECK, 0.0) and not _shape.stairs().has_point(Vector2(point.x, point.z)):
-			point.z = rack.position.y
-	point.z = clampf(point.z, _shape.z(0.93, _type.deck_height), _shape.z(0.03, 0.0))
-	var room := _shape.half_width(_along(point.z)) - ShipShape.RAIL_WIDTH - radius
-	point.x = clampf(point.x, -room, room)
 	return point
+
+
+## How far from the middle you can stand before you bump into the rail.
+func _room(t: float, radius: float) -> float:
+	return _shape.half_width(t) - ShipShape.RAIL_WIDTH - radius
+
+
+## The top of the rail next to a spot on deck.
+func rail_at(point: Vector3) -> float:
+	var t := _along(point.z)
+	return _shape.rail_y(t, t < ShipShape.STERN_DECK)
+
+
+## What's under your feet. If they're high enough you can stand on the rail, and otherwise it's the deck.
+func footing(point: Vector3, radius: float, plank_side := 0.0) -> float:
+	var rail := rail_at(point)
+	if point.y < rail - PULL_UP:
+		return floor_at(point)
+	var t := _along(point.z)
+	if absf(point.x) < _room(t, radius) and point.z > _shape.z(0.93, _type.deck_height) and point.z < _shape.z(0.03, 0.0):
+		return floor_at(point)
+	if point.x * plank_side > 0.0 and absf(point.z - gangway.z) < GATE - 0.1:
+		return floor_at(point) # the rail's been lifted out
+	return rail
+
+
+## Which way to move somebody next to the ship so they aren't inside her side, and how far. It's in the ship's own space.
+func push_out(feet: Vector3, radius: float, plank_side := 0.0) -> Vector3:
+	var t := _along(feet.z)
+	if t > 1.06 or feet.z > _shape.z(0.0, maxf(feet.y, 0.0)) + radius or feet.y > rail_at(feet):
+		return Vector3.ZERO
+	var deck := _shape.deck_y(clampf(t, 0.0, 1.0))
+	if feet.x * plank_side > 0.0 and absf(feet.z - gangway.z) < GATE and feet.y > deck - 0.5:
+		var aside := feet.z - gangway.z # only the posts at the sides are in the way
+		return Vector3(0.0, 0.0, clampf(aside, radius - GATE, GATE - radius) - aside)
+	var widest := minf(feet.y + 1.3, deck) # the hull gets wider on the way up, and you're this tall
+	if widest < _shape.keel_y(clampf(t, 0.0, 1.0)):
+		return Vector3.ZERO # right underneath her
+	var gap := _shape.side(clampf(t, 0.0, 1.0), widest).x + radius - absf(feet.x)
+	if gap <= 0.0:
+		return Vector3.ZERO
+	var behind := _shape.z(0.0, maxf(widest, 0.0)) + radius - feet.z
+	if behind < gap:
+		return Vector3(0.0, 0.0, behind)
+	return Vector3(gap if feet.x >= 0.0 else -gap, 0.0, 0.0)
+
+
+const LADDER_OUT := 0.2 # metres from the side of the ship to the rungs
+const BODY_IN := ShipShape.RAIL_WIDTH + 0.42 # and from there to where you stand when you've climbed over
+
+## Where the ladder on one side goes, at the height of the sea. +Z points out from the ship.
+static func ladder_place(shape: ShipShape, side: float) -> Transform3D:
+	var t := shape.gate()
+	return Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * (shape.half_width(t) + 0.04 + LADDER_OUT), 0.0, shape.z(t, 0.0)))
+
+
+## Swings the gates in the rail open or shut, on the left and the right.
+func open_up(left: bool, right: bool, delta: float) -> void:
+	for side in 2:
+		var is_open := right if side == 1 else left
+		if _open[side] == float(is_open):
+			continue
+		_open[side] = move_toward(_open[side], float(is_open), delta * 3.0)
+		_hang_gate(side)
+
+
+## They're hinged at the front, so they swing in out of the way of the stairs.
+func _hang_gate(side: int) -> void:
+	var way := -1.0 if side == 0 else 1.0
+	var hinge := Vector3(way * (ShipShape.GATE - 0.05), 0.0, -0.07)
+	var turned := Basis(Vector3.UP, -way * 1.52 * smoothstep(0.0, 1.0, _open[side]))
+	_bars[side].transform = _shut[side] * Transform3D(turned, hinge - turned * hinge)
 
 
 ## The place to stand at the side of the ship, right next to a spot on deck.
@@ -217,10 +330,13 @@ func _lay_out(guns: int) -> void:
 	# The wheel is right of centre so the mast doesn't hide what you're steering at.
 	var back := _shape.deck_y(0.13) + _type.stern_deck_height
 	eye = Vector3(_type.beam * 0.19, back + EYE_HEIGHT, _shape.z(0.13, 0.0))
-	var middle := maxf(0.37, ShipShape.STERN_DECK + 1.15 / _type.length) # clear of the shelves
+	var middle := _shape.gate()
 	gangway = Vector3(_shape.half_width(middle), _shape.deck_y(middle), _shape.z(middle, 0.0))
 	lantern = Vector3(0.0, _shape.rail_y(0.0, true) + 1.0, _shape.z(0.0, back) + 0.1)
 	hatch = _shape.hatch()
+	for i in _type.masts:
+		_posts.append(Vector3(0.0, _shape.mast_foot(i).z, 0.0155 * _type.mast_height + 0.06))
+	_tall_posts = _posts.size()
 	var size := _shape.gun_size()
 	for t in _shape.guns(guns):
 		var out := _shape.half_width(t)
@@ -228,8 +344,6 @@ func _lay_out(guns: int) -> void:
 		muzzles.append(Vector3(out + 0.55, _shape.deck_y(t) + 0.68 * size, z))
 		for side: float in [-1.0, 1.0]:
 			_posts.append(Vector3((out - 0.62) * side, z, 0.44))
-	for i in _type.masts:
-		_posts.append(Vector3(0.0, _shape.mast_foot(i).z, 0.0155 * _type.mast_height + 0.06))
 	for foot in _shape.barrels():
 		_posts.append(Vector3(foot.x, foot.z, 0.3))
 	if _type.masts > 1:

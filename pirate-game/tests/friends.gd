@@ -4,7 +4,7 @@ extends "res://tests/playtest.gd"
 ##   godot --headless --path . --script tests/friends.gd
 ## Add the name of one test, like "-- meeting", to run only that one.
 
-const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
+const PLAYS: Array[String] = ["meeting", "sailing", "climbing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
 		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming"]
 const FRAMES := 30 # a second
 
@@ -293,8 +293,8 @@ func sailing() -> void:
 	var sam := await _go_ashore_with("Sam", 1)
 	var ship: Ship = main.ship
 	var mate: Mate = main.party.mates[0]
-	await sam.run("test._face(main.party.mates[0].ship.position)")
-	_check(await sam.ask("await test._press_for(\"Board Robin's ship\")"), "they're offered your ship when they look at it")
+	_check(await sam.ask("await test._go_to(main.villages()[1], main.villages()[1].to_local(main.party.mates[0].ship.to_global(main.party.mates[0].ship.gangway()) + Vector3(2.0, 0.0, 0.0)))"), "they can get to your ship")
+	_check(await sam.ask("await test._walk_aboard(main.party.mates[0].ship)"), "they can walk up your gangplank")
 	await _get_to_wheel()
 	_check(main.player.mode == Player.Mode.WHEEL and main.player.ship == ship, "you take your own wheel")
 	await _pause(0.4)
@@ -349,9 +349,55 @@ func sailing() -> void:
 	_check(await sam.ask("await test._walk_to_wheel()") and await sam.ask("await test._press_for(\"Take the wheel\")"), "they take the wheel again")
 	_check(await sam.ask("await test._press_for(\"Moor at %s\")" % home.island.display_name), "they're asked whether to moor")
 	await _pause(1.8)
-	_check(main.moored_at == home and main.player.mode == Player.Mode.FOOT and home.is_on_pier(main.player.position, 0.0), "she's moored, and you're on the pier")
-	_check(await sam.ask("main.player.mode") == Player.Mode.FOOT, "so are they")
-	_is_close(mate.global_position, await sam.ask("main.player.global_position"), 0.1, "in the same place for both of you")
+	_check(main.moored_at == home and main.player.mode == Player.Mode.DECK, "she's moored, and you're still on deck")
+	_check(await sam.ask("main.player.mode") == Player.Mode.DECK, "so are they")
+	_is_close(ship.to_local(mate.global_position), await sam.ask("main.player.ship.to_local(main.player.global_position)"), 0.1, "in the same place for both of you")
+	_check(ship.plank_side != 0.0 and await sam.ask("main.player.ship.plank_side") == ship.plank_side, "the gangplank's out for both of you")
+	_check(await _walk_ashore() and home.is_on_pier(main.player.position, 0.0), "you can walk down it")
+
+
+## A friend climbs up your ladder at sea, and jumps off again.
+func climbing() -> void:
+	var sam := await _go_ashore_with("Sam", 1)
+	var ship: Ship = main.ship
+	var mate: Mate = main.party.mates[0]
+	main.moored_at = null
+	ship.place(Vector3(-250.0, 0.0, -20.0), 0.0)
+	ship.anchored = true
+	main.player.board(Vector3(0.0, 0.0, ship.gangway().z))
+	await _pause(0.5)
+	await sam.run("main.player.go_ashore(Vector3%s, 0.0)" % ship.to_global(Vector3(7.0, -1.3, ship.model.gangway.z)))
+	await _pause(0.6)
+	_check(mate.doing == Mate.Doing.SWIMMING, "they're swimming next to your ship")
+	# They go up while you watch.
+	var poses: Dictionary[int, bool] = {}
+	var opened := [false]
+	var highest := [0.0]
+	var jump := [0.0]
+	var last := [mate.global_position]
+	var look := func() -> void:
+		poses[mate.person.pose] = true
+		opened[0] = opened[0] or ship.model._open[1] > 0.9
+		if mate.doing == Mate.Doing.CLIMBING:
+			highest[0] = maxf(highest[0], mate.global_position.y - ship.position.y)
+		jump[0] = maxf(jump[0], last[0].distance_to(mate.global_position))
+		last[0] = mate.global_position
+	process_frame.connect(look)
+	_check(await sam.ask("await test._climb_aboard(main.party.mates[0].ship)"), "they can climb aboard your ship")
+	await _pause(0.5)
+	_check(poses.has(Person.Pose.CLIMB), "you see them climb")
+	_check(opened[0] and ship.model._open[1] < 0.1, "the gate opens for them and shuts again")
+	_check(highest[0] > ship.model.gangway.y - 0.3, "they go all the way up (%.2f m)" % highest[0])
+	_check(mate.on == ship and main.party.aboard(ship) == [mate], "they're on your ship")
+	_is_close(ship.to_local(mate.global_position), await sam.ask("main.player.ship.to_local(main.player.global_position)"), 0.15, "in the same place for both of you")
+	poses.clear()
+	await sam.run("test._face(main.player.ship.to_global(Vector3(12.0, 0.0, main.player.ship.gangway().z)))\ntest._hold(\"move_forward\", true)\ntest._tap(\"jump\")\nawait test._pause(0.9)\ntest._release_keys()")
+	await _pause(0.9)
+	_check(poses.has(Person.Pose.LEAP) and mate.on == null and mate.doing == Mate.Doing.SWIMMING, "you see them jump off and swim")
+	_check(jump[0] < 1.2, "and they never skip from one place to another (%.2f m at most)" % jump[0])
+	process_frame.disconnect(look)
+	# And you can visit them.
+	_check(await sam.ask("main.ship.moored_at != null"), "their own ship's still at the pier")
 
 
 ## Puts both of you in the same spot, and checks that you make room for each other.

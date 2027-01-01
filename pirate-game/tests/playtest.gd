@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
 
 var main: Node
 var failures := 0
@@ -107,12 +107,189 @@ func village(number: int) -> void:
 	main.shipyard.leave()
 	await _wait(2)
 	_check(await _go_to(here, here.to_local(here.arrival(main.ship.type))), "you can walk back to the ship")
-	_check(await _press_for("Board your ship"), "you can board")
-	_check(main.player.mode == Player.Mode.DECK, "boarding puts you on deck")
+	_check(await _walk_aboard(), "you can walk up the gangplank")
+	_check(main.player.mode == Player.Mode.DECK, "which puts you on deck")
 	_check(await _walk_to_wheel(), "you can walk to the wheel")
 	_check(await _press_for("Take the wheel"), "you can take the wheel")
 	_check(main.player.mode == Player.Mode.WHEEL and main.moored_at == here, "you're at the wheel, still tied up")
 	_check_heard(["bell", "step_wood", "hammer"])
+
+
+## Getting on and off a ship: over the gangplank, up and down the ladders, and over the rail. You never jump from one
+## place to another, whatever you do.
+func boarding() -> void:
+	var player: Player = main.player
+	var home: Village = main.villages()[0]
+	main.spawn_menu.spawned.emit(home)
+	await _wait(5)
+	var times := player.arrivals
+	var watch := Watch.new(main)
+	_check(main.gangplank.visible and main.ship.plank_side != 0.0, "the gangplank's out")
+	_check(await _walk_aboard(), "you can walk up the gangplank")
+	_check(await _walk_ashore() and home.is_on_pier(player.position, 0.0), "and back down it")
+	_check(await _walk_aboard(), "and up again")
+	watch.check(self, 0.45, "walking over the gangplank")
+	# Off the rail and onto the pier.
+	var ship: Ship = main.ship
+	var side := signf(ship.gangway().x)
+	await _walk_to_moving(func() -> Vector3: return ship.to_global(Vector3(-side, 0.0, ship.gangway().z - 1.6)), 10.0, 0.4)
+	_face(ship.to_global(Vector3(side * 9.0, 0.0, ship.gangway().z - 1.6)))
+	watch = Watch.new(main)
+	_hold("move_forward", true)
+	_hold("run", true)
+	await _wait(8)
+	_tap("jump")
+	await _until(func() -> bool: return player.mode == Player.Mode.FOOT, 3.0)
+	await _wait(2)
+	_check(await _until(func() -> bool: return player.is_on_floor(), 3.0) and home.is_on_pier(player.position, 0.0), "you can jump from the rail to the pier")
+	_release_keys()
+	watch.check(self, 0.5, "jumping to the pier")
+	await _walk_aboard()
+
+	for kind: String in ["sloop", "brig", "galleon"]:
+		ship.refit(load("res://ship/%s.tres" % kind), ship.hull_color, ship.sail_color)
+		main.moored_at = null
+		ship.place(Vector3(-250.0, 0.0, -20.0), 0.6)
+		ship.anchored = true
+		await _wait(3)
+		_check(ship.plank_side == 0.0 and not main.gangplank.visible, "there's no gangplank at sea")
+		for way: float in [1.0, -1.0]:
+			var which := "%s, %s" % [kind, "right" if way > 0.0 else "left"]
+			player.board(Vector3(0.0, 0.0, ship.gangway().z))
+			await _wait(4)
+			var gap := ship.model.gangway * Vector3(way, 1.0, 1.0)
+			_face(ship.to_global(gap + Vector3(way * 3.0, 0.0, 0.0)))
+			_hold("move_forward", true)
+			await _wait(45)
+			_check(player.mode == Player.Mode.DECK, "%s: the rail stops you walking off" % which)
+			_hold("move_forward", false)
+			watch = Watch.new(main)
+			player.pitch = -25.0
+			_hold("move_forward", true)
+			_tap("jump")
+			_check(await _until(func() -> bool: return player.mode == Player.Mode.FOOT, 2.0), "%s: you can jump over it" % which)
+			_check(await _until(func() -> bool: return player.swimming, 3.0), "%s: and you land in the water" % which)
+			_check(await _until(func() -> bool: return main.murk.visible, 1.0), "%s: which you go under" % which)
+			_check(absf(player.pitch + 25.0) < 0.1, "%s: still looking the same way" % which)
+			_check(await _until(func() -> bool: return not main.murk.visible, 3.0), "%s: and come up again" % which)
+			_hold("move_forward", false)
+			watch.check(self, 0.55, "%s: jumping overboard" % which)
+			watch = Watch.new(main)
+			_check(await _climb_aboard(), "%s: you can climb the ladder" % which)
+			watch.check(self, 0.45, "%s: climbing aboard" % which)
+			_check(ship.to_local(player.global_position).x * way > 0.0, "%s: on the same side" % which)
+			_face(ship.to_global(gap + Vector3(way * 3.0, 0.0, 0.0)))
+			watch = Watch.new(main)
+			_check(await _press_for("Climb down the ladder"), "%s: you can climb down it as well" % which)
+			_hold("move_back", true)
+			_check(await _until(func() -> bool: return player.swimming, 4.0), "%s: into the water" % which)
+			_hold("move_back", false)
+			watch.check(self, 0.45, "%s: climbing down" % which)
+
+	# On the rail.
+	ship.refit(load("res://ship/brig.tres"), ship.hull_color, ship.sail_color)
+	await _wait(2)
+	player.board(Vector3(0.0, 0.0, ship.gangway().z - 1.4))
+	await _wait(3)
+	_face(ship.to_global(Vector3(9.0, 0.0, ship.gangway().z - 1.4)))
+	_hold("move_forward", true)
+	await _wait(40)
+	_tap("jump")
+	_check(await _until(func() -> bool: return ship.to_local(player.global_position).x > ship.model.gangway.x - 0.45, 1.0), "you can get up onto the rail")
+	_hold("move_forward", false)
+	await _wait(25)
+	var high := ship.to_local(player.global_position).y - ship.model.gangway.y
+	_check(player.mode == Player.Mode.DECK and absf(high - ShipModel.RAIL_HEIGHT) < 0.1, "and stand on it, %.2f m up" % high)
+	_hold("move_back", true)
+	await _wait(25)
+	_hold("move_back", false)
+	_check(absf(ship.to_local(player.global_position).y - ship.model.gangway.y) < 0.1, "and get back down")
+
+	# The ladder comes along when she's moving.
+	var ladder: Ladder = ship.model.ladders[1]
+	player.go_ashore(ladder.to_global(Vector3(0.0, -1.3, 1.0)), 0.0)
+	await _wait(3)
+	player.take_hold(ladder)
+	ship.anchored = false
+	ship.sails = 1.0
+	ship.speed = 8.0
+	watch = Watch.new(main)
+	await _wait(40)
+	_check(player.mode == Player.Mode.CLIMB and player.ladder == ladder and ladder.to_local(player.global_position).length() < 2.0, "you hang on while she's sailing")
+	_tap("jump")
+	await _wait(3)
+	_check(player.mode == Player.Mode.FOOT, "and Space lets go")
+	_check(player.velocity.length() > 2.0, "with a push")
+	# Get in her way.
+	player.go_ashore(ship.position + ship.forward() * 30.0 + Vector3.DOWN, 0.0)
+	ship.speed = 8.0
+	var deepest := 0.0
+	for i in 150:
+		ship.anchored = false
+		ship.speed = 8.0
+		ship.sails = 1.0
+		await process_frame
+		deepest = maxf(deepest, ship.model.push_out(ship.to_local(player.global_position), Player.BODY).length())
+	_check(deepest < 0.6, "she pushes you aside instead of sailing through you (%.2f m)" % deepest)
+	_check(player.arrivals == times + 9, "nothing here put you straight somewhere else (%d)" % (player.arrivals - times))
+	_check_heard(["splash", "step_wood"])
+
+
+## Every ladder on every pier.
+func ladders() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	for town: Village in main.villages():
+		var count := 0
+		for ladder: Ladder in get_nodes_in_group("ladders"):
+			if ladder.vessel or not town.island.is_ancestor_of(ladder):
+				continue
+			count += 1
+			var start := ladder.to_global(Vector3(0.0, 0.0, 2.6))
+			start.y = maxf(-1.3, town.island.height_at(start) + 0.1)
+			main.player.go_ashore(start, 0.0)
+			await _wait(8)
+			if not main.player.swimming:
+				print("  %s: you can stand next to the ladder at %s" % [town.island.display_name, town.to_local(ladder.global_position).round()])
+			_check(await _climb(ladder, 10.0) and town.is_on_pier(main.player.position, 0.0) and absf(main.player.position.y - ladder.global_position.y - ladder.tall) < 0.25,
+					"%s: you can climb the ladder at %s" % [town.island.display_name, town.to_local(ladder.global_position).round()])
+			var is_free := false
+			for way: Vector3 in [Vector3(0.0, 0.0, -0.9), Vector3(1.6, 0.0, 0.0), Vector3(-1.6, 0.0, 0.0)]: # there could be a wall in front of you
+				is_free = is_free or await _walk_to(ladder.to_global(ladder.landing + way), 2.0, 0.5)
+			_check(is_free and town.is_on_pier(main.player.position, 0.0), "and walk away from it")
+		_check(count >= 5, "%s has %d ladders" % [town.island.display_name, count])
+
+
+## Keeps an eye on your eyes: how far they move from one frame to the next, next to the ship if you're on one.
+class Watch:
+	var _main: Node
+	var _last := Vector3.INF
+	var _last_aboard := Vector3.ZERO
+	var _last_ship: Ship
+	var _most := 0.0
+	var _when := ""
+
+	func _init(main: Node) -> void:
+		_main = main
+		main.get_tree().process_frame.connect(_look)
+
+	func _look() -> void:
+		var player: Player = _main.player
+		var eye := player.camera.global_position
+		var vessel := player.ship if player.is_aboard() else null
+		if _last != Vector3.INF:
+			# On a ship it's next to the ship, which could be moving as well.
+			var before := vessel.to_global(_last_aboard) if vessel and vessel == _last_ship else _last
+			if eye.distance_to(before) > _most:
+				_most = eye.distance_to(before)
+				_when = "%s, %s to %s" % [Player.Mode.keys()[player.mode], before.snappedf(0.01), eye.snappedf(0.01)]
+		_last = eye
+		_last_aboard = vessel.to_local(eye) if vessel else eye
+		_last_ship = vessel
+
+	func check(test: Object, limit: float, what: String) -> void:
+		_main.get_tree().process_frame.disconnect(_look)
+		test._check(_most < limit, "%s is smooth (your eyes never move more than %.2f m at once: %s)" % [what, _most, _when])
 
 
 ## Sails from one village to another island, swims ashore, comes back and moors somewhere else.
@@ -155,7 +332,7 @@ func voyage() -> void:
 	_check(not main.player.swimming and main.player.position.y > 0.5, "you're standing on dry land")
 	_check(main.ship.speed < 0.2, "the crew stops the ship when you leave it")
 	_check(await _walk_to(main.ship.position, 90.0, main.ship.type.beam * 0.5 + 2.5), "you can swim back to the ship")
-	_check(await _press_for("Climb aboard"), "you can climb back aboard")
+	_check(await _climb_aboard(), "you can climb back aboard")
 	_check(await _walk_to_wheel(), "you can get back to the wheel")
 	await _press_for("Take the wheel")
 	var other: Village = main.villages()[1]
@@ -164,7 +341,8 @@ func voyage() -> void:
 	_check(await _press_for("Moor at", 12.0), "you can moor there")
 	_release_keys()
 	await _wait(40)
-	_check(main.moored_at == other and main.player.mode == Player.Mode.FOOT, "mooring puts you on the pier")
+	_check(main.moored_at == other and main.player.mode == Player.Mode.DECK, "you're still on deck when you've moored")
+	_check(await _walk_ashore() and other.is_on_pier(main.player.position, 0.0), "and you can walk down the gangplank")
 	_check_heard(["sails", "splash", "creak", "step_water"])
 
 	main.pause_menu.pause()
@@ -642,7 +820,7 @@ func carrying() -> void:
 	_check(await _walk_to(ship.position, 60.0, ship.type.beam * 0.5 + 2.5), "you can swim with it")
 	_hold("run", false)
 	_check(porter.yours == chest, "and you don't let go of it")
-	_check(await _press_for("Climb aboard"), "you can climb aboard with it")
+	_check(await _climb_aboard(), "you can climb aboard with it")
 	_check(await _to_the_shelves(), "you can carry it to your shelves")
 	_check(await _press_for("Put the sailor's chest on the shelves"), "there's a place for it")
 	await _wait(3)
@@ -1572,7 +1750,8 @@ func sunken() -> void:
 	_check(wreck.ward_off(main.ship) == 0.0 and main.ship.distance_to(wreck.position) > 8.0, "the two ships aren't inside each other")
 	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 2.0
 	await _wait(3)
-	_check(main.ship.distance_to(wreck.position) > 5.5, "you can't sail through her (%.1f m)" % main.ship.distance_to(wreck.position))
+	var apart: float = (SunkenWreck.TYPE.beam + main.ship.type.beam) * 0.5 # side by side, touching
+	_check(main.ship.distance_to(wreck.position) > apart - 0.02, "you can't sail through her (%.3f m, and %.1f is touching)" % [main.ship.distance_to(wreck.position), apart])
 	main.ship.position = wreck.position * Vector3(1, 0, 1) + side.normalized() * 16.0
 	main.ship.speed = 0.0
 
@@ -1606,7 +1785,7 @@ func sunken() -> void:
 	_check(drowned.next > 200.0, "the next one won't come straight away")
 	main.ship.position = player.global_position * Vector3(1, 0, 1) + Vector3.RIGHT * 4.0
 	await _wait(5)
-	_check(await _press_for("Climb aboard"), "you can get back on your ship")
+	_check(await _climb_aboard(), "you can get back on your ship")
 	await _wait(10)
 	_check(main.porter.yours != null or not captain.shelves.is_empty(), "and the chest comes too")
 
@@ -2086,9 +2265,58 @@ func _until(done: Callable, seconds: float) -> bool:
 
 
 func _get_to_wheel() -> void:
-	await _press_for("Board your ship")
+	await _walk_aboard()
 	await _walk_to_wheel()
 	await _press_for("Take the wheel")
+
+
+## Over the gangplank and onto the ship.
+func _walk_aboard(vessel: Ship = main.ship) -> bool:
+	var side := signf(vessel.gangway().x)
+	for out: float in [2.1, 0.3, -1.1]:
+		if not await _walk_to_moving(func() -> Vector3: return vessel.to_global(vessel.gangway() + Vector3(side * out, 0.0, 0.0)), 12.0, 0.45):
+			return false
+	return main.player.mode == Player.Mode.DECK and main.player.ship == vessel
+
+
+## And back again.
+func _walk_ashore() -> bool:
+	var vessel: Ship = main.player.ship
+	var side := signf(vessel.gangway().x)
+	for out: float in [-1.1, 0.3, 2.3]:
+		if not await _walk_to_moving(func() -> Vector3: return vessel.to_global(vessel.gangway() + Vector3(side * out, 0.0, 0.0)), 15.0, 0.45):
+			return false
+	return main.player.mode == Player.Mode.FOOT and main.player.is_on_floor()
+
+
+## Swims to the closest ladder on a ship and goes up it, with nothing but W.
+func _climb_aboard(vessel: Ship = main.ship) -> bool:
+	var side := 1.0 if vessel.to_local(main.player.global_position).x > 0.0 else -1.0
+	if vessel.plank_side == side: # the gangplank's in the way there
+		side = -side
+	return await _climb(vessel.model.ladders[1 if side > 0.0 else 0], 60.0) and main.player.mode == Player.Mode.DECK and main.player.ship == vessel
+
+
+## Goes round the end of a ship if the ladder's on the other side of it.
+func _climb(ladder: Ladder, seconds: float) -> bool:
+	var player: Player = main.player
+	if ladder.vessel and ladder.to_local(player.global_position).z < 0.0:
+		if not await _walk_to_moving(func() -> Vector3: return ladder.vessel.to_global(Vector3(0.0, 0.0, ladder.vessel.type.length * 0.5 + 2.5)), seconds, 1.0):
+			return false
+	if not await _walk_to_moving(func() -> Vector3: return ladder.to_global(Vector3(0.0, 0.0, 2.2)), seconds, 0.7):
+		return false
+	var has_climbed := false
+	_hold("move_forward", true)
+	for i in 300:
+		if player.mode == Player.Mode.FOOT and not has_climbed:
+			_face(ladder.global_position)
+		has_climbed = has_climbed or player.mode == Player.Mode.CLIMB
+		if has_climbed and player.mode != Player.Mode.CLIMB:
+			break
+		await process_frame
+	_release_keys()
+	await _wait(2)
+	return has_climbed and player.mode != Player.Mode.CLIMB
 
 
 func _walk_to_wheel() -> bool:

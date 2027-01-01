@@ -9,6 +9,7 @@ const RAIL_HEIGHT := 0.95
 const RAIL_WIDTH := 0.16
 const STERN_DECK := 0.32 # share of the ship's length taken up by the raised back deck
 const RACK_DEEP := 0.5
+const GATE := 0.55 # from the middle of the opening in the rail to either side of it
 
 var type: ShipType
 
@@ -88,11 +89,13 @@ func mast_high(i: int) -> float:
 	return type.mast_height * (0.9 if i > 0 and i == type.masts - 1 else 1.0)
 
 
-## The middle of each cannon on one side.
+## The middle of each cannon on one side. The first one keeps clear of the way aboard.
 func guns(count: int) -> PackedFloat32Array:
 	var spots := PackedFloat32Array()
+	var first := maxf(lerpf(STERN_DECK + 0.12, 0.82, 0.5 / count), gate_ends().y + (0.3 * gun_size() + 0.2) / type.length)
+	var last := lerpf(STERN_DECK + 0.12, 0.82, (count - 0.5) / count)
 	for i in count:
-		spots.append(lerpf(STERN_DECK + 0.12, 0.82, (i + 0.5) / count))
+		spots.append(lerpf(first, last, float(i) / maxi(count - 1, 1)))
 	return spots
 
 
@@ -106,6 +109,17 @@ func stairs() -> Rect2:
 	var run := type.stern_deck_height * 1.25
 	var left := -half_width(STERN_DECK) + RAIL_WIDTH
 	return Rect2(left, z(STERN_DECK, 0.0) - run, 1.1, run)
+
+
+## The middle of the opening in the rail where you come aboard, just in front of the stairs. There's one on each
+## side, with a ladder going down to the water.
+func gate() -> float:
+	return STERN_DECK + (stairs().size.y + GATE + 0.06) / type.length
+
+
+## Where it starts and ends.
+func gate_ends() -> Vector2:
+	return Vector2(gate() - GATE / type.length, gate() + GATE / type.length)
 
 
 # --- What stands on deck --------------------------------------------------------------

@@ -39,7 +39,7 @@ func load_guns(ship: Ship, delta: float) -> void:
 func update(player: Player, mine: Ship, enemies: Array[Ship], hud: Hud) -> void:
 	var ship := player.ship
 	var side := -1.0 if player.yaw > 0.0 else 1.0
-	var is_ready := player.is_aboard() and not player.frozen and absf(absf(player.yaw) - 90.0) < ARC
+	var is_ready := player.is_aboard() and player.mode != Player.Mode.CLIMB and not player.frozen and absf(absf(player.yaw) - 90.0) < ARC
 	if not is_ready:
 		hud.reticle.show_aim(0.0)
 		return

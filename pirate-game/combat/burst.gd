@@ -278,7 +278,7 @@ static func glitter(parent: Node3D, where: Vector3, color: Color, size := 1.0) -
 # --- Under the sea --------------------------------------------------------------------
 
 ## A rush of bubbles along `way`, which then drift up. `size` 1 is a cannon.
-static func bubbles(parent: Node3D, where: Vector3, way: Vector3, size := 1.0, count := 26) -> void:
+static func bubbles(parent: Node3D, where: Vector3, way: Vector3, size := 1.0, count := 26, fine := 1.0) -> void:
 	var burst := _make(count, 1.7, _bubble(), MeshMaker.SOLID)
 	burst.explosiveness = 0.8
 	burst.direction = way
@@ -291,8 +291,8 @@ static func bubbles(parent: Node3D, where: Vector3, way: Vector3, size := 1.0, c
 	burst.damping_max = 9.0
 	burst.gravity = Vector3.UP * 2.6
 	burst._grow(0.7, 1.3)
-	burst.scale_amount_min = 0.25 + size * 0.3
-	burst.scale_amount_max = 0.7 + size * 1.3
+	burst.scale_amount_min = (0.25 + size * 0.3) * fine
+	burst.scale_amount_max = (0.7 + size * 1.3) * fine
 	burst._play(parent, where)
 
 
