@@ -647,6 +647,9 @@ func _follow_the_fish(room: LanternRoom) -> void:
 		await _walk_to(room, start, 0.4)
 		await _wait(16.0) # watches it go round
 		var was := room.done
+		for i in room.done: # back along the ones that are lit
+			if not _is_fighting() and i < room.done:
+				await _stroll(room, room.on_floor(room.middle_of(room.path[i])), 2.5)
 		while _is_up() and not room.is_solved:
 			if _is_fighting():
 				break

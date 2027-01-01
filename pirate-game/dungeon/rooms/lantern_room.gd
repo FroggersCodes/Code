@@ -19,7 +19,7 @@ var _rings: Array[MeshInstance3D] = []
 var _fish := Node3D.new()
 var _along := 0.0 # metres
 var _asked := -1 # the last one you stood on, which the leader may not have heard about yet
-var _was_on_them := false # you were on the plates when they went dark, so they won't sting until you've stepped off
+var _asleep := false # they've gone dark, and they won't sting again until you're back where you came in
 var _sorry := 0.0 # seconds since you were thrown out
 
 
@@ -120,7 +120,7 @@ func on_told(what: StringName, value: int) -> void:
 				tell(&"solved")
 		&"out":
 			done = 0
-			_was_on_them = true
+			_asleep = true
 			_along = -PACE
 			_asked = -1
 			for ring in _rings:
@@ -147,19 +147,20 @@ func update(delta: float) -> void:
 	if is_solved or dungeon.here != self or not you.is_on_floor() or you.has_fallen:
 		return
 	var plate := plate_under(you.global_position)
-	if plate.x < 0:
-		_was_on_them = false
+	var is_at_start := spot_of(you.global_position).y > middle_of(Vector2i.ZERO).y + HALF
 	if not standing().is_empty(): # you've got enough to worry about
-		_was_on_them = plate.x >= 0
+		_asleep = not is_at_start
 		return
+	if is_at_start:
+		_asleep = false
 	var next := maxi(done, _asked + 1)
 	if plate.x < 0 or path.slice(0, next).has(plate):
 		return
 	if next < path.size() and plate == path[next]:
 		_asked = next
-		_was_on_them = false # so you can't just try them all
+		_asleep = false # so you can't just try them all
 		tell(&"light", next)
-	elif _sorry > 1.0 and not _was_on_them:
+	elif _sorry > 1.0 and not _asleep:
 		_sorry = 0.0
 		_throw_out(you)
 		tell(&"out")
