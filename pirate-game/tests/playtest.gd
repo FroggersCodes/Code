@@ -1448,13 +1448,15 @@ func people(number: int) -> void:
 	_check(least > 15.0, "everyone goes for a walk")
 	_check(longest < 60, "nobody gets stuck (%d frames)" % longest)
 
-	var neighbour: Villager = folk[0]
-	main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
-	await _until(func() -> bool: # they may be on their way somewhere
-		if neighbour.global_position.distance_to(main.player.global_position) > 2.0:
-			main.player.go_ashore(neighbour.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
-		_face(neighbour.global_position)
-		return _prompt() == neighbour.spot.prompt, 5.0)
+	var neighbour: Villager
+	for person: Villager in folk: # not somebody who's at a counter, or you'd talk to the shop instead
+		neighbour = person
+		if await _until(func() -> bool: # they may be on their way somewhere
+			if person.global_position.distance_to(main.player.global_position) > 2.0:
+				main.player.go_ashore(person.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
+			_face(person.global_position)
+			return _prompt() == person.spot.prompt, 3.0):
+			break
 	await _tap("use")
 	await _wait(5)
 	_check(main.cutscene.is_on and neighbour.person.is_acting, "you can talk to people")
