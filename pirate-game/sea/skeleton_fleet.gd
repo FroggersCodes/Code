@@ -22,6 +22,8 @@ const DAWN := 5.6
 
 ## Asks whether anybody still needs the scroll to a dungeon.
 var is_wanted := func(_delve: Delve) -> bool: return true
+## Asks whether a part of the story is going on.
+var is_going_on := func(_part: StringName) -> bool: return false
 ## Asks whether you do.
 var is_needed := func(_delve: Delve) -> bool: return true
 
@@ -38,7 +40,7 @@ func set_up(world: World, weather: Weather) -> void:
 		ship.patrol = patrol
 		add_child(ship)
 		ship.place(patrol.random_spot(world), randf() * TAU)
-		if patrol.rises_at_midnight:
+		if patrol.rises_at_midnight or patrol.part != &"":
 			ship.hide()
 			_waiting[patrol] = 0.0
 		ship.noticed_you.connect(func() -> void: noticed_you.emit(ship))
@@ -150,6 +152,8 @@ func _bring_back(ship: SkeletonShip, eyes: PackedVector3Array, world: World, flo
 
 func _is_time_for(patrol: SkeletonPatrol) -> bool:
 	if patrol.rises_at_midnight and _weather.hour > DAWN: # it's midnight when the hour goes back to 0
+		return false
+	if patrol.part != &"" and not is_going_on.call(patrol.part):
 		return false
 	return patrol.carries == null or is_wanted.call(patrol.carries)
 

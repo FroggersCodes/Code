@@ -45,6 +45,8 @@ var _knows_cannons := false
 var _knows_swords := false
 var _knows_mending := false
 var _knows_shelves := false
+var _page_to_read := -1 # of the journal, as soon as you've got a moment
+var _read_in := 0.0 # seconds
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
 var _sail_input := 0.0 # what your crew's doing with the sails
@@ -104,7 +106,8 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var dungeon_map: DungeonMap = $UI/DungeonMap
 @onready var trip_report: TripReport = $UI/TripReport
 @onready var ledger: Ledger = $UI/Ledger
-@onready var pages: Array[PaperScreen] = [map_screen, dungeon_map, trip_report, ledger]
+@onready var journal: Journal = $UI/Journal
+@onready var pages: Array[PaperScreen] = [map_screen, dungeon_map, trip_report, ledger, journal]
 @onready var curtain: ColorRect = $UI/Curtain
 
 
@@ -147,7 +150,7 @@ func _ready() -> void:
 	_circled = ship
 	_refit()
 	_connect_sounds()
-	quests.set_up(captain, folk, weather, sounds, hud)
+	_connect_story()
 	_connect_friends()
 	for village in villages():
 		_add_shop(village, village.trader_spot, "Talk to the trader", _open_market.bind(village))
@@ -177,7 +180,6 @@ func _ready() -> void:
 	discoveries.forgotten.connect(func(treasure: Treasure) -> void:
 		if ambush.treasure == treasure:
 			ambush.stop())
-	discoveries.heard.connect(captain.hear_of)
 	ambush.began.connect(_on_ambush)
 	party.fights.began.connect(_on_ambush)
 	fighter.fell.connect(_black_out)
@@ -207,7 +209,6 @@ func _ready() -> void:
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
 	skeletons.rose.connect(_on_ship_rose)
-	quests.moved_on.connect(_save)
 	skeletons.went_under.connect(func(enemy: SkeletonShip) -> void:
 		if state == State.PLAYING and not dungeon.is_on and enemy.distance_to(player.global_position) < 400.0:
 			hud.say("The sun's coming up. %s goes back under the sea." % enemy.patrol.title, Hud.PLAIN, 4.0))
@@ -441,6 +442,7 @@ func _process(delta: float) -> void:
 		wildlife.update(player, player.ship, ocean, delta)
 		_update_action(delta)
 		quests.update()
+		quests.stones.let_you_touch(quests.step(Quests.Job.HERON) == "stones")
 		_update_hud()
 		graphics.watch()
 		if player.is_aboard() and player.ship.hull <= 0.0 or ship.hull <= 0.0 and not Party.together:
@@ -452,6 +454,8 @@ func _process(delta: float) -> void:
 		_share_the_wheel()
 		if ship.hull <= 0.0 and state == State.PLAYING and not _is_lost:
 			_lose_the_ship()
+	if state == State.PLAYING:
+		_turn_to_the_page(delta)
 	party.move_people(delta)
 	porter.update(party.mates, delta)
 	if state == State.CHOOSING and not _is_near_friends and _friend_to_follow():
@@ -607,7 +611,11 @@ func spawn_at(village: Village) -> void:
 	sounds.play("bell")
 	_step_ashore(ship, village, ship.berth)
 	hud.say(village.island.display_name, Hud.GOLD, 3.0)
-	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nThe map seller in the village knows where treasure is buried.", 16.0)
+	quests.start_near(village.island.position)
+	if not captain.has_journal:
+		_page_to_read = 0
+		_read_in = 0.5
+	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map, J for the journal.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nThe map seller in the village knows where treasure is buried.", 16.0)
 
 
 ## Straight onto a friend's ship. Yours waits for you in its berth.
@@ -725,6 +733,136 @@ func _connect_friends() -> void:
 				if is_on(vessel):
 					_step_ashore(vessel, village, berth)
 					hud.say("Welcome to %s." % village.island.display_name, Hud.GOLD, 3.0)))
+
+
+# --- The story ------------------------------------------------------------------------
+
+func _connect_story() -> void:
+	quests.stones = get_tree().get_first_node_in_group("stones")
+	quests.give_map = func() -> void:
+		discoveries.give_bells_map()
+		sounds.play("paper")
+		hud.say("Captain Bell's map! Press M to read it.", Hud.GOLD, 4.0)
+		_save()
+	quests.has_box = func() -> bool: return captain.shelves.any(_is_strongbox) or porter.belongings().any(_is_strongbox)
+	quests.hand_over_box = func() -> bool:
+		if not porter.yours or not _is_strongbox(porter.yours.prize):
+			return false
+		porter.let_go()
+		return true
+	quests.set_up(captain, folk, weather, sounds, hud)
+	quests.widow_at = func() -> Vector3:
+		for enemy: SkeletonShip in skeletons.ships():
+			if enemy.patrol.part == Quests.WIDOW:
+				return enemy.position
+		return skeletons.get_node("TheGrinningWidow").position
+	quests.moved_on.connect(_save)
+	quests.found_page.connect(_on_page_found)
+	quests.gave_map.connect(func() -> void:
+		discoveries.give_scroll("\"Press M to read it.\"")
+		_save())
+	party.tale.set_up(party, quests)
+	party.tale.friend_finished.connect(func(mate: Mate, job: int) -> void:
+		var before := captain.pages.size()
+		quests.friend_finished(job as Quests.Job)
+		if captain.pages.size() > before:
+			hud.say("%s has found a page of the journal for both of you. Press J to read it." % mate.called, Hud.GOLD, 6.0)
+			_save())
+	party.tale.touched.connect(_hear_stone)
+	skeletons.is_going_on = func(part: StringName) -> bool:
+		return party.tale.is_anyone_in(SharedTale.Part.WIDOW) and not _is_box_about() if part == Quests.WIDOW else false
+	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void:
+		if enemy.patrol.part == Quests.WIDOW and party.runs_the_sea():
+			var box := Prize.make(Wares.STRONGBOX)
+			porter.leave(box, Transform3D(Basis.IDENTITY, enemy.position * Vector3(1.0, 0.0, 1.0) + enemy.forward() * 6.0), true, true))
+	quests.stones.touched.connect(func(stone: int) -> void:
+		if weather.is_day():
+			hud.say(Tale.line("stones.day"), Hud.PLAIN, 4.0)
+			return
+		party.tale.touch(stone)
+		_hear_stone(stone))
+	quests.stones.page_taken.connect(func() -> void:
+		quests.stones.sleep()
+		quests.find_page(5))
+	dungeon.wants_page = func() -> bool: return not quests.has_page(_page_in_here())
+	dungeon.page_taken.connect(func() -> void: quests.find_page(_page_in_here()))
+	discoveries.found_bells_box.connect(quests.find_page.bind(3))
+	journal.turned.connect(func() -> void: sounds.play("paper", 0.8, 1.15))
+	journal.tracked.connect(func(job: int) -> void:
+		quests.track(job)
+		sounds.play("click", 0.6, 1.2)
+		_save())
+	journal.closed.connect(func() -> void: player.frozen = false)
+
+
+static func _is_strongbox(prize: Prize) -> bool:
+	return prize.good == Wares.STRONGBOX
+
+
+## Somebody's got the strongbox, or it's lying about somewhere.
+func _is_box_about() -> bool:
+	return captain.shelves.any(_is_strongbox) or porter.burdens.any(func(burden: Burden) -> bool: return _is_strongbox(burden.prize)) \
+			or party.mates.any(func(mate: Mate) -> bool: return mate.ship.treasure.any(_is_strongbox))
+
+
+## The page of the journal that's in the dungeon you're in.
+func _page_in_here() -> int:
+	return Quests.WITH_THE_KING if dungeon.delve == Quests.DROWNED else Quests.IN_THE_MOUNTAIN
+
+
+## Somebody's put a hand on one of the stones.
+func _hear_stone(stone: int, _by: Mate = null) -> void:
+	var stones := quests.stones
+	var before := stones.woken
+	var was_right := stones.wake(stone)
+	if player.is_aboard() or dungeon.is_on or player.global_position.distance_to(stones.global_position) > 60.0:
+		return
+	if not was_right:
+		sounds.play("rumble", 0.6, 1.5)
+		hud.say(Tale.line("stones.wrong"), Hud.BAD, 4.0)
+	elif stones.woken > before:
+		sounds.play("chime", 1.0, 0.55 + 0.1 * stones.woken)
+		hud.say(Tale.line("stones.%d" % stones.woken), Hud.PLAIN, 6.0)
+		player.shake(0.12)
+		if stones.is_open():
+			await get_tree().create_timer(6.0, false).timeout
+			if stones.is_open() and state == State.PLAYING:
+				sounds.play("rumble", 0.8)
+				hud.say(Tale.line("stones.open"), Hud.GOLD, 4.0)
+
+
+func _on_page_found(number: int, is_from_friend: bool) -> void:
+	discoveries.refresh() # Captain Bell's map isn't any use now
+	_save()
+	if not is_from_friend:
+		_page_to_read = number
+		_read_in = 1.2 if dungeon.is_on or number == 3 else 0.3
+		sounds.play("paper")
+
+
+## Opens the journal as soon as nothing else is going on.
+func _turn_to_the_page(delta: float) -> void:
+	if _page_to_read < 0 or player.frozen or not player.visible or player.has_fallen:
+		return
+	_read_in -= delta
+	if _read_in > 0.0:
+		return
+	var page := _page_to_read
+	_page_to_read = -1
+	open_journal(page)
+
+
+## Opens it where a page is, or at the list of quests.
+func open_journal(page := 0) -> void:
+	pause_menu.allowed = false
+	player.frozen = true
+	sounds.play("paper")
+	if captain.has_journal:
+		journal.open(captain, quests, page)
+		return
+	captain.has_journal = true
+	_save()
+	journal.introduce(captain, quests)
 
 
 func _on_friend_joined(mate: Mate) -> void:
@@ -983,7 +1121,7 @@ func _read_ledger() -> void:
 		if gate is ForgeGate:
 			captain.hear_of(gate.delve)
 	_save()
-	ledger.open()
+	ledger.open(quests.step(Quests.Job.LAST) != "")
 
 
 ## Goes in. The dungeon has to have been prepared.
@@ -1337,7 +1475,7 @@ func _on_ship_rose(enemy: SkeletonShip) -> void:
 func _on_noticed(enemy: SkeletonShip) -> void:
 	if not is_on(enemy.prey):
 		return
-	hud.say("%s has seen you!" % enemy.patrol.title if enemy.patrol.is_burning else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
+	hud.say("%s has seen you!" % enemy.patrol.title if enemy.patrol.has_a_name() else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
 	if not _knows_cannons:
 		_knows_cannons = true
 		hud.explain("Look out over the left or right side and click to fire your cannons.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
@@ -1352,7 +1490,7 @@ func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
 		_save()
 		hud.say("\"Thank you, captain!\" The merchant pays you %d gold." % thanks, Hud.GOLD, 5.0)
 	else:
-		hud.say("She's going down, and something in the water is still glowing." if enemy.patrol.carries else "She's going down! Grab what floats.", Hud.GOLD, 4.0)
+		hud.say("She's going down, and something in the water is still glowing." if enemy.patrol.carries else "She's going down, and she's still smiling. That's Captain Bell's strongbox in the water!" if enemy.patrol.part == Quests.WIDOW else "She's going down! Grab what floats.", Hud.GOLD, 4.0)
 		_lookout_rest = 6.0 # give you time to read that
 	var sailors := player.ship.people.duplicate()
 	for person: Person in sailors:
@@ -1504,6 +1642,9 @@ func _deck_action() -> String:
 			porter.put_down() # you need both hands
 			player.take_wheel()
 		return "Take the wheel"
+	if not porter.yours and vessel == ship and _is_by_the_stores(feet) and captain.shelves.any(_is_strongbox) and moored_at:
+		_action = _take_strongbox
+		return "Take Captain Bell's strongbox off the shelf"
 	if vessel.moored_at and feet.distance_to(vessel.gangway()) < 2.4:
 		_action = _step_ashore.bind(vessel, vessel.moored_at, vessel.berth)
 		if vessel.berth < Village.PIER_BERTHS:
@@ -1517,6 +1658,14 @@ func _deck_action() -> String:
 		_action = porter.reach_for.bind(burden)
 		return "Pick up the %s" % burden.prize.describe()
 	return ""
+
+
+func _take_strongbox() -> void:
+	for prize: Prize in captain.shelves.filter(_is_strongbox):
+		captain.shelves.erase(prize)
+		porter.hand_you(prize)
+		_save()
+		return
 
 
 ## Next to the shelves or the hatch.
@@ -1616,7 +1765,9 @@ func _moor(village: Village) -> void:
 # --- Menus ----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
+	if event.is_action_pressed("journal") and state == State.PLAYING and not player.frozen:
+		open_journal()
+	elif event.is_action_pressed("map") and state == State.PLAYING and not player.frozen:
 		pause_menu.allowed = false
 		sounds.play("paper")
 		if dungeon.is_on:
@@ -1720,7 +1871,7 @@ func _update_hud() -> void:
 			marks.append({"at": other.position, "kind": Compass.Kind.SHIP, "label": "Merchant in trouble"})
 	for enemy: SkeletonShip in skeletons.ships():
 		if enemy.distance_to(player.global_position) < (SEEN_BURNING if enemy.patrol.is_burning else 450.0 if enemy.mood == SkeletonShip.Mood.HUNT else 300.0):
-			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": enemy.patrol.title if enemy.patrol.is_burning else "Skeletons"})
+			marks.append({"at": enemy.position, "kind": Compass.Kind.SKELETON, "label": enemy.patrol.title if enemy.patrol.has_a_name() else "Skeletons"})
 	if player.is_aboard() and not on.moored_at:
 		for item in flotsam.loot:
 			if World.flat_distance(item.position, on.position) < Flotsam.SIGHT:

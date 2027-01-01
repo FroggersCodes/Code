@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
 
 var main: Node
 var failures := 0
@@ -61,6 +61,7 @@ func _start(test: String, keep_save := false) -> void:
 	root.add_child(main)
 	await process_frame
 	main.graphics.has_warned = true # tests don't run at normal speed
+	main.captain.has_journal = true # it would stop the game at the start of every test
 	heard.clear()
 	main.sounds.child_entered_tree.connect(func(sound: Node) -> void:
 		var title: String = sound.stream.resource_path.get_file().get_basename()
@@ -905,7 +906,7 @@ func sights() -> void:
 	var camp: Camp = get_first_node_in_group("camps")
 	main.player.go_ashore(camp.to_global(camp.castaway_spot * Vector3(0.0, 0.6, 2.0)), 0.0)
 	await _wait(15)
-	_check(await _press_for("Talk to the castaway") and captain.scrolls.size() == 1, "the castaway gives you a scroll")
+	_check(await _press_for("Talk to the castaway") and await _hear_out("wick") and captain.scrolls.size() == 1, "the castaway gives you a scroll")
 	var stones: Stones = get_first_node_in_group("stones")
 	main.player.go_ashore(stones.to_global(Vector3(0.0, 1.0, 2.6)), 0.0)
 	await _wait(15)
@@ -1206,6 +1207,248 @@ func _duel() -> void:
 
 # --- The way into the mountain --------------------------------------------------------
 
+## Looks for every line the game could ask for in story/words.txt.
+func words() -> void:
+	var asked_for := PackedStringArray()
+	var pattern := RegEx.create_from_string("Tale\\.(?:line|lines|page)\\(\"([^\"%]+)\"[,)]")
+	var folders: Array[String] = ["res://"]
+	while folders:
+		var folder: String = folders.pop_back()
+		for inside in DirAccess.get_directories_at(folder):
+			if not inside.begins_with(".") and inside != "tests":
+				folders.append(folder.path_join(inside))
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() == "gd":
+				for found in pattern.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+					asked_for.append(found.get_string(1))
+	_check(asked_for.size() > 20, "the game asks for lines from it (%d)" % asked_for.size())
+	const STEPS: Dictionary[String, String] = {"saltwick": "ask,dig", "gannet": "ask,hunt,carry", "heron": "ask,stones,page", "ember": "ask,riddle,answer,door,forge,page",
+			"cook": "ask", "king": "ask,pieces,key,reef,page", "last": "wait,fight,choose,bell,journal,jump"}
+	for job in STEPS:
+		asked_for.append("quest.%s.title" % job)
+		for step in STEPS[job].split(","):
+			asked_for.append("quest.%s.%s" % [job, step])
+	for page in 9:
+		asked_for.append_array(["page.%d" % (page + 1), "page.%d.title" % (page + 1)])
+	const SAID: Dictionary[String, String] = {"pell": "hello,dig,after,saved,sunk", "ines": "hello,hunt,carry,open,after,saved,sunk", "anselm": "hello,stones,after,saved,sunk",
+			"granny": "riddle,hint.1,hint.2,door,hammer,page.7,page.9,king,pieces.1,pieces.2,key,reef,last,after.1,after.2,saved,sunk", "wick": "map,before,ask,after,saved,sunk,tips",
+			"stones": "1,2,3,4", "page.10": "saved,sunk,saved.title,sunk.title"}
+	for who in SAID:
+		for what in SAID[who].split(","):
+			asked_for.append("%s.%s" % [who, what])
+	for title in asked_for:
+		_check(Tale.has(title) and Tale.page(title) != "", "there's something under [%s]" % title)
+	_check(Tale.line("quest.king.pieces", {"count": 1, "all": 3}).contains("1/3"), "it can fill in numbers")
+	_check("nothing under [nonsense]" in Tale.line("nonsense"), "and a missing line doesn't stop the game")
+	var font: Font = load("res://ui/theme.tres").default_font if load("res://ui/theme.tres").default_font else ThemeDB.fallback_font
+	for title: String in Tale._words: # a speech bubble can't be wider than the screen
+		if title.get_slice(".", 0) in SAID and not title.begins_with("page"):
+			for line in Tale.lines(title):
+				for part in line.split("\n"):
+					_check(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x < 1250.0, "this fits in a speech bubble: %s" % part)
+
+
+## Reads the journal from front to back, and picks a quest.
+func journal() -> void:
+	main.captain.has_journal = false
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(25)
+	var journal: Journal = main.journal
+	var quests: Quests = main.quests
+	_check(journal.visible and journal._is_intro and paused and main.player.frozen, "the first thing you see is who you are")
+	_press_key("use")
+	await _wait(3)
+	_check(journal.visible and not journal._is_intro and journal.spread == 0, "then your captain's journal")
+	_check(journal._jobs.size() == 4 and quests.tracked() == Quests.Job.SALTWICK, "with somebody to ask in every village, and the closest one first")
+	_press_key("move_back")
+	await _wait(3)
+	_check(quests.tracked() == Quests.Job.GANNET and main.captain.tracking == Quests.Job.GANNET, "S picks the next one")
+	for page in 8:
+		_press_key("move_right")
+		await _wait(3)
+	_check(journal.spread == Journal.LAST_SPREAD - 1, "D turns the pages, but not to the last one")
+	_press_key("move_left")
+	await _wait(3)
+	_check(journal.spread == Journal.LAST_SPREAD - 2, "A turns them back")
+	_press_key("journal")
+	await _wait(5)
+	_check(not journal.visible and not paused and not main.player.frozen and main.captain.has_journal, "J closes it")
+	_check("Ines" in main.hud.get_node("%QuestText").text, "what you picked is in the corner of the screen")
+	_check(quests.compass_marks(main.player.global_position).any(func(mark: Dictionary) -> bool: return mark.label == "Ines Marrow"), "and on your compass")
+	_press_key("journal")
+	await _wait(3)
+	_check(journal.visible and journal.spread == 0, "J opens it again")
+	journal.close()
+	await _wait(3)
+	main._save()
+	var again: Captain = Captain.load_or_start(main.save_file, main.first_ship, main.first_gear)
+	_check(again.has_journal and again.tracking == Quests.Job.GANNET, "it remembers all that")
+
+
+## Does what Tam Pell, Ines Marrow, Brother Anselm and Wick want, and gets a page from each of them.
+func story() -> void:
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var player: Player = main.player
+	# A box on Broken Keel.
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	for i in 3:
+		captain.scrolls.append(main.world.bury_treasure(captain.scrolls))
+	main.discoveries.refresh()
+	_check(await _talk_to("pell", "Talk to Tam Pell"), "Tam Pell has a lot to say")
+	_check(captain.bells_map() != null and captain.scrolls.size() == 4 and not captain.can_buy_scroll(), "he gives you Captain Bell's map, even if you've got three already")
+	_check(captain.bells_map().island == "Broken Keel" and quests.step(Quests.Job.SALTWICK) == "dig", "it leads to Broken Keel")
+	var islands := {}
+	for scroll in captain.scrolls:
+		islands[scroll.island] = true
+	_check(islands.size() == 4, "and no other treasure is on the same island")
+	_press_key("map")
+	await _wait(3)
+	_check(main.map_screen.visible, "all of them fit on the map")
+	main.map_screen.close()
+	await _wait(3)
+	var bells := captain.bells_map()
+	var chest: Treasure = main.discoveries._treasures.filter(func(treasure: Treasure) -> bool: return treasure.scroll == bells)[0]
+	player.go_ashore(chest.to_global(Vector3(0.0, 0.5, 1.0)), 0.0)
+	await _wait(10)
+	_face(chest.global_position)
+	await _wake()
+	main.fighter.health = 1000.0
+	_check(await _until(func() -> bool: return main.ambush.standing().size() > 0, 12.0), "somebody's sitting on it")
+	_check(await _until(func() -> bool:
+		_beat_them()
+		return chest.is_safe, 40.0), "you can beat them")
+	await _walk_to(chest.position, 15.0, 1.0)
+	_hold("use", true)
+	await _wait(85)
+	_hold("use", false)
+	_check(quests.has_page(3) and captain.bells_map() == null, "there's a page in the box")
+	_check(await _until(func() -> bool: return main.journal.visible, 5.0) and main.journal.spread == 1, "and the journal opens there")
+	main.journal.close()
+	await _wait(3)
+	_check(quests.step(Quests.Job.SALTWICK) == "", "that's Saltwick done")
+
+	# A strongbox that somebody's stolen.
+	main.porter.clear_dungeon()
+	var widow: SkeletonShip = main.skeletons._ships.filter(func(ship: SkeletonShip) -> bool: return ship.patrol.part == Quests.WIDOW)[0]
+	_check(not widow.visible, "the Grinning Widow isn't there until somebody's looking for her")
+	_check(await _talk_to("ines", "Talk to Ines Marrow"), "Ines Marrow tells you about her")
+	main.ship.place(Vector3(0.0, 0.0, 450.0), 0.0)
+	main.moored_at = null
+	_check(await _until(func() -> bool: return widow.visible, 5.0), "and then she's there")
+	_check(quests.place_of(Quests.Job.GANNET).distance_to(widow.position) < 5.0, "the compass follows her around")
+	player.board(main.ship.model.eye)
+	await _wait(3)
+	main.ship.place(widow.position + Vector3(70.0, 0.0, 0.0), 0.0)
+	widow.hull = 0.0
+	_check(await _until(func() -> bool: return main.porter.burdens.any(func(burden: Burden) -> bool: return burden.prize.good == Wares.STRONGBOX), 5.0), "sink her and the strongbox floats up")
+	_check(quests.step(Quests.Job.GANNET) == "carry", "you need to get it home")
+	var box: Burden = main.porter.burdens.filter(func(burden: Burden) -> bool: return burden.prize.good == Wares.STRONGBOX)[0]
+	main.ship.place(box.global_position + Vector3(3.0, 0.0, 0.0), 0.0)
+	_check(await _until(func() -> bool: return captain.shelves.any(main._is_strongbox), 5.0), "your crew pulls it out of the water")
+	await _wait(30)
+	main._save()
+	_check(not main._is_box_about() == false and not main.skeletons._is_time_for(widow.patrol), "she won't be back as long as you've got it")
+	var cove: Village = main.villages()[1]
+	main.spawn_at(cove)
+	await _wait(5)
+	main._open_market(cove)
+	main.market.get_node("%SellAll").pressed.emit()
+	_check(captain.shelves.size() == 1 and main._is_strongbox(captain.shelves[0]), "no trader wants it")
+	main.market.leave()
+	await _wait(3)
+	_check(await _talk_to("ines", "Talk to Ines Marrow") and not quests.has_page(4), "she can't open it from a hundred metres away")
+	player.board(main.ship.gangway())
+	await _wait(5)
+	_check(await _to_the_shelves(), "you can walk to your shelves")
+	_check(await _press_for("Take Captain Bell's strongbox off the shelf") and main.porter.yours != null, "and take it in your arms")
+	var gold := captain.gold
+	_check(await _talk_to("ines", "Talk to Ines Marrow"), "she opens it")
+	await _wait(20)
+	_check(quests.has_page(4) and captain.gold == gold + Quests.INES_PAYS and main.porter.yours == null, "there's a page and %d gold for you" % Quests.INES_PAYS)
+	main.journal.close()
+	await _wait(3)
+
+	# Four stones at night.
+	_check(await _talk_to("anselm", "Talk to Brother Anselm"), "Brother Anselm sends you to the Whispering Stones")
+	await _wait(3)
+	var stones := quests.stones
+	main.weather.hour = 13.0
+	_check(await _touch(Stones.FALLEN) and stones.woken == 0, "they're only stones in the daytime")
+	main.weather.hour = 22.0
+	await _touch(Stones.FALLEN)
+	await _touch(Stones.HOLED)
+	_check(stones.woken == 2, "at night they wake up")
+	await _touch(3)
+	_check(stones.woken == 0, "if you touch the wrong one you have to start again")
+	for stone in Stones.ORDER:
+		_check(await _touch(stone), "you can touch stone %d" % stone)
+	_check(stones.is_open() and quests.step(Quests.Job.HERON) == "page", "wake all four and the altar opens")
+	player.go_ashore(stones.to_global(Vector3(0.0, 1.0, 2.6)), 0.0)
+	await _wait(15)
+	_check(await _press_for("Take the page") and quests.has_page(5) and stones.woken == 0, "there's a page inside")
+	_check(await _until(func() -> bool: return main.journal.visible, 5.0), "which you can read")
+	main.journal.close()
+	await _wait(3)
+	_check(quests.open_jobs() == [Quests.Job.EMBER], "and only Port Ember is left")
+
+	# The cook.
+	captain.met_castaway = true
+	captain.pages.append(7)
+	await _wait(3)
+	_check(quests.tracked() == Quests.Job.COOK, "the page in the mountain is about him")
+	_check(await _talk_to("wick", "Talk to the castaway"), "he remembers you")
+	await _wait(20)
+	_check(quests.has_page(8) and quests.tellers["wick"].prompt == Castaway.FRIEND, "he has a page too, and a name")
+	main.journal.close()
+	await _wait(3)
+	captain.pages.append_array([6, 9])
+	await _wait(3)
+	_check(quests.has_every_page() and quests.step(Quests.Job.LAST) == "wait", "once you've got every page, there's one thing left to do")
+	_check_heard(["paper", "chime", "rumble"])
+
+
+## Goes up to somebody in the story and hears everything they've got to say.
+func _talk_to(who: String, offer: String) -> bool:
+	var teller: Storyteller = main.quests.tellers[who]
+	var at := teller.global_transform * Vector3(0.1, 0.4, -2.0)
+	if main.porter.yours == null:
+		main.player.go_ashore(at, 0.0)
+	else: # without letting go of anything
+		main.player.go_ashore(at, 0.0)
+	await _wait(12)
+	_face(teller.global_position)
+	if not await _press_for(offer):
+		return false
+	return await _hear_out(who)
+
+
+## Keeps pressing E until they're done.
+func _hear_out(who: String) -> bool:
+	var teller: Storyteller = main.quests.tellers[who]
+	for i in 40:
+		await _wait(4)
+		if not teller.is_telling():
+			await _wait(4)
+			return true
+		await _press_for("Go on...", 0.3)
+	return false
+
+
+func _touch(stone: int) -> bool:
+	var spot: Spot = main.quests.stones._touch_spots[stone]
+	var middle: Vector3 = main.quests.stones.global_position
+	var out := (spot.global_position - middle) * Vector3(1, 0, 1)
+	var side := 1.0 if stone == Stones.TURNED else -1.0
+	var island: Island = main.world.nearest_island(spot.global_position)
+	var at := spot.global_position + out.normalized() * 1.1 * side
+	main.player.go_ashore(Vector3(at.x, island.height_at(at) + 0.6, at.z), 0.0)
+	await _wait(12)
+	_face(spot.global_position)
+	return await _press_for("Touch the stone")
+
+
 ## Listens to Granny Brine, works out the riddle and does what it says.
 func quest() -> void:
 	var town: Village = main.villages()[2]
@@ -1213,8 +1456,8 @@ func quest() -> void:
 	await _wait(5)
 	var captain: Captain = main.captain
 	var quests: Quests = main.quests
-	var granny := quests.teller
-	_check(quests.step() == Quests.Step.LISTEN and "Port Ember" in main.hud.get_node("%QuestText").text, "you're told where to start")
+	var granny := quests.tellers["granny"]
+	_check(quests.step(Quests.Job.EMBER) == "ask" and "Port Ember" in main.hud.get_node("%QuestText").text, "you start with whoever's closest")
 	_check(not quests.compass_marks(main.player.global_position).is_empty(), "she's on your compass when you're close")
 	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
 	_check(await _press_for("Listen to Granny Brine") and granny.is_telling(), "you can listen to her")
@@ -1225,18 +1468,20 @@ func quest() -> void:
 	_check(not granny.is_telling() and captain.riddles == 0, "she stops if you walk off")
 	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
 	await _press_for("Listen to Granny Brine")
-	_check(await _until(func() -> bool: return not granny.is_telling(), 40.0), "she tells you all of it by herself")
+	_check(await _until(func() -> bool: return not granny.is_telling(), 90.0), "she tells you all of it by herself")
 	await _wait(3)
-	_check(captain.riddles == 1 and quests.step() == Quests.Step.RIDDLE and "nobody" in quests.words(), "now you've got a riddle")
-	_check(quests.compass_marks(main.player.global_position).is_empty(), "but nobody tells you what it means")
-	for hint in Quests.HINTS.size():
+	_check(captain.riddles == 1 and quests.step(Quests.Job.EMBER) == "riddle" and "nobody" in quests.words(), "now you've got a riddle")
+	_check(quests.place_of(Quests.Job.EMBER) == Vector3.INF, "but nobody tells you what it means")
+	await _wait(20)
+	_check(quests.has_page(6) and main.journal.visible and main.journal.spread == 3, "and a page of the journal, which opens by itself")
+	_press_key("use")
+	await _wait(3)
+	_check(not main.journal.visible and not paused and not main.player.frozen, "E closes it")
+	for hint in Quests.HINTS:
 		await _press_for("Listen to Granny Brine")
-		for line: String in Quests.HINTS[hint]:
-			await _wait(4)
-			await _press_for("Go on...")
-		await _wait(20)
+		await _hear_out("granny")
 	_check(captain.riddles == 3 and "midnight" in quests.words(), "unless you ask her twice")
-	_check(quests.compass_marks(main.player.global_position).size() == 1, "and then it's on your compass")
+	_check(quests.compass_marks(main.player.global_position).any(func(mark: Dictionary) -> bool: return "smokes" in mark.label), "and then it's on your compass")
 
 	var burning: SkeletonShip = main.skeletons._ships.filter(func(ship: SkeletonShip) -> bool: return ship.patrol.is_burning)[0]
 	main.weather.hour = 21.0
@@ -1251,10 +1496,19 @@ func quest() -> void:
 		captain.take_scroll_to(Quests.CINDER)
 		_check(DungeonPlan.boss_of(captain.dungeon_scrolls[0].number) == RoomShapes.Boss.FORGEMASTER, "it's always the Forgemaster until you have his hammer")
 	await _wait(3)
-	_check(quests.step() == Quests.Step.DOOR, "the scroll goes to the iron door")
+	_check(quests.step(Quests.Job.EMBER) == "door", "the scroll goes to the iron door")
 	captain.gear.append(Smithing.HAMMER)
+	captain.dungeon_scrolls.clear()
 	await _wait(3)
-	_check(quests.step() == Quests.Step.FORGE, "the hammer goes to a smith")
+	_check(quests.step(Quests.Job.EMBER) == "page" and quests.step(Quests.Job.COOK) == "", "if you missed the page in the mountain, Granny Brine has it")
+	await _press_for("Listen to Granny Brine")
+	await _hear_out("granny")
+	await _wait(20)
+	_check(quests.has_page(7) and main.journal.visible, "so you get it anyway")
+	main.journal.close()
+	await _wait(3)
+	_check(quests.step(Quests.Job.EMBER) == "forge", "the hammer goes to a smith")
+	_check(quests.step(Quests.Job.COOK) == "ask", "and now you know about the cook")
 	var bosses := {}
 	for i in 40:
 		captain.dungeon_scrolls.clear()
@@ -1264,25 +1518,28 @@ func quest() -> void:
 	captain.gather(Smithing.RECIPES[0].needs)
 	captain.make(Smithing.RECIPES[0])
 	await _wait(3)
-	_check(quests.step() == Quests.Step.TALE and main.hud.get_node("%QuestTitle").text == Quests.SECOND_TITLE, "and then there's another story")
+	_check(quests.step(Quests.Job.KING) == "ask" and main.hud.get_node("%QuestTitle").text == Tale.line("quest.king.title"), "and then there's another story")
 	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
 	await _press_for("Listen to Granny Brine")
-	for line in Quests.TALE.slice(1):
-		await _wait(4)
-		await _press_for("Go on...")
-	_check(await _until(func() -> bool: return captain.knows_the_king, 10.0) and Quests.DROWNED in captain.heard_of, "about a king, and a key in three pieces")
+	await _hear_out("granny")
+	_check(captain.knows_the_king and Quests.DROWNED in captain.heard_of, "about a king, and a key in three pieces")
 	await _wait(3)
-	_check(quests.step() == Quests.Step.PIECES and "0/3" in quests.words(), "so you need the pieces")
+	_check(quests.step(Quests.Job.KING) == "pieces" and "0/3" in quests.words(), "so you need the pieces")
 	captain.gather({Smithing.KEY_PIECE: 3} as Dictionary[Stuff, int])
 	await _wait(3)
-	_check(quests.step() == Quests.Step.KEY, "and an anvil")
+	_check(quests.step(Quests.Job.KING) == "key", "and an anvil")
 	captain.make(Smithing.RECIPES[-1])
 	await _wait(3)
-	_check(quests.step() == Quests.Step.REEF and captain.scroll_to(Quests.DROWNED) != null and quests.pieces() == 0, "and then you've got the key")
+	_check(quests.step(Quests.Job.KING) == "reef" and captain.scroll_to(Quests.DROWNED) != null and quests.pieces() == 0, "and then you've got the key")
 	captain.dungeon_scrolls.clear()
 	captain.been_to.append(Quests.DROWNED)
 	await _wait(3)
-	_check(quests.step() == Quests.Step.DONE and main.hud.get_node("%QuestText").text == "", "once you've used it, you're done")
+	_check(quests.step(Quests.Job.KING) == "page", "once you've used it, she wants to know what he gave you")
+	await _press_for("Listen to Granny Brine")
+	await _hear_out("granny")
+	await _wait(20)
+	_check(quests.has_page(9) and quests.step(Quests.Job.KING) == "", "and that's all of hers")
+	main.journal.close()
 	await _wait(60)
 	await _press_for("Listen to Granny Brine")
 	_check(granny.is_talking(), "she still has something to say")

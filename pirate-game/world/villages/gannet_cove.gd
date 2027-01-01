@@ -74,6 +74,7 @@ func _lay_out() -> void:
 		island.keep_clear(spot.x, spot.y, 7.0)
 		island.add_shade(spot.x, spot.y, 5.0)
 	_add_shops()
+	_add_tally()
 	_add_mill()
 	_add_barn()
 	_add_fields()
@@ -180,6 +181,36 @@ func _shop(shop: Transform3D) -> void:
 	_join_path(front, 2.6)
 	_stop(front, shop.origin)
 	island.keep_clear(shop.origin.x, shop.origin.z, 4.5)
+
+
+## Where Ines Marrow counts the boats: a board with a mark for each one, and the book she writes them in.
+func _add_tally() -> void:
+	_stand(6.4, 75.0, 1.0, 92.0)
+	Buildings.barrel(_model, Vector3(0.95, 0.0, 0.25), 1.05)
+	_solid_pole(Vector3(0.95, 0.0, 0.25), 0.42, 1.1)
+	_model.use(Surface.LEATHER, Color("5a3428")).box(Vector3(0.95, 1.04, 0.25), Vector3(0.52, 0.035, 0.36), 0.01) # the book
+	for side: float in [-1.0, 1.0]:
+		_model.use(Surface.CLOTH, Color("e6dabc")).box(Vector3(0.95 + side * 0.122, 1.07, 0.25), Vector3(0.235, 0.03, 0.32), 0.012)
+	for i in 6:
+		_model.use(Surface.PLAIN, Color("4a3b30")).box(Vector3(0.95 - 0.12, 1.087, 0.14 + i * 0.042), Vector3(0.16 - 0.05 * (i % 2), 0.002, 0.008), 0.0)
+	_model.place = _model.place * Transform3D(Basis(Vector3.UP, 0.28), Vector3(-1.05, 0.0, 0.1))
+	# The board's next to her. Ten boats, in fives, and one that hasn't got a line through it.
+	for x: float in [-1.15, 0.55]:
+		_model.use(Surface.WOOD, Buildings.TIMBER).spar(Vector3(x, -0.4, -0.95), Vector3(x, 2.25, -0.95), 0.06, 0.055)
+	_model.use(Surface.PLANKS, Color("3c4246")).box(Vector3(-0.3, 1.55, -0.9), Vector3(1.75, 1.05, 0.05), 0.01)
+	_model.use(Surface.WOOD, Buildings.PLANK)
+	for y: float in [1.0, 2.1]:
+		_model.box(Vector3(-0.3, y, -0.88), Vector3(1.9, 0.09, 0.1), 0.012)
+	_model.use(Surface.PLAIN, Color("e9e4d6"))
+	for row in 2:
+		for i in 4:
+			_model.spar(Vector3(-0.95 + i * 0.13, 1.72 - row * 0.42, -0.868), Vector3(-0.94 + i * 0.13, 1.96 - row * 0.42, -0.868), 0.011, 0.011, 4)
+			_model.spar(Vector3(-0.2 + i * 0.13, 1.72 - row * 0.42, -0.868), Vector3(-0.19 + i * 0.13, 1.96 - row * 0.42, -0.868), 0.011, 0.011, 4)
+		_model.spar(Vector3(-1.01, 1.74 - row * 0.42, -0.866), Vector3(-0.49, 1.94 - row * 0.42, -0.866), 0.011, 0.011, 4)
+	_model.spar(Vector3(-0.26, 1.74, -0.866), Vector3(0.26, 1.94, -0.866), 0.011, 0.011, 4)
+	_solid(Vector3(-0.3, 1.1, -0.95), Vector3(1.9, 2.3, 0.2))
+	_stand(6.4, 75.0, 1.0, 92.0)
+	_tell_story("ines", Vector3(-0.05, 0.0, -0.1))
 
 
 func _add_mill() -> void:

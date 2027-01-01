@@ -52,6 +52,7 @@ func _lay_out() -> void:
 
 	_add_lanterns()
 	_add_tree()
+	_add_shrine()
 	_add_boats()
 	_add_greenery()
 	yard = Vector3(13.0, 21.0, 6.0)
@@ -271,6 +272,30 @@ func _add_tree() -> void:
 	island.keep_clear(TREE.x, TREE.y, 9.0)
 	island.add_shade(TREE.x, TREE.y, 9.0)
 	_stop(Vector3(1.4, 0.0, 25.5), Vector3(TREE.x, 0.0, TREE.y))
+
+
+## Brother Anselm's lanterns, one for everybody who's been lost at sea. Three of them stand on their own.
+func _add_shrine() -> void:
+	_stand(6.4, 24.6, 1.5, 30.0)
+	for step in 3: # like stairs, with lanterns on every one
+		_model.use(Surface.WOOD, WOOD.darkened(0.12 * step)).box(Vector3(0.0, 0.22 + step * 0.36, -1.05 - step * 0.42), Vector3(3.3, 0.44 + step * 0.72, 0.42), 0.02)
+		for i in 9 - step:
+			var x := (i - (8 - step) * 0.5) * 0.37
+			_details.place = _model.place * Transform3D(Basis.from_scale(Vector3.ONE * (0.85 + 0.25 * absf(sin(i * 2.3 + step)))), Vector3(x, 0.76 + step * 0.72, -1.05 - step * 0.42))
+			_paper_lantern(PAINTS[(i + step) % PAINTS.size()])
+	_solid(Vector3(0.0, 0.8, -1.45), Vector3(3.4, 1.9, 1.3))
+	_model.use(Surface.WOOD, WOOD.darkened(0.3)).spar(Vector3(1.25, -0.2, 0.1), Vector3(1.25, 2.15, 0.1), 0.05, 0.04)
+	_model.spar(Vector3(1.25, 2.05, 0.1), Vector3(0.0, 2.3, 0.6), 0.03, 0.02)
+	for i in 3: # the cook, you, and Captain Bell
+		var hook := Vector3(1.25, 2.05, 0.1).lerp(Vector3(0.0, 2.3, 0.6), 0.28 + i * 0.34)
+		_model.use(Surface.ROPE, Buildings.ROPE).spar(hook, hook - Vector3.UP * (0.3 + 0.16 * (i % 2)), 0.008, 0.008, 4)
+		_details.place = _model.place * Transform3D(Basis.IDENTITY, hook - Vector3.UP * (0.24 + 0.16 * (i % 2)))
+		_paper_lantern([PAINTS[0], Color("8f9a9b"), Color("7fd8d0")][i])
+	_details.place = _model.place
+	_solid_pole(Vector3(1.25, 0.0, 0.1), 0.07, 2.1)
+	_lamp(_model.place * Vector3(0.0, 1.9, 0.4), 9.0, 1.5)
+	island.keep_clear(6.4, 24.6, 4.0)
+	_tell_story("anselm", Vector3(-0.2, 0.0, -0.15))
 
 
 func _add_boats() -> void:

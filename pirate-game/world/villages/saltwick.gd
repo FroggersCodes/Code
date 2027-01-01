@@ -42,6 +42,7 @@ func _lay_out() -> void:
 	_add_houses()
 	_add_shops()
 	_add_beach()
+	_add_net_corner()
 	_add_lighthouse()
 
 	var well := _round_bay(8.5, 61.8)
@@ -227,6 +228,32 @@ func _add_beach() -> void:
 	_stand_at(baskets, center)
 	for spot: Vector3 in [Vector3(0.0, 0.3, 0.0), Vector3(0.75, 0.3, 0.15), Vector3(0.36, 0.88, 0.05), Vector3(1.7, 0.3, -0.3)]:
 		Buildings.crate(_details, spot, 0.58, spot.x * 0.6)
+
+
+## Where Tam Pell sits and mends nets, next to what he could save of the Kittiwake's spare parts.
+func _add_net_corner() -> void:
+	_stand_at(_round_bay(4.5, 48.6), _round_bay(-3.0, 30.0))
+	Buildings.crate(_model, Vector3(0.0, 0.215, -0.06), 0.43, 0.0) # his seat
+	_model.use(Surface.CLOTH, Color("46606b")).box(Vector3(0.0, 0.445, -0.06), Vector3(0.42, 0.035, 0.42), 0.015)
+	_solid(Vector3(0.0, 0.5, -0.06), Vector3(0.5, 1.0, 0.5))
+	# A net hanging between two poles, half mended.
+	for side: float in [-1.0, 1.0]:
+		_model.use(Surface.BARK, Buildings.GREY_WOOD).spar(Vector3(1.75 * side, -0.4, -1.25), Vector3(1.7 * side, 2.15, -1.25), 0.06, 0.045)
+	_model.spar(Vector3(-1.85, 2.02, -1.25), Vector3(1.85, 2.06, -1.25), 0.04, 0.035)
+	_model.use(Surface.ROPE, Color("a3916c"))
+	for i in 15:
+		var x := lerpf(-1.62, 1.62, i / 14.0)
+		var low := 0.35 + 0.45 * maxf(sin(i * 0.9), 0.0)
+		for lean: float in [-0.35, 0.35]:
+			_model.spar(Vector3(x, 2.02, -1.25), Vector3(clampf(x + lean * (2.02 - low), -1.72, 1.72), low, -1.25 + 0.05 * sin(i * 2.1)), 0.008, 0.008, 4)
+	_solid(Vector3(0.0, 1.0, -1.25), Vector3(3.7, 2.0, 0.2))
+	# A ship's bell that isn't on a ship any more, and his crutch.
+	Buildings.barrel(_model, Vector3(1.15, 0.0, -0.35), 0.8)
+	_solid_pole(Vector3(1.15, 0.0, -0.35), 0.36, 0.9)
+	_model.use(Surface.WOOD, Color("7c5c3c")).spar(Vector3(0.68, 0.02, 0.22), Vector3(0.86, 1.24, -0.2), 0.022, 0.02)
+	_model.box(Vector3(0.865, 1.26, -0.21), Vector3(0.05, 0.05, 0.26), 0.02)
+	Buildings.coil(_model, Vector3(-1.25, 0.0, -0.2))
+	_tell_story("pell", Vector3(0.0, 0.0, 0.0))
 
 
 func _add_lighthouse() -> void:

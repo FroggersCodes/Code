@@ -7,7 +7,7 @@ const ALL: Array[Good] = [
 	preload("res://loot/goods/sugar.tres"), preload("res://loot/goods/rum.tres"), preload("res://loot/goods/spices.tres"), preload("res://loot/goods/silk.tres"),
 	preload("res://loot/goods/pearl.tres"), preload("res://loot/goods/ruby.tres"), preload("res://loot/goods/skull.tres"), preload("res://loot/goods/idol.tres"),
 	preload("res://loot/goods/chest_1.tres"), preload("res://loot/goods/chest_2.tres"), preload("res://loot/goods/chest_3.tres"), preload("res://loot/goods/chest_4.tres"), preload("res://loot/goods/chest_5.tres"),
-	preload("res://loot/goods/drowned_chest.tres"),
+	preload("res://loot/goods/drowned_chest.tres"), preload("res://loot/goods/strongbox.tres"),
 ]
 ## From plain wood to solid gold.
 const CHESTS: Array[Good] = [
@@ -16,6 +16,7 @@ const CHESTS: Array[Good] = [
 const IDOL := preload("res://loot/goods/idol.tres")
 const PEARL := preload("res://loot/goods/pearl.tres")
 const DROWNED := preload("res://loot/goods/drowned_chest.tres")
+const STRONGBOX := preload("res://loot/goods/strongbox.tres") # Captain Bell's, and nobody would dare buy it
 const RUBY := preload("res://loot/goods/ruby.tres")
 const FULL: Array[int] = [180, 300, 550, 1000] # gold that takes a better chest
 
@@ -40,6 +41,7 @@ static func size_of(good: Good) -> Vector3:
 	match good.look:
 		Good.Look.CHEST, Good.Look.DROWNED: return Vector3(Riches.WIDE + 0.05, 0.82, Riches.DEEP + 0.05) * CHEST_SIZE
 		Good.Look.IDOL: return Vector3(0.4, 0.9, 0.34) * IDOL_SIZE
+		Good.Look.STRONGBOX: return Vector3(0.68, 0.5, 0.48)
 	return CRATE + Vector3(0.02, 0.1, 0.02)
 
 
@@ -65,6 +67,8 @@ static func draw(model: MeshMaker, good: Good) -> void:
 			Riches.chest(model, 0.0, good.rank)
 		Good.Look.DROWNED:
 			_drowned_chest(model)
+		Good.Look.STRONGBOX:
+			_strongbox(model)
 		Good.Look.IDOL:
 			model.place = before * Transform3D(Basis.from_scale(Vector3.ONE * IDOL_SIZE), Vector3.ZERO)
 			Riches.idol(model)
@@ -89,6 +93,37 @@ static func _drowned_chest(model: MeshMaker) -> void:
 		Coral.grow(model, Coral.Kind.BARNACLES, Coral.on(spot, Vector3.BACK, spot.x * 9.0), 0.42, Color.WHITE)
 	Coral.grow(model, Coral.Kind.BARNACLES, Coral.on(Vector3(0.55, 0.3, 0.1), Vector3.RIGHT), 0.5, Color.WHITE)
 	model.place = before
+
+
+## Iron all over, with three locks and a brass bell on the lid.
+static func _strongbox(model: MeshMaker) -> void:
+	const WIDE := 0.62
+	const DEEP := 0.42
+	const HIGH := 0.4
+	const DARK := Color("39434a")
+	model.use(Surface.IRON, Color("56636b")).box(Vector3(0.0, HIGH * 0.5, 0.0), Vector3(WIDE, HIGH, DEEP), 0.012)
+	model.use(Surface.IRON, DARK)
+	for y: float in [0.03, 0.27, HIGH - 0.015]:
+		model.box(Vector3(0.0, y, 0.0), Vector3(WIDE + 0.024, 0.045, DEEP + 0.024), 0.006)
+	for x: float in [-0.22, 0.0, 0.22]:
+		model.box(Vector3(x, HIGH * 0.5, 0.0), Vector3(0.05, HIGH + 0.02, DEEP + 0.03), 0.006)
+	for side: float in [-1.0, 1.0]: # a handle at each end
+		var ring := PackedVector3Array()
+		for i in 9:
+			var turn := PI * i / 8.0
+			ring.append(Vector3(side * (WIDE * 0.5 + 0.012 + 0.035 * sin(turn)), 0.235 - 0.02 * sin(turn), 0.075 * cos(turn)))
+		var thick := PackedFloat32Array()
+		thick.resize(ring.size())
+		thick.fill(0.011)
+		model.tube(ring, thick, 6)
+	for z: float in [-1.0, 1.0]:
+		for x: float in [-0.285, -0.11, 0.11, 0.285]:
+			for y: float in [0.03, 0.27]:
+				model.use(Surface.IRON, Color("7b878d")).ball(Vector3(x, y, z * (DEEP * 0.5 + 0.014)), Vector3(0.022, 0.022, 0.014), 8)
+	for x: float in [-0.11, 0.0, 0.11]: # one for each time she changed her mind
+		model.use(Surface.POLISHED, Color("b08a35")).box(Vector3(x * 1.35, 0.2, DEEP * 0.5 + 0.022), Vector3(0.07, 0.085, 0.018), 0.006)
+		model.use(Surface.PLAIN, Color("17130e")).box(Vector3(x * 1.35, 0.195, DEEP * 0.5 + 0.0315), Vector3(0.011, 0.032, 0.002), 0.0)
+	model.use(Surface.POLISHED, Color("c19a3d")).lathe(Vector3(0.0, HIGH + 0.004, 0.0), PackedVector2Array([Vector2(0.0, 0.085), Vector2(0.018, 0.083), Vector2(0.034, 0.066), Vector2(0.041, 0.035), Vector2(0.06, 0.006), Vector2(0.06, 0.0), Vector2(0.0, 0.0)]), 18)
 
 
 # --- Small things ---------------------------------------------------------------------

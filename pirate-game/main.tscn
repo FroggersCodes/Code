@@ -68,6 +68,9 @@
 [ext_resource type="Resource" path="res://combat/gear/harpoon_gun.tres" id="86"]
 [ext_resource type="Resource" path="res://dungeon/delves/mount_cinder.tres" id="57"]
 [ext_resource type="PackedScene" path="res://ui/ledger.tscn" id="58"]
+[ext_resource type="PackedScene" path="res://ui/journal.tscn" id="ui_journal"]
+[ext_resource type="Script" path="res://friends/shared_tale.gd" id="shared_tale"]
+[ext_resource type="Script" path="res://quests/last_watch.gd" id="last_watch"]
 [ext_resource type="Script" path="res://ship/gangplank.gd" id="59"]
 [ext_resource type="Script" path="res://friends/party.gd" id="60"]
 [ext_resource type="Script" path="res://friends/shared_sea.gd" id="61"]
@@ -191,6 +194,20 @@ gold_min = 90
 gold_max = 130
 skulls = 2
 
+[node name="TheGrinningWidow" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 690, 0, -10)
+script = ExtResource("24")
+type = ExtResource("14")
+title = "The Grinning Widow"
+reach = 130.0
+minutes_until_back = 3.0
+hull_level = 1
+gun_level = 1
+part = &"widow"
+gold_min = 55
+gold_max = 85
+skulls = 1
+
 [node name="TheEverburning" type="Marker3D" parent="SkeletonFleet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 470, 0, -300)
 script = ExtResource("24")
@@ -251,6 +268,9 @@ script = ExtResource("shared_loads")
 [node name="Trip" type="Node" parent="Party"]
 script = ExtResource("68")
 
+[node name="Tale" type="Node" parent="Party"]
+script = ExtResource("shared_tale")
+
 [node name="Neighbours" type="Node" parent="Party"]
 script = ExtResource("63")
 
@@ -308,6 +328,9 @@ visible = false
 visible = false
 
 [node name="Ledger" parent="UI" instance=ExtResource("58")]
+visible = false
+
+[node name="Journal" parent="UI" instance=ExtResource("ui_journal")]
 visible = false
 
 [node name="FriendsMenu" parent="UI" instance=ExtResource("65")]

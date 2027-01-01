@@ -27,6 +27,7 @@ var _way_up: Spot
 var _ride := ""
 var _hoist_spot := Vector2.ZERO
 var _is_laid_out := false
+var _page_spot := Vector2.ZERO
 
 
 func _design() -> void:
@@ -48,6 +49,8 @@ func _design() -> void:
 	take(_lift, 2.0, false)
 	_hoist_spot = clearest_spot(_lift + side * 3.4, 1.1)
 	take(_hoist_spot, 1.1, false)
+	_page_spot = clearest_spot(_lift - side * 2.9, 0.7)
+	take(_page_spot, 0.7, false)
 	model.place = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(door.at + ahead * 7.4))
 	_stand = model.place
 	if plan.is_sea():
@@ -79,6 +82,8 @@ func _design() -> void:
 
 func _fill() -> void:
 	add_hoist(_hoist_spot)
+	if dungeon.wants_page.call():
+		_pin_up_page()
 	for i in _heaps.size():
 		add_pile(on_floor(_heaps[i]), 1 + i % 3)
 	_shown = Node3D.new()
@@ -114,6 +119,23 @@ func _fill() -> void:
 	_way_up = Spot.make(_ride, on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
 	_way_up.hold = 1.0
 	add_child(_way_up)
+
+
+## Captain Bell was here before you.
+func _pin_up_page() -> void:
+	var post := MeshMaker.new()
+	TornPage.draw_post(post, Color("54453a"))
+	var stand := Node3D.new()
+	var to := plan.doors[0].at - _page_spot
+	stand.transform = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), on_floor(_page_spot))
+	post.add_to(stand, "Post")
+	var page := TornPage.make(func() -> void:
+		stand.get_node("Page").queue_free()
+		dungeon.page_taken.emit())
+	page.name = "Page"
+	page.position = Vector3(0.0, 1.32, 0.02)
+	stand.add_child(page)
+	add_child(stand)
 
 
 func _prize_title() -> StringName:

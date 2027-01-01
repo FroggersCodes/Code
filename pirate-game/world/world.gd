@@ -78,7 +78,7 @@ func nearest_island(point: Vector3) -> Island:
 func bury_treasure(scrolls: Array[Scroll]) -> Scroll:
 	var scroll := Scroll.new()
 	scroll.level = Threat.pick()
-	_hide_treasure(scroll, _somewhere_new(scrolls))
+	hide_treasure(scroll, somewhere_new(scrolls))
 	return scroll
 
 
@@ -88,18 +88,18 @@ func check_scrolls(scrolls: Array[Scroll]) -> void:
 	for scroll in scrolls:
 		var island := island_named(scroll.island)
 		if not island or island.harbor:
-			_hide_treasure(scroll, _somewhere_new(scrolls))
+			hide_treasure(scroll, somewhere_new(scrolls))
 		elif not island.is_free(scroll.spot.x, scroll.spot.z, DIG_ABOVE, DIG_BELOW, DIG_ROOM, DIG_ROOM, DIG_STEEPEST):
-			_hide_treasure(scroll, island)
+			hide_treasure(scroll, island)
 
 
-func _somewhere_new(scrolls: Array[Scroll]) -> Island:
+func somewhere_new(scrolls: Array[Scroll]) -> Island:
 	var known := scrolls.map(func(scroll: Scroll) -> String: return scroll.island)
 	return islands.filter(func(island: Island) -> bool:
 		return not island.harbor and island.display_name not in known).pick_random()
 
 
-func _hide_treasure(scroll: Scroll, island: Island) -> void:
+func hide_treasure(scroll: Scroll, island: Island) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = randi()
 	scroll.island = island.display_name

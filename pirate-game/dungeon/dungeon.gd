@@ -7,6 +7,7 @@ extends Node3D
 ## the leader's computer decides what happens in it. When you're on your own, you're the leader.
 
 signal made_noise(title: String, where: Vector3, pitch: float)
+signal page_taken # a page of Captain Bell's journal, which was in the hoard
 signal leaving # you've asked to go back outside
 signal found # something went in your sack
 signal paid(gold: int) # which is yours already
@@ -56,6 +57,8 @@ const OMENS: Array[Omen] = [
 	preload("res://dungeon/omens/powder.tres"), preload("res://dungeon/omens/haunted.tres"), preload("res://dungeon/omens/greed.tres"),
 ]
 
+## Says whether there's still a page of the journal in here for you.
+var wants_page := func() -> bool: return false
 ## Rooms and tunnels, in the order you come to them.
 var rooms: Array[Room] = []
 var passages: Array[Passage] = []

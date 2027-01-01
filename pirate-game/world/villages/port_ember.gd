@@ -357,6 +357,7 @@ func _add_story_corner() -> void:
 	_stand_at(Vector3(14.6, QUAY, front - 6.3), Vector3(4.0, QUAY, front - 7.6))
 	Buildings.boat_seat(_model, Color("3f5f63"))
 	_solid(Vector3(0.0, 1.0, -0.15), Vector3(1.6, 2.0, 0.95))
+	storyteller = "granny"
 	story_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.16))
 	_model.use(Surface.CLOTH, Color("a8683c")).box(Vector3(0.0, 0.41, 0.08), Vector3(0.62, 0.07, 0.5), 0.03) # a cushion
 	_model.use(Surface.CLOTH, Color("5f3a33")).box(Vector3(0.0, 0.012, 1.05), Vector3(2.3, 0.02, 1.5), 0.0) # a rug

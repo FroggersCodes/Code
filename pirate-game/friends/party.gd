@@ -15,7 +15,7 @@ signal helped_up(by: Mate) # you were lying on the ground
 enum State { ALONE, KNOCKING, HOSTING, VISITING }
 
 ## Goes up when an older copy of the game wouldn't understand this one any more.
-const VERSION := 2
+const VERSION := 3
 const PORT := 28455
 const PORTS := 4 # how many to try, in case something else is using the first one
 const MOST := 4 # captains, counting you
@@ -55,6 +55,7 @@ var _net: SceneMultiplayer
 @onready var digs: SharedDigs = $Digs
 @onready var loads: SharedLoads = $Loads
 @onready var trip: SharedTrip = $Trip
+@onready var tale: SharedTale = $Tale
 @onready var neighbours: Neighbours = $Neighbours
 @onready var front_door: FrontDoor = $FrontDoor
 
@@ -219,6 +220,7 @@ func _on_arrived(id: int) -> void:
 	digs.tell(id)
 	loads.tell(id)
 	trip.tell(id)
+	tale.tell(id)
 	fights.catch_up(id)
 	if state == State.HOSTING:
 		sea.catch_up(id)
@@ -435,6 +437,7 @@ func _describe_you() -> PackedFloat32Array:
 	for i in delves.size():
 		if not _captain.scroll_to(delves[i]):
 			lacks |= 1 << i
+	lacks |= tale.your_parts()
 	return Mate.describe(place, _player, seat_of(_player.ship), _fighter, lacks)
 
 

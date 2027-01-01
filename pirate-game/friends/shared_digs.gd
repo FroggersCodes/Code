@@ -74,7 +74,7 @@ func forget(mate: Mate) -> void:
 func _have(rows: PackedFloat32Array) -> void:
 	var mate := _party.mate_of(multiplayer.get_remote_sender_id())
 	var length := Row.size()
-	if not mate or rows.size() % length != 0 or rows.size() > length * Captain.MAX_SCROLLS or not Track.makes_sense(rows, rows.size()):
+	if not mate or rows.size() % length != 0 or rows.size() > length * (Captain.MAX_SCROLLS + 1) or not Track.makes_sense(rows, rows.size()):
 		return
 	var before: Array = _scrolls.get(mate.seat, [])
 	var now: Array[Scroll] = []

@@ -21,11 +21,17 @@ extends Marker3D
 @export var rises_at_midnight := false
 ## The dungeon scroll it has on board. It stays away while you've got one of those already.
 @export var carries: Delve
+## The part of the story it belongs to, like "widow". It's only there while somebody's doing that.
+@export var part := &""
 
 @export_group("What it drops")
 @export var gold_min := 40
 @export var gold_max := 65
 @export var skulls := 1
+
+
+func has_a_name() -> bool:
+	return is_burning or part != &""
 
 
 ## Where to go from here.

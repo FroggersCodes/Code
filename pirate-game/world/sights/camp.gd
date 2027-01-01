@@ -3,8 +3,6 @@ class_name Camp
 extends Sight
 ## A castaway's camp: a tent, a fire, a half-built raft, and someone who's glad to see you.
 
-signal visited
-
 const CANVAS := Color("d3c5a0")
 
 ## Where the castaway stands.
@@ -54,8 +52,6 @@ func _build() -> void:
 	_solid_box(Vector3(-1.7, 0.4, -2.8), Vector3(1.9, 1.2, 1.0))
 
 	castaway_spot = Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.9, _ground(1.9, -1.6), -1.6))
-	var spot := Spot.make("Talk to the castaway", castaway_spot.origin + Vector3.UP, visited.emit, 3.0)
-	_add(spot, "Castaway")
 
 
 ## An old sail over a pole, open at the front.

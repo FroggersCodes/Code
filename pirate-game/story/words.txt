@@ -1,0 +1,686 @@
+# THE MISSING CAPTAIN
+#
+# Every word of the story is in this file. Change whatever you like, save it, and run the game.
+#
+#   - A line that starts with # is a note. The game doesn't read it.
+#   - [names in brackets] say where the words go. Leave those as they are.
+#   - When somebody's talking, every line is one speech bubble. Add lines or take them away, as you like.
+#   - Blank lines don't matter, except in the journal, where they start a new paragraph.
+#   - " / " starts a new line inside a bubble.
+#   - {words in curly brackets} are filled in by the game. Leave them in, or take them out, but don't change them.
+#
+# Who's who:
+#   You .................. the Kittiwake's newest deckhand. Nobody ever says your name.
+#   Josephine Bell ....... captain of the Kittiwake. Missing. Her journal was in your coat.
+#   Tam Pell ............. Saltwick. Used to be her bosun, until he lost a leg.
+#   Ines Marrow .......... Gannet Cove. Counts the fishing boats out, and counts them back in.
+#   Brother Anselm ....... Heron's Rest. Keeps a lantern lit for everybody who's lost at sea.
+#   Granny Brine ......... Port Ember. Tells stories.
+#   Wick ................. the castaway on Crab Cay. Used to be the Kittiwake's cook.
+#   The Drowned King ..... married the sea. Everybody who drowns works for him.
+
+
+# ======================================================================================
+#  HOW IT STARTS
+# ======================================================================================
+
+[intro.title]
+The Missing Captain
+
+[intro]
+Three weeks ago, some fishermen found you drifting in a rowing boat without any oars. You don't remember getting into it.
+
+Your ship was the Kittiwake. Your captain was Josephine Bell. Nobody's seen either of them since.
+
+Her journal was buttoned up inside your coat. Most of the pages are torn out.
+
+
+# ======================================================================================
+#  THE JOURNAL
+#  The title of each page is above its words. The first two are there from the start.
+# ======================================================================================
+
+[page.1.title]
+Early spring. Wind from the west.
+
+[page.1]
+Took on a new deckhand in the last port. Can't cook, can't sew, and ties a knot that falls open if you look at it. Never complains, though. I've decided to keep them.
+
+The crew say they're lucky, because the boom has missed their head four times. I don't believe in luck. I believe in ducking.
+
+[page.2.title]
+Late summer. No wind at all.
+
+[page.2]
+There's a story about a king who married the sea. I used to think it was only a story. But the dead are building ships on Mount Cinder, and somebody must be telling them to.
+
+I'm going to find him. I've torn out the pages that say how, and left them with four people I trust. If you're reading this and you aren't me: don't.
+
+Tam Pell, in Saltwick.
+Ines Marrow, in Gannet Cove.
+Brother Anselm, in Heron's Rest.
+Granny Brine, in Port Ember.
+
+[page.3.title]
+What's in the box
+
+[page.3]
+Buried the box today. It's got everything in it that I won't need where I'm going: my good boots, my bad poems, and this page.
+
+The king can only take people that the sea has already had a bite of. She's had Pell's leg, and I'm not letting her have the rest of him. So I've left him on the beach, and he hates me for it.
+
+Good. He's alive to do it.
+
+[page.4.title]
+What the Widow wants
+
+[page.4]
+Ines says the skeleton ships come every month and go home with one of her fishermen. They don't kill them. They hire them.
+
+So that's where he gets his crews. Everybody who drowns works for the king, and they don't remember that they were ever anybody else.
+
+But I shouted a name at one of them today, somebody I used to know. He stopped, and he put his sword down, and he looked at me. Only for a moment. I'll remember that.
+
+[page.5.title]
+What the stones said
+
+[page.5]
+There were three captains before me. I asked them about it. You can, if you go at night and you're polite.
+
+The first one fought him. The second one robbed him. The third one ran.
+
+None of them thought of asking him what he'd take in trade.
+
+[page.6.title]
+Granny Brine's riddle, word for word
+
+[page.6]
+"When the day belongs to nobody, not the old one and not the new one, up she comes, burning, where the mountain smokes. Send her down again and she'll leave you a key."
+
+It's the key to a smith who never sleeps. He made the king's crown, and his hammer's the only one that could mend the king's own key.
+
+He doesn't have to like me. I only want to borrow it.
+
+[page.7.title]
+Inside the mountain
+
+[page.7]
+Got in. Got as far as his anvil. He won't sell the hammer and I couldn't take it off him, so I did the next best thing, and asked him questions while I ran.
+
+The king's door only opens from the outside. That's why nobody comes back.
+
+I'd have been the fourth, if my deckhand hadn't carried me down the mountain. In the dark. Singing.
+
+I've put Wick ashore on Crab Cay with a pot and a flag. Somebody should be left to remember us.
+
+[page.8.title]
+For Wick to keep dry
+
+[page.8]
+I met him tonight. We didn't need the door. He came up to us.
+
+He said I could have my ship back. I said keep it.
+
+He said I could have my life back. I said keep that as well.
+
+Then I asked him how much for the deckhand.
+
+[page.9.title]
+In the king's own hand
+
+[page.9]
+ONE CAPTAIN, for one deckhand. She will take the wheel of the Kittiwake, and sail her where I say, every midnight, until somebody takes it from her.
+
+She asked for nothing else. She laughed when she signed it. I don't know why.
+
+(And under that, very small:)
+
+Because you'll come looking for me, you idiot. And he doesn't know you. - J.B.
+
+# The last page. This one's if you saved her. It's in her writing.
+[page.10.saved.title]
+Early spring. Wind from the west.
+
+[page.10.saved]
+The Kittiwake's gone, and I don't miss her. She always pulled to the left.
+
+My deckhand's got a ship of their own now. I've had a good look round it. The knots are terrible.
+
+I asked if they needed a first mate. They said I could stay, as long as I've learnt how to duck.
+
+# And this one's if you sank her ship. It's in yours.
+[page.10.sunk.title]
+Early spring. Wind from the west.
+
+[page.10.sunk]
+She went down with a light in every window, and she was laughing.
+
+I've kept the journal. There's plenty of room at the back.
+
+I've got a ship of my own now. I can't cook, I can't sew, and my knots still fall open if you look at them. But I never complain, and I've learnt when to duck.
+
+I think she'd have kept me.
+
+[page.missing]
+Torn out
+
+# What it says on the first page, next to your quests.
+[journal.title]
+Captain Bell's journal
+
+[journal.quests]
+Things to do
+
+[journal.nothing]
+Nothing at all. Go and find some treasure.
+
+[journal.help]
+Click something to put it on your compass.
+
+
+# ======================================================================================
+#  THE QUESTS
+#  The title, and then what it says in the corner of the screen at each step.
+# ======================================================================================
+
+[quest.saltwick.title]
+The bosun she left behind
+
+[quest.saltwick.ask]
+Ask Tam Pell in Saltwick about Captain Bell.
+
+[quest.saltwick.dig]
+Dig up Captain Bell's box on Broken Keel. Pell's map shows you where.
+
+[quest.gannet.title]
+One boat missing
+
+[quest.gannet.ask]
+Ask Ines Marrow in Gannet Cove about Captain Bell.
+
+[quest.gannet.hunt]
+Sink the Grinning Widow. She's in the water between Gannet Cove and Mount Cinder.
+
+[quest.gannet.carry]
+Carry Captain Bell's strongbox to Ines Marrow in Gannet Cove.
+
+[quest.heron.title]
+Ask the dead
+
+[quest.heron.ask]
+Ask Brother Anselm in Heron's Rest about Captain Bell.
+
+[quest.heron.stones]
+After dark, touch the Whispering Stones in the right order: the one who fell, the one with a hole through the heart, the one with a crown, the one who turned his back.
+
+[quest.heron.page]
+Something's moved in the middle of the Whispering Stones.
+
+[quest.ember.title]
+The smith who never sleeps
+
+[quest.ember.ask]
+Ask Granny Brine in Port Ember about Captain Bell, and about a hammer.
+
+[quest.ember.riddle]
+"When the day belongs to nobody, up she comes, burning, where the mountain smokes."
+
+[quest.ember.answer]
+Be off Mount Cinder at midnight. Sink the ship that comes up burning.
+
+[quest.ember.door]
+Take the Ember Scroll to the iron door, halfway up Mount Cinder.
+
+[quest.ember.forge]
+Take iron, brass and hardwood to any smith, and forge something.
+
+[quest.ember.page]
+You came down from Mount Cinder with something in your pocket. Show it to Granny Brine.
+
+[quest.cook.title]
+Somebody left to remember
+
+[quest.cook.ask]
+Captain Bell put her cook ashore on Crab Cay. See if he's still there.
+
+[quest.king.title]
+The king who married the sea
+
+[quest.king.ask]
+Granny Brine in Port Ember has another story for you.
+
+[quest.king.pieces]
+Sunken treasure comes up now and then while you're sailing. Find the pieces of the king's key: {count}/{all}
+
+[quest.king.key]
+Take the three pieces to any smith's anvil and forge the key.
+
+[quest.king.reef]
+Take the Key of the Drowned to the middle of Crown Reef, far out west.
+
+[quest.king.page]
+You came back from the king with something in your hand. Show it to Granny Brine.
+
+[quest.last.title]
+The last watch of the Kittiwake
+
+[quest.last.wait]
+Be where the Kittiwake went down, between Crab Cay and the Whispering Stones, at midnight.
+
+[quest.last.fight]
+Stop the Kittiwake. Captain Bell's at the wheel, and she doesn't know you.
+
+[quest.last.choose]
+Sink the Kittiwake and it's over. Or climb aboard, and remind them who they were.
+
+[quest.last.bell]
+Ring the ship's bell.
+
+[quest.last.journal]
+Give Captain Bell her journal.
+
+[quest.last.jump]
+She's going down. Jump!
+
+
+# ======================================================================================
+#  TAM PELL, Saltwick
+# ======================================================================================
+
+[pell.hello]
+Can't stop, these nets won't mend themsel... Hang on. That coat.
+That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
+I was her bosun, eleven years. Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
+She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
+I never swore you wouldn't. Here. She drew the map herself.
+Take a shovel, and a sword. / She never buried anything without asking somebody to sit on it.
+
+[pell.dig]
+Broken Keel's north of here. It's the one with half a ship on the beach.
+X marks the spot. It's not complicated, deckhand.
+
+[pell.after]
+Her good boots? She left me her good boots? / ...I've only got the one foot, Jo.
+
+[pell.saved]
+She came by. Walked right up the beach and called me a miserable old barnacle. / Best day of my life.
+
+[pell.sunk]
+So that's that, then. I lit a candle. / I put one of the boots next to it. I'm using the other one.
+
+
+# ======================================================================================
+#  INES MARROW, Gannet Cove
+# ======================================================================================
+
+[ines.hello]
+I count the boats out, and I count them back in. That's the whole job. / I used to like it.
+You're off the Kittiwake. I counted her out. / I've still got the line open in my book, waiting to count her in.
+Jo left a strongbox with me. "Give it to whoever comes asking," / she said, "as long as they look like they can swim."
+But the Grinning Widow's got it. Skeleton sloop, comes by every month. / She took the box, and she took a boat with two of my boys in it.
+Sink her, and bring me that box. Don't try to open it. I've got the only key.
+
+[ines.hunt]
+She likes the water between here and Mount Cinder. / You'll know her. She's the one that's smiling.
+
+[ines.carry]
+You've got it? Then bring it here! I can't open it from a hundred metres away.
+
+[ines.open]
+That's it. That's Jo's box. Hold it still...
+One page. All that trouble, for one page.
+Take this, too. We'd been saving up, / in case somebody ever sank that ship.
+
+[ines.after]
+Nine boats out this morning. Nine boats back. / I might get to like this job again.
+
+[ines.saved]
+I counted her in. Ten months late, soaking wet, and rude. / But I counted her in.
+
+[ines.sunk]
+I closed the line in my book. Somebody had to. / Nine out. Nine back.
+
+
+# ======================================================================================
+#  BROTHER ANSELM, Heron's Rest
+# ======================================================================================
+
+[anselm.hello]
+There's a lantern here for everybody the sea has kept. / Three hundred and twelve of them.
+That one's yours. I'm delighted to say that I'll have to blow it out.
+I lit three when the Kittiwake didn't come home: / one for the cook, one for you, and one for Captain Bell.
+Yours goes out by itself every night. Hers won't go out at all. / I stopped filling it months ago.
+She came here to ask me about the dead. I told her to ask them. / The Whispering Stones, east of here. After dark.
+You have to wake them in the right order. Listen.
+"Wake the one who fell. / Then the one with a hole through the heart."
+"Then the one who wears a crown that he never asked for. / Then the one who turned his back on the rest."
+Touch the wrong one and they'll all stop talking to you. / They're very old, and they're very easily offended.
+
+[anselm.stones]
+"Wake the one who fell. / Then the one with a hole through the heart."
+"Then the one who wears a crown that he never asked for. / Then the one who turned his back on the rest."
+After dark, mind. They sleep all day. I'm jealous.
+
+[anselm.after]
+You've talked to them. You've got that look, / as if somebody's told you the end of a joke.
+
+[anselm.saved]
+Her lantern went out this morning. / I've never been so pleased to lose a light.
+
+[anselm.sunk]
+Her lantern went out at midnight, all by itself. / I think it was only waiting for you.
+
+# What the stones say when you touch them in the right order.
+[stones.1]
+"I fought him. I had forty men and a good sword. He had the sea."
+
+[stones.2]
+"I robbed him. I got as far as his door. It only opens from the one side."
+
+[stones.3]
+"I ran from him. I'm still running. I've forgotten what from."
+
+[stones.4]
+"There was a fourth. We don't talk about her. She laughed at him."
+
+[stones.wrong]
+The stones go quiet. You've offended somebody.
+
+[stones.day]
+It's only a stone. Brother Anselm said to come after dark.
+
+[stones.open]
+Something slides open in the altar.
+
+
+# ======================================================================================
+#  GRANNY BRINE, Port Ember
+# ======================================================================================
+
+[granny.riddle]
+Sit down, captain. You've got her coat on, haven't you? / She sat just there, and wrote down every word I said.
+My gran told me this one, and her gran told her.
+There was a ship with a light in every window. / The sea drowned her, and the lights stayed lit.
+When the day belongs to nobody, / not the old one and not the new one,
+up she comes, burning, where the mountain smokes.
+Send her down again and she'll leave you a key. / It fits a door that hasn't got a keyhole.
+Behind it there's a smith who never sleeps. / With his hammer, you could make anything.
+Your captain left this with me, when she'd finished writing. / "Somebody will come for it," she said.
+
+# If you don't understand the riddle, you can ask her again. Twice.
+[granny.hint.1]
+Which day does midnight belong to? Not the old one, and not the new one.
+So that's when. Now, do you know a mountain that smokes?
+
+[granny.hint.2]
+Mount Cinder, dear. At midnight. A ship, on fire.
+I can't make it any plainer than that.
+And take plenty of cannonballs. She's built like a wall.
+
+[granny.door]
+That's it. That's the key! It's still warm.
+The door's halfway up Mount Cinder. There's a trail from the beach.
+Mind the smith. He won't want to share.
+
+[granny.hammer]
+Is that... You've got his hammer. You've actually got it!
+Any smith will lend you their anvil now.
+Bring them iron and brass, and whatever you found inside the mountain.
+
+[granny.page.7]
+You've got something sticking out of your pocket, dear. / That's her writing, isn't it?
+
+[granny.page.9]
+Open your hand, dear. You've been holding on to that / ever since you washed up.
+
+[granny.king]
+There's another one. I don't tell it on windy nights.
+There was a king who loved the sea so much / that he married her.
+So she took him home, / and his whole city with him.
+He locked the door from the inside and broke the key in three, / so that nobody would ever knock.
+Three captains drowned with a piece in their hand. / They're still holding on.
+But the sea can't leave her treasure alone. Now and then / she lifts an old ship up to look at it, and puts it back.
+So keep sailing, and watch for the water boiling. / And hang on to that hammer. You'll need it to mend the key.
+
+[granny.pieces.1]
+Has she lifted one up for you yet?
+They never stay long. Swim in over the low side, take it and get off.
+
+[granny.pieces.2]
+You can't look for them, dear. You just sail, and they come.
+
+[granny.key]
+Three pieces! Don't let them touch the water.
+Any anvil will do, as long as it's that hammer.
+
+[granny.reef]
+It hums. Can you hear it?
+Crown Reef's out west. There's a hole in the middle where the water goes black.
+He's been on his own for a very long time. Be polite. Then run.
+
+# When you've read all the pages, but you haven't been to the Kittiwake yet.
+[granny.last]
+So that's what she did. Oh, Josephine.
+Every midnight, he said. South of here, / where the Kittiwake went down.
+She won't know you, dear. None of them know anybody. / You'll have to remind her.
+
+[granny.after.1]
+Gran's story never had an ending. It's got one now.
+
+[granny.after.2]
+She still comes up, you know. Every midnight. I can see her from here.
+
+[granny.saved]
+A captain who got out of a bargain with the sea. / My gran would never have believed that one.
+
+[granny.sunk]
+Sometimes that's how a story ends, dear. / She'd have said it was a good one.
+
+
+# ======================================================================================
+#  WICK, the castaway on Crab Cay
+# ======================================================================================
+
+# The first time you meet him. He gives you a treasure map.
+[wick.map]
+A visitor! Take this map. I've got no ship to use it.
+
+# If you meet him before you know who he is.
+[wick.before]
+You look like somebody I used to cook for. / You can't be, though. They drowned.
+
+[wick.ask]
+Hey! Over h... / No. No, no, no. I watched you drown.
+I was standing right here, boiling a crab. / The Kittiwake came round the point with all her lamps lit.
+Then the sea stood up. I don't know how else to say it. / It stood up, and it was wearing a crown.
+She went over like a toy. I saw you go under. / I counted to a thousand. You didn't come up.
+Just before it got light, the captain walked out of the water. / Soaked through. Smiling a bit.
+She sat where you're standing, and wrote this, and told me to keep it dry. / Then she walked back in.
+I've read it every night since. / Go on. I think it's about you.
+
+[wick.after]
+Do you want some crab? / There's a lot of crab.
+
+[wick.saved]
+She came to fetch me! I said no. / I've finally got the fire how I like it.
+
+[wick.sunk]
+I saw her lamps go out. All of them at once, / like somebody going to bed.
+
+# The other things he says. He goes through them one at a time.
+[wick.tips]
+Skeletons sail these waters. Port Ember keeps watch for a reason.
+Clams in Pearl Lagoon. Big as your head. Mind your fingers.
+There's a gold idol on top of the old temple. I'd get it, but the stairs...
+I don't sleep much. Middle of every night, / there's a ship on fire off Mount Cinder. Every night!
+Mount Cinder has rubies in its crater. And lava. Mostly lava.
+The Whispering Stones like to be listened to. Good for the wind, they say.
+A trader pays best for what his village can't get. Ask around.
+
+
+# ======================================================================================
+#  THE KITTIWAKE
+# ======================================================================================
+
+[last.rises]
+She's got a light in every window. It's the Kittiwake.
+
+[last.sees_you]
+Captain Bell doesn't know you.
+
+# What she shouts while you're fighting, as her ship gets weaker.
+[last.shout.1]
+"Strange ship! Run out the guns!"
+
+[last.shout.2]
+"I know somebody who steers like that. ...No. I don't know anybody."
+
+[last.shout.3]
+"Who taught you to tie that knot? Who are you?"
+
+[last.stops]
+Her guns have stopped. She's filling with water.
+
+[last.choice]
+Sink her, and it's over. Or find her ladder, climb aboard and remind them who they were. / You haven't got long.
+
+# When you ring the ship's bell, her crew remember.
+[last.crew]
+"...Tobias. I was called Tobias."
+"I had a daughter. She'd be nine now."
+"Is it my watch already?"
+"I can hear home from here."
+
+[last.crew_gone]
+One by one, they put down what they're holding, and let go.
+
+# When you give her the journal.
+[last.bell]
+This is my... That's my handwriting.
+You came. I told him you'd come. He laughed at me.
+You sailed a ship at me. You sailed your own ship, at me! / I've never been so proud of anybody in my life.
+She's going down, deckhand. Over the side. That's an order!
+
+# When she's back on your ship.
+[last.saved]
+So. This is your ship. / Who tied that?
+
+# When you sink her.
+[last.sunk]
+Every lamp goes out but one. She takes off her hat. / "Good shooting, deckhand."
+
+# If you wait too long.
+[last.late]
+The Kittiwake goes down before you can reach her. She'll be back at midnight.
+
+[last.end]
+The End
+
+[last.after]
+The sea's still out there, captain.
+
+# What Captain Bell says on your ship after that, if you saved her.
+[bell.tips]
+Mind your head.
+I've retied that. And that. And all of those.
+I used to have a hat. It was a very good hat.
+Ten months at the wheel, and he never let me turn left.
+Steady as she goes. I've always wanted somebody else to worry about that.
+I'll keep the guns loaded. You keep the boom away from my head.
+I sleep with the window open now. I like to hear it being somewhere else.
+
+
+# ======================================================================================
+#  THE SHIPWRIGHT'S LEDGER, in the bone yard on Mount Cinder
+#  Ships are: number, kind, what happened to it
+# ======================================================================================
+
+[ledger.title]
+The shipwright's ledger
+
+[ledger.ships]
+9 | Sloop | Sunk off Saltwick. Raised her. Sunk again.
+10 | Sloop | Lost. Crew walked home along the bottom.
+11 | Brig | Guards Skull Rock. Nobody's been back to complain.
+12 | Sloop | Out east. Leaks. They don't mind.
+
+[ledger.13.title]
+Brig. The Everburning.
+
+[ledger.13]
+Caught fire on the slipway and won't go out. Won't burn down either.
+The sun doesn't agree with her. She comes up at midnight, sails round the mountain till it gets light, then goes back under.
+Gave her the Ember Scroll to look after. The iron door won't open without it, and nobody will ever get it off her.
+
+[ledger.14.before]
+Not finished. Need more ribs.
+
+[ledger.14]
+Galleon. The Kittiwake. He brought her captain along too. She won't stop humming.
+
+
+# ======================================================================================
+#  WHAT PEOPLE SAY IN THE VILLAGES
+# ======================================================================================
+
+[gossip]
+Buy a scroll from the map seller and dig where the X is. That's how I paid for my roof.
+Keep side-on to the skeletons. Cannons don't point forwards.
+Skeletons never follow anyone into harbour. Nobody knows why.
+See gulls circling out at sea? There's usually something floating under them.
+There's a gold idol in the old temple on Parrot Key. Mind the stairs.
+A big ship broke in half on Broken Keel. Her cargo's still aboard.
+Don't go for a dip on Mount Cinder. That isn't water.
+Listen to the Whispering Stones and the wind will do as you ask.
+Somebody's living on Crab Cay. We see their fire at night.
+The clams in Pearl Lagoon are worth the swim.
+Ever seen a light out by Mount Cinder in the small hours? It's a ship. She's been on fire since before I was born.
+Granny Brine sits on the quay in Port Ember. Ask her about the hammer.
+Our smith talks about a hammer that could make anything. Granny Brine in Port Ember knows the story.
+There's an iron door halfway up Mount Cinder. I knocked once. Something knocked back.
+The map seller won't talk about the scroll that glows. Says it isn't for sale, not at any price.
+The dead build their ships on Mount Cinder. They keep a ledger, if you can stand the smell.
+A black brig guards Skull Rock. I'd get a stronger hull first.
+Wind behind you, all sails out. Wind against you, be patient.
+Port Ember buys cursed skulls. I don't ask what for.
+My cousin bought a galleon. Now she can't find anywhere to park it.
+Count the skulls on your scroll before you dig. One's easy. Five will finish you.
+Five skulls on a scroll? I've only ever seen the one. The man who bought it didn't come back.
+Start digging and the dead climb out to stop you. Keep your sword handy.
+Wait for a skeleton to swing, then block at the last moment. Knocks them right off balance.
+Black sails mean skeletons. Don't wave.
+Those old guns on Parrot Key still have cannonballs next to them. Help yourself.
+Take an axe to a tree and you'll never pay for planks again.
+Torn sails? There's always some cloth washed up on a beach somewhere.
+You can't buy a pistol for any money. Somebody has to forge it, and nobody here can.
+Take a torch if you're going out after dark. I tripped over a chicken last night.
+Jo Bell owes me for a barrel of apples. I'd let her off, if she came back.
+The Kittiwake was the prettiest ship that ever tied up here. Captain Bell was the loudest person on her.
+Brother Anselm says there are more lanterns in Heron's Rest every year. He's running out of string.
+My brother drowned two winters ago. I saw him last week, at the wheel of a black ship. He didn't wave back.
+
+[gossip.hello]
+Fair winds, captain.
+Nice ship.
+Ahoy!
+Back already?
+Hello there.
+
+[gossip.storm]
+Get inside, you'll be soaked!
+I hate thunder.
+Lovely weather for ducks.
+
+[gossip.late]
+Evening, captain.
+I'm off to bed soon.
+Watch your step in the dark.
+
+[gossip.morning]
+Morning, captain.
+
+[gossip.storm_coming]
+My knee hurts. There's a storm coming.
+
+[gossip.short_of]
+We're short of {good} here. The trader pays extra for it.

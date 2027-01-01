@@ -214,6 +214,9 @@ static func _draw_legs(model: MeshMaker, look: Outfit) -> void:
 					for j in rows[i].size():
 						rows[i][j].y += 0.035 * sin(j * 2.6 + side) - 0.02
 			model.use(Surface.CLOTH, look.legs_color).shell(rows)
+		if look.peg == side:
+			_draw_peg(model, side)
+			continue
 		if look.feet == Outfit.Feet.BOOTS:
 			model.use(Surface.LEATHER, LEATHER).shell(_limb(side, 0.095, 0.095, [Vector4(0.44, 0.066, 0.072, 0.002), Vector4(0.455, 0.075, 0.083, 0.002), Vector4(0.445, 0.081, 0.089, 0.002), Vector4(0.385, 0.079, 0.087, 0.002),
 					Vector4(0.38, 0.067, 0.075, 0.003), Vector4(0.3, 0.062, 0.071, 0.008), Vector4(0.2, 0.054, 0.062, 0.01), Vector4(0.13, 0.049, 0.057, 0.008), Vector4(0.07, 0.047, 0.057, 0.004)], 14, 0.012))
@@ -222,6 +225,13 @@ static func _draw_legs(model: MeshMaker, look: Outfit) -> void:
 			model.use(Surface.SKIN if calf == look.skin else Surface.CLOTH, calf)
 			model.shell(_limb(side, 0.095, 0.095, [Vector4(0.52, 0.05, 0.054, -0.004), Vector4(0.45, 0.05, 0.054, 0.0), Vector4(0.36, 0.05, 0.059, 0.01), Vector4(0.28, 0.046, 0.055, 0.012), Vector4(0.18, 0.036, 0.042, 0.01), Vector4(0.11, 0.032, 0.039, 0.01), Vector4(0.06, 0.034, 0.042, 0.008)], 12))
 		_draw_foot(model, look, side)
+
+
+## A wooden leg, with a leather cup and two straps to hold it on.
+static func _draw_peg(model: MeshMaker, side: float) -> void:
+	model.use(Surface.LEATHER, LEATHER).shell(_limb(side, 0.095, 0.095, [Vector4(0.46, 0.07, 0.077, 0.002), Vector4(0.45, 0.077, 0.084, 0.002), Vector4(0.38, 0.072, 0.079, 0.002), Vector4(0.32, 0.055, 0.06, 0.004), Vector4(0.3, 0.04, 0.043, 0.004)], 14))
+	model.use(Surface.WOOD, Color("8a6a45")).shell(_limb(side, 0.095, 0.095, [Vector4(0.325, 0.042, 0.042, 0.004), Vector4(0.26, 0.036, 0.036, 0.004), Vector4(0.14, 0.03, 0.03, 0.004), Vector4(0.06, 0.028, 0.028, 0.004)], 12))
+	model.use(Surface.IRON, Color("54524f")).shell(_limb(side, 0.095, 0.095, [Vector4(0.075, 0.029, 0.029, 0.004), Vector4(0.07, 0.034, 0.034, 0.004), Vector4(0.01, 0.036, 0.036, 0.004), Vector4(0.003, 0.02, 0.02, 0.004)], 12))
 
 
 ## How wide and deep a skirt is at some height.

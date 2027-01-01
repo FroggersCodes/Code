@@ -127,7 +127,7 @@ func show_health(health: float, show_it: bool) -> void:
 
 func show_captain(captain: Captain) -> void:
 	_gold_text.text = "%d gold" % captain.gold
-	var lines: Array[String] = ["Shelves %d / %d" % [captain.shelves.size(), captain.ship.shelves()], "Hold %d / %d" % [captain.hold_used(), captain.hold_size()], "Scrolls %d / %d" % [captain.scrolls.size(), Captain.MAX_SCROLLS]]
+	var lines: Array[String] = ["Shelves %d / %d" % [captain.shelves.size(), captain.ship.shelves()], "Hold %d / %d" % [captain.hold_used(), captain.hold_size()], "Scrolls %d / %d" % [captain.bought_scrolls().size(), Captain.MAX_SCROLLS]]
 	if captain.satchel:
 		lines.append("Satchel %d" % captain.in_satchel())
 	_cargo_text.text = "\n".join(lines)

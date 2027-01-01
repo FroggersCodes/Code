@@ -4,7 +4,8 @@ extends RefCounted
 ## What somebody looks like and wears. Worked out from their job and a number, so the same
 ## number always gives the same person.
 
-enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN, STORYTELLER }
+enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN, STORYTELLER,
+		BOSUN, HARBOR_KEEPER, CHAPLAIN, BELL }
 enum Item { NONE, HAMMER, SHOVEL, TORCH, CUTLASS, AXE, PISTOL, BLUNDERBUSS, DEAD_MANS_BLADE, RUSTY_CUTLASS, BONE_CLUB,
 		BOMB, FORGE_HAMMER, CINDER_CUTLASS, TWIN_PISTOL, MUSKET, PIKE, HELLMOUTH, TIDECUTTER, TRIDENT, STORM_GUN,
 		HARPOON_GUN, URCHIN } # what they're holding
@@ -45,6 +46,7 @@ var neckerchief := Color.TRANSPARENT
 var shawl := Color.TRANSPARENT
 var eye_color := Color("4a3324")
 var earring := false
+var peg := 0.0 # the side with a wooden leg: 1 for the right one, -1 for the left one
 var stout := 1.0 # how wide they are
 var tall := 1.0
 
@@ -154,6 +156,76 @@ func _init(kind: Kind, look_seed: int) -> void:
 			shawl = Color("8c3b30")
 			tall = 0.9
 			stout = 1.02
+		Kind.BOSUN: # Tam Pell
+			face = Face.OLD
+			skin = SKINS[1]
+			hair = Hair.BALD
+			beard = Beard.FULL
+			hair_color = Color("a9a296")
+			hat = Hat.BANDANA
+			hat_color = Color("3f5f74")
+			shirt = Color("b9ab8c")
+			rolled_sleeves = true
+			over = Over.VEST
+			over_color = Color("3a3f45")
+			legs = Legs.BREECHES
+			legs_color = Color("4f4638")
+			feet = Feet.SHOES
+			neckerchief = Color("9a4a38")
+			earring = true
+			peg = 1.0
+			stout = 1.14
+			tall = 1.0
+		Kind.HARBOR_KEEPER: # Ines Marrow
+			face = Face.FINE
+			skin = SKINS[3]
+			hair = Hair.TIED
+			hair_color = Color("2a211d")
+			beard = Beard.NONE
+			hat = Hat.STRAW
+			shirt = LINEN
+			rolled_sleeves = true
+			over = Over.VEST
+			over_color = Color("7d3b34")
+			legs = Legs.TROUSERS
+			legs_color = Color("3d4a52")
+			feet = Feet.SHOES
+			tall = 1.0
+			stout = 0.98
+		Kind.CHAPLAIN: # Brother Anselm
+			face = Face.BROAD
+			skin = SKINS[2]
+			hair = Hair.SHORT
+			hair_color = Color("57493b")
+			beard = Beard.GOATEE
+			hat = Hat.NONE
+			over = Over.ROBE
+			over_color = Color("6d6250")
+			sash = Color.TRANSPARENT
+			neckerchief = Color.TRANSPARENT
+			feet = Feet.SHOES
+			tall = 1.04
+			stout = 1.06
+		Kind.BELL: # Captain Bell. On the Kittiwake she's got her hat, and the sea has got into her.
+			var is_lost := look_seed == 1
+			face = Face.FINE
+			skin = Color("93aaa6") if is_lost else SKINS[0]
+			eye_color = Color("bff5e6") if is_lost else Color("40586b")
+			hair = Hair.LONG
+			hair_color = Color("5b3423").darkened(0.45 if is_lost else 0.0)
+			beard = Beard.NONE
+			hat = Hat.TRICORN if is_lost else Hat.NONE
+			hat_color = Color("22303a")
+			shirt = LINEN.darkened(0.25 if is_lost else 0.0)
+			rolled_sleeves = false
+			over = Over.COAT
+			over_color = Color("23424d").darkened(0.25 if is_lost else 0.0)
+			legs = Legs.BREECHES
+			legs_color = Color("4b4138")
+			feet = Feet.BOOTS
+			sash = Color("b0892f")
+			tall = 1.01
+			stout = 0.97
 		Kind.CAPTAIN:
 			var first := look_seed < FINE_COATS.size()
 			hat = Hat.TRICORN if first else Hat.BANDANA

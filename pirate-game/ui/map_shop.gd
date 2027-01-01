@@ -23,11 +23,11 @@ func open(for_captain: Captain, world: World) -> void:
 
 func refresh() -> void:
 	super()
-	%Count.text = "You're carrying %d of %d scrolls" % [captain.scrolls.size(), Captain.MAX_SCROLLS]
+	%Count.text = "You're carrying %d of %d scrolls" % [captain.bought_scrolls().size(), Captain.MAX_SCROLLS]
 	%Buy.text = "Buy a scroll for %d gold" % Captain.SCROLL_PRICE
 	%Buy.disabled = not captain.can_buy_scroll()
 	_empty(%Scrolls)
-	for scroll in captain.scrolls:
+	for scroll in captain.bought_scrolls():
 		var threat := Threat.of(scroll.level)
 		_add_row(%Scrolls, scroll.island, "Threat %d, worth %d to %d" % [threat.level, threat.gold_min, threat.gold_max], [
 			_button("Sell back for %d" % Captain.SCROLL_REFUND, true, _sell.bind(scroll)),

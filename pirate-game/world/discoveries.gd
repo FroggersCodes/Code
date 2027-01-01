@@ -1,7 +1,7 @@
 class_name Discoveries
 extends Node3D
-## Everything you can find on the islands: buried treasure, chests and pearls, the castaway,
-## the stone circle and the volcano.
+## Everything you can find on the islands: buried treasure, chests and pearls, the stone circle
+## and the volcano.
 
 signal disturbed(treasure: Treasure) # you've woken what's guarding it
 signal dug(treasure: Treasure, progress: float) # you're digging it up
@@ -10,26 +10,19 @@ signal forgotten(treasure: Treasure) # there's nothing to dig up there any more
 signal marked # you're carrying different scrolls now
 signal hit_chest(where: Vector3)
 signal found_treasure
+signal found_bells_box # the one Captain Bell buried
 signal picked_up(find: Find)
 signal burnt # you touched the lava
 signal changed # your gold, cargo or scrolls are different now
-signal heard(delve: Delve) # somebody told you about a dungeon
 
 const GIFT_SECONDS := 240.0
 const CHOPS := 3 # swings of an axe for each piece of wood
 const WOOD_IN_A_TREE := 2
 const SPOT_SUPPLIES_FROM := 70.0 # metres
 const SHARES := 60.0 # you get some of what a friend digs up if you're this close to it
+const BELLS_ISLAND := "Broken Keel"
+const BELLS_THREAT := 2
 const ASIDE := 1.5 # metres between the chest and what was next to it
-const CASTAWAY_LINES: Array[String] = [
-	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
-	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
-	"\"There's a gold idol on top of the old temple. I'd get it, but the stairs...\"",
-	"\"I don't sleep much. Middle of every night, there's a ship on fire off Mount Cinder. Every night!\"",
-	"\"Mount Cinder has rubies in its crater. And lava. Mostly lava.\"",
-	"\"The Whispering Stones like to be listened to. Good for the wind, they say.\"",
-	"\"A trader pays best for what his village can't get. Ask around.\"",
-]
 
 ## Seconds of good wind left from the stone circle.
 var gift_of_wind := 0.0
@@ -42,7 +35,6 @@ var _hud: Hud
 var _captain: Captain
 var _treasures: Array[Treasure] = []
 var _chopped: Dictionary[Vector2i, int] = {} # how many swings each tree has had
-var _next_line := 0
 
 
 func set_up(world: World, player: Player, hud: Hud, captain: Captain) -> void:
@@ -56,8 +48,6 @@ func set_up(world: World, player: Player, hud: Hud, captain: Captain) -> void:
 		find.wanted.connect(_on_find_wanted)
 	for stones: Stones in get_tree().get_nodes_in_group("stones"):
 		stones.listened.connect(_on_stones_listened)
-	for camp: Camp in get_tree().get_nodes_in_group("camps"):
-		camp.visited.connect(_on_camp_visited)
 	refresh()
 
 
@@ -175,12 +165,14 @@ func _on_dug_up(treasure: Treasure) -> void:
 	if extras:
 		_hud.explain("At the bottom of the chest:\n%s" % "\n".join(extras), 5.0 + 1.5 * treasure.scroll.level)
 	found_treasure.emit()
+	if treasure.scroll.is_bells and treasure.whose == Skirmish.YOU:
+		found_bells_box.emit()
 	changed.emit()
 
 
 func _on_find_wanted(find: Find) -> void:
 	if find.has_scroll:
-		if not _give_scroll("A treasure map! Press M to read it."):
+		if not give_scroll("A treasure map! Press M to read it."):
 			return
 	if find.good:
 		if not porter.hand_you(Prize.make(find.good)):
@@ -232,8 +224,8 @@ func chop(where: Vector3) -> void:
 
 
 ## Gives you a free scroll. Returns false if you're already carrying as many as you can.
-func _give_scroll(news: String) -> bool:
-	if _captain.scrolls.size() >= Captain.MAX_SCROLLS:
+func give_scroll(news: String) -> bool:
+	if not _captain.has_room_for_scrolls():
 		_hud.say("You can only carry %d scrolls." % Captain.MAX_SCROLLS, Hud.BAD)
 		return false
 	_captain.scrolls.append(_world.bury_treasure(_captain.scrolls))
@@ -242,10 +234,29 @@ func _give_scroll(news: String) -> bool:
 	return true
 
 
+## The map to Captain Bell's box. If you've got another one for the same island, that treasure turns out to be
+## somewhere else.
+func give_bells_map() -> void:
+	var map := Scroll.new()
+	map.level = BELLS_THREAT
+	map.is_bells = true
+	_world.hide_treasure(map, _world.island_named(BELLS_ISLAND))
+	for scroll in _captain.scrolls:
+		if scroll.island == BELLS_ISLAND:
+			_world.hide_treasure(scroll, _world.somewhere_new(_captain.scrolls))
+	_captain.scrolls.append(map)
+	for treasure: Treasure in _treasures.duplicate(): # the other one's X has moved
+		if treasure.whose == Skirmish.YOU and treasure.scroll.island != treasure.island.display_name:
+			_treasures.erase(treasure)
+			forgotten.emit(treasure)
+			treasure.queue_free()
+	refresh()
+
+
 ## A bottle you fished out of the sea.
 func open_bottle() -> void:
-	if _captain.scrolls.size() < Captain.MAX_SCROLLS:
-		_give_scroll("A message in a bottle: it's a treasure map!")
+	if _captain.has_room_for_scrolls():
+		give_scroll("A message in a bottle: it's a treasure map!")
 		return
 	_captain.gold += Captain.SCROLL_REFUND # no room for the map, but there's a coin or two inside
 	_hud.say("A bottle with %d gold in it" % Captain.SCROLL_REFUND, Hud.GOLD)
@@ -254,18 +265,3 @@ func open_bottle() -> void:
 func _on_stones_listened() -> void:
 	gift_of_wind = GIFT_SECONDS
 	_hud.say("The stones hum. The wind will favour your sails for a while.", Hud.GOOD, 4.0)
-
-
-func _on_camp_visited() -> void:
-	if not _captain.met_castaway and _captain.scrolls.size() < Captain.MAX_SCROLLS:
-		_captain.met_castaway = true
-		_give_scroll("\"A visitor! Take this map, I've no ship to use it.\"")
-		changed.emit()
-		return
-	var line := CASTAWAY_LINES[_next_line]
-	_hud.say(line, Hud.PLAIN, 5.0)
-	_next_line = (_next_line + 1) % CASTAWAY_LINES.size()
-	if "on fire" in line:
-		for gate: WayIn in get_tree().get_nodes_in_group("gates"):
-			if gate is ForgeGate:
-				heard.emit(gate.delve)

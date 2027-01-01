@@ -5,6 +5,8 @@ extends Resource
 const SCROLL_PRICE := 15
 const SCROLL_REFUND := 5
 const MAX_SCROLLS := 3
+## How the story ended: Captain Bell got off her ship, or went down with it.
+enum Ending { NONE, SAVED, SUNK }
 const EASY := 2 # threat levels up to this are easy
 const UPGRADE_PRICES: Array[int] = [75, 160, 300] # one for each level
 const HOLD_PER_LEVEL := 4
@@ -26,6 +28,15 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 @export var riddles := 0 # how much Granny Brine has told you
 @export var knows_the_king := false # and whether she's told you about the other one
 @export var has_forged := false
+
+@export_group("Story")
+@export var has_journal := false # you've read the first page of it
+## The pages of Captain Bell's journal that you've found, apart from the two that were never torn out.
+@export var pages: Array[int] = []
+## The jobs you've been given, from Quests.Job.
+@export var asked: Array[int] = []
+@export var tracking := -1 # the one you've picked in the journal
+@export var ending := Ending.NONE
 
 @export_group("Ship")
 @export var ship: ShipType
@@ -230,8 +241,25 @@ func top_up() -> bool:
 
 # --- Scrolls --------------------------------------------------------------------------
 
+func has_room_for_scrolls() -> bool:
+	return bought_scrolls().size() < MAX_SCROLLS
+
+
+## Captain Bell's map doesn't count, and nobody would buy it.
+func bought_scrolls() -> Array[Scroll]:
+	return scrolls.filter(func(scroll: Scroll) -> bool: return not scroll.is_bells)
+
+
+## Captain Bell's map, or null.
+func bells_map() -> Scroll:
+	for scroll in scrolls:
+		if scroll.is_bells:
+			return scroll
+	return null
+
+
 func can_buy_scroll() -> bool:
-	return gold >= SCROLL_PRICE and scrolls.size() < MAX_SCROLLS
+	return gold >= SCROLL_PRICE and has_room_for_scrolls()
 
 
 ## Your very first one is easy. If you sold back an easy one, the next is just as easy, so you

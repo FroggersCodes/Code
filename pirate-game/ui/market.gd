@@ -30,7 +30,7 @@ func refresh() -> void:
 		%Hint.text += "\nYour ship isn't tied up here, so you can only sell what you've got on you."
 	_empty(%Goods)
 	var total := 0
-	if _porter.yours:
+	if _porter.yours and _would_buy(_porter.yours.prize):
 		var prize := _porter.yours.prize
 		var price := _price(prize)
 		total += price
@@ -77,7 +77,7 @@ func refresh() -> void:
 func _ready() -> void:
 	super()
 	%SellAll.pressed.connect(func() -> void:
-		if _porter.yours:
+		if _porter.yours and _would_buy(_porter.yours.prize):
 			_sell_load()
 		_sell_prizes(captain.satchel.duplicate(), captain.satchel)
 		if _is_ship_here:
@@ -85,6 +85,11 @@ func _ready() -> void:
 			for good: Good in captain.cargo.keys():
 				captain.sell(good, captain.cargo[good], _village.price_of(good))
 		_trade_done())
+
+
+## Nobody wants Captain Bell to find out that they've bought her strongbox.
+func _would_buy(prize: Prize) -> bool:
+	return prize.good != Wares.STRONGBOX
 
 
 func _price(prize: Prize) -> int:
@@ -98,7 +103,7 @@ func _title(prize: Prize) -> String:
 ## Things that are exactly the same, added together so that they only take up one line. Returns copies.
 func _alike(prizes: Array[Prize]) -> Array[Prize]:
 	var list: Array[Prize] = []
-	for prize in prizes:
+	for prize in prizes.filter(_would_buy):
 		var found := false
 		for other in list:
 			if other.good == prize.good and other.worth == prize.worth and other.is_shared == prize.is_shared:
@@ -144,7 +149,7 @@ func _sell_some(what: Prize, how_many: int, from: Array[Prize]) -> void:
 
 
 func _sell_prizes(prizes: Array[Prize], from: Array[Prize]) -> void:
-	for prize in prizes:
+	for prize: Prize in prizes.filter(_would_buy):
 		captain.gold += prize.count * _price(prize)
 		from.erase(prize)
 		sold.emit(prize, prize.count * _price(prize))

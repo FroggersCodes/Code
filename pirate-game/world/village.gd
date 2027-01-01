@@ -39,8 +39,10 @@ var trader_spot := Transform3D.IDENTITY
 var map_spot := Transform3D.IDENTITY
 var shipwright_spot := Transform3D.IDENTITY
 var smith_spot := Transform3D.IDENTITY
-## Where somebody sits and tells stories, if there's anybody who does.
+## Where the one who knows about Captain Bell stands or sits. +Z points at you.
 var story_spot := Transform3D.IDENTITY
+## And who it is: "pell", "ines", "anselm" or "granny".
+var storyteller := ""
 
 var _model: MeshMaker
 var _leaves: MeshMaker
@@ -351,6 +353,16 @@ func path_problems() -> PackedStringArray:
 func _stop(spot: Vector3, facing: Vector3) -> void:
 	stops.append(spot)
 	stops.append(facing)
+
+
+## Somebody from the story belongs here, right in front of the brush. People stop `away` metres from them.
+func _tell_story(who: String, where := Vector3.ZERO, away := 2.3) -> void:
+	storyteller = who
+	story_spot = _model.place * Transform3D(Basis.IDENTITY, where)
+	_block(where, 0.7)
+	var listening := story_spot * Vector3(0.0, 0.0, away)
+	_join_path(listening, 2.0)
+	_stop(listening, story_spot.origin)
 
 
 ## Remembers a front door, `out` metres in front of the brush, and joins it to the path.
