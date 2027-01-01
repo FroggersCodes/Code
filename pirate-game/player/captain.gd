@@ -80,7 +80,7 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 			captain.cargo.erase(good)
 	for scroll in captain.dungeon_scrolls: # or a boss they could count on
 		var boss := captain.boss_for(scroll.delve)
-		if boss >= 0 and DungeonPlan.boss_of(scroll.number) != boss:
+		if boss >= 0 and DungeonPlan.boss_of(scroll.number, scroll.delve.realm) != boss:
 			scroll.move_the_tunnels(boss)
 	for prize in captain.left_behind:
 		if prize.good.kind == Good.Kind.CARGO:

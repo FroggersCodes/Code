@@ -49,14 +49,45 @@ static func on(spot: Vector3, out: Vector3, turn := 0.0) -> Transform3D:
 
 
 ## A few different kinds next to each other. `reach` is how far they spread.
-static func clump(model: MeshMaker, where: Transform3D, size: float, reach: float, count: int, shine := 0.0) -> void:
+static func clump(model: MeshMaker, where: Transform3D, size: float, reach: float, count: int, shine := 0.0, colors := COLORS, is_simple := false) -> void:
 	var luck := model.random
 	for i in count:
 		var out := Vector2.from_angle(luck.randf() * TAU) * reach * sqrt((i + 0.3) / count)
 		var kind: Kind = CLUMP[mini(int(luck.randf() * luck.randf_range(0.6, 1.0) * CLUMP.size()), CLUMP.size() - 1)]
 		var lean := Basis(Vector3(out.y, 0.0, -out.x).normalized(), -0.25 * out.length() / maxf(reach, 0.01))
-		grow(model, kind, where * Transform3D(lean * Basis(Vector3.UP, luck.randf() * TAU), Vector3(out.x, -0.03 * size, out.y)),
-				size * luck.randf_range(0.55, 1.1) * (1.0 if i == 0 else 0.75), COLORS[luck.randi() % COLORS.size()], shine)
+		(simple if is_simple else grow).call(model, kind, where * Transform3D(lean * Basis(Vector3.UP, luck.randf() * TAU), Vector3(out.x, -0.03 * size, out.y)),
+				size * luck.randf_range(0.55, 1.1) * (1.0 if i == 0 else 0.75), colors[luck.randi() % colors.size()], shine)
+
+
+## The same as grow(), for coral that nobody gets close to. It takes a fifth of the work to draw.
+static func simple(model: MeshMaker, kind: Kind, where: Transform3D, size: float, color: Color, shine := 0.0) -> void:
+	var luck := model.random
+	var before := model.place
+	model.place = before * where * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+	model.glow = shine * 0.12
+	match kind:
+		Kind.ANTLERS:
+			for i in 4:
+				var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + luck.randf() * 0.5) / 4.0)
+				var fork := (Vector3.UP * luck.randf_range(0.7, 1.0) + out * luck.randf_range(0.4, 0.9)) * 0.42
+				model.use(Surface.BONE, color).tube(PackedVector3Array([Vector3.ZERO, fork]), PackedFloat32Array([0.055, 0.042]), 4, false)
+				for side: float in [-0.8, 0.0, 0.8]:
+					var way := fork.normalized().rotated(out.cross(Vector3.UP).rotated(Vector3.UP, side * 2.0).normalized(), side)
+					model.use(Surface.BONE, color.lightened(0.16)).tube(PackedVector3Array([fork, fork + way * luck.randf_range(0.25, 0.45)]), PackedFloat32Array([0.038, 0.016]), 3, false)
+		Kind.FAN: _fan(model, color, 0.0, 2)
+		Kind.TABLE:
+			model.use(Surface.BONE, color.darkened(0.25)).tube(PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.42, 0.0)]), PackedFloat32Array([0.1, 0.13]), 6, false)
+			model.use(Surface.BONE, color).lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.1, 0.38), Vector2(0.55, 0.47), Vector2(0.63, 0.53), Vector2(0.55, 0.55), Vector2(0.0, 0.51)]), 14)
+		Kind.TUBES, Kind.FINGERS:
+			for i in 5:
+				var out := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.15 * sqrt(i)
+				model.place = before * where * Transform3D(Basis.from_scale(Vector3.ONE * size) * Basis(Vector3(out.z, 0.0, -out.x).normalized() if i else Vector3.RIGHT, -0.35 if i else 0.0), out * size)
+				var high := luck.randf_range(0.4, 0.95) * (1.0 - 0.07 * i)
+				var wide := 0.1 if kind == Kind.TUBES else 0.07
+				model.use(Surface.BONE, color.lightened(0.05 * (i % 3))).lathe(Vector3.ZERO, PackedVector2Array([Vector2(wide * 0.75, -0.05), Vector2(wide, high * 0.9), Vector2(wide * 0.85, high), Vector2(0.0, high * (0.85 if kind == Kind.TUBES else 1.05))]), 7)
+		_: model.use(Surface.BONE, color).ball(Vector3(0.0, 0.08, 0.0), Vector3(0.84, 0.66, 0.84), 12, 0.1)
+	model.glow = 0.0
+	model.place = before
 
 
 ## The end of a branch, which is paler. There are so many that each one has to be simple.
@@ -98,11 +129,11 @@ static func _branch(model: MeshMaker, from: Vector3, way: Vector3, length: float
 
 
 ## Sea fans are as flat as a hand, and face the way the water comes from.
-static func _fan(model: MeshMaker, color: Color, shine: float) -> void:
+static func _fan(model: MeshMaker, color: Color, shine: float, forks := 4) -> void:
 	model.use(Surface.BONE, color)
 	model.ball(Vector3.ZERO, Vector3(0.2, 0.1, 0.16), 8, 0.2)
 	for i in 4:
-		_twig(model, Vector3.ZERO, PI * 0.5 + (i - 1.5) * 0.52, 0.24, 0.024, 4, color, shine)
+		_twig(model, Vector3.ZERO, PI * 0.5 + (i - 1.5) * 0.52, 0.24 if forks > 2 else 0.34, 0.024 if forks > 2 else 0.032, forks, color, shine)
 
 
 static func _twig(model: MeshMaker, from: Vector3, angle: float, length: float, thick: float, forks: int, color: Color, shine: float) -> void:

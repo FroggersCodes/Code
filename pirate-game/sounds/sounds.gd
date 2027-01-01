@@ -39,6 +39,8 @@ var _next_bird := 3.0
 var _next_hen := 4.0
 var _next_creak := 5.0
 var _next_tune := 0.0
+var _next_whale := 12.0
+var _water: AudioEffectLowPassFilter
 
 
 func _ready() -> void:
@@ -113,9 +115,35 @@ func add_room(room: Room) -> void:
 		_loop_at(lava, "lava", 0.5, 8.0)
 
 
-## Instead of update(), while you're under the mountain.
-func update_below(fighting: bool, delta: float) -> void:
+## Under water everything sounds dull, and a long way off.
+func dive(is_under: bool) -> void:
+	var bus := AudioServer.get_bus_index("Master")
+	if is_under and not _water:
+		_water = AudioEffectLowPassFilter.new()
+		_water.cutoff_hz = 1900.0
+		_water.resonance = 0.35
+		AudioServer.add_bus_effect(bus, _water, 0)
+	elif not is_under and _water:
+		for i in AudioServer.get_bus_effect_count(bus):
+			if AudioServer.get_bus_effect(bus, i) == _water:
+				AudioServer.remove_bus_effect(bus, i)
+				break
+		_water = null
+
+
+func _exit_tree() -> void:
+	dive(false)
+
+
+## Instead of update(), while you're in a dungeon.
+func update_below(fighting: bool, in_the_sea: bool, delta: float) -> void:
 	_listen(delta)
+	dive(in_the_sea)
+	if in_the_sea:
+		_next_whale -= delta
+		if _next_whale <= 0.0: # something big, somewhere out there
+			_next_whale = randf_range(28.0, 70.0)
+			play_at("whale", _ear + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 60.0, 0.7, randf_range(0.6, 0.8))
 	for title in BACKGROUND:
 		if title != "tune":
 			_set_level(title, 0.16 if title == "cave" else 0.5 if title == "drums" and fighting else 0.0, delta)
@@ -126,6 +154,7 @@ func update_below(fighting: bool, delta: float) -> void:
 ## after you.
 func update(weather: Weather, ship: Ship, player: Player, world: World, wildlife: Wildlife, playing: bool, hunted: bool, delta: float) -> void:
 	_listen(delta)
+	dive(false)
 	var island := world.nearest_island(_ear)
 	var inland := clampf((island.radius - World.flat_distance(_ear, island.position)) / 45.0, 0.0, 1.0)
 	var storm := weather.storm

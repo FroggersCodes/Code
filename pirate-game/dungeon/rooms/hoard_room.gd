@@ -18,6 +18,7 @@ var _heaps: Array[Vector2] = []
 var _shown: Node3D
 var _take_spot: Spot
 var _way_up: Spot
+var _ride := ""
 var _hoist_spot := Vector2.ZERO
 var _is_laid_out := false
 
@@ -25,7 +26,9 @@ var _is_laid_out := false
 func _design() -> void:
 	for rank in [1, 2, 3]:
 		Kit.draft("pile%d" % rank, Room.draw_pile.bind(rank))
-	Kit.draft(&"lift", Props.lift)
+	draft_hoist()
+	if plan.is_sea():
+		Kit.draft(&"bell_lift", DrownedProps.bell_lift)
 	for room in dungeon.plan.rooms:
 		if room.kind == RoomPlan.Kind.ARENA:
 			weapon = WEAPONS.get(room.variant as RoomShapes.Boss)
@@ -41,7 +44,10 @@ func _design() -> void:
 	take(_hoist_spot, 1.1, false)
 	model.place = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(door.at + ahead * 7.4))
 	_stand = model.place
-	Props.pedestal(model)
+	if plan.is_sea():
+		DrownedProps.pedestal(model)
+	else:
+		Props.pedestal(model)
 	model.place = Transform3D.IDENTITY
 	add_post(_stand.origin, 0.5, 1.1)
 	take(door.at + ahead * 7.4, 0.9)
@@ -87,7 +93,9 @@ func _fill() -> void:
 	add_child(_take_spot)
 	var lift := Node3D.new()
 	lift.position = on_floor(_lift)
-	lift.add_child(Kit.part(&"lift", Props.lift))
+	lift.add_child(Kit.part(&"bell_lift", DrownedProps.bell_lift) if plan.is_sea() else Kit.part(&"lift", Props.lift))
+	if plan.is_sea():
+		lift.add_child(SeaLife.bubbles(30, 9.0, 1.1))
 	lift.add_child(Props.beam(11.0, 1.7, Color("bcd9ff")))
 	var sky := OmniLight3D.new()
 	sky.light_color = Color("cfe4ff")
@@ -96,7 +104,8 @@ func _fill() -> void:
 	sky.position.y = 3.6
 	lift.add_child(sky)
 	add_child(lift)
-	_way_up = Spot.make("Ride the lift back up", on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
+	_ride = "Ride the diving bell back up" if plan.is_sea() else "Ride the lift back up"
+	_way_up = Spot.make(_ride, on_floor(_lift, 1.1), dungeon.leaving.emit, 2.2)
 	_way_up.hold = 1.0
 	add_child(_way_up)
 
@@ -114,7 +123,10 @@ func _draw_prize(part: MeshMaker) -> void:
 
 func meet() -> void:
 	made_noise.emit("treasure", dungeon.player.global_position, 0.8)
-	dungeon.explain("Take everything you can carry. The little hoist takes treasure up to the beach,\nand the big one goes straight back up to daylight.", 9.0)
+	if plan.is_sea():
+		dungeon.explain("Take everything you can carry. The barrels float treasure up to the reef,\nand the diving bell goes straight back up to daylight.", 9.0)
+	else:
+		dungeon.explain("Take everything you can carry. The little hoist takes treasure up to the beach,\nand the big one goes straight back up to daylight.", 9.0)
 
 
 ## Everybody gets one, so it's only up to you.
@@ -147,5 +159,5 @@ func update(delta: float) -> void:
 	super(delta)
 	if not _is_laid_out and dungeon.is_led_by_you:
 		_lay_out()
-	_way_up.prompt = "Ride the lift back up, and take everyone with you" if dungeon.is_led_by_you and not dungeon.company().is_empty() else "Ride the lift back up"
+	_way_up.prompt = _ride + ", and take everyone with you" if dungeon.is_led_by_you and not dungeon.company().is_empty() else _ride
 	_shown.rotation.y += delta * 0.7

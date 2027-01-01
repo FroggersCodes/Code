@@ -4,12 +4,17 @@ extends CPUParticles3D
 
 ## While this is true nothing shows up. It's for things that happened before you got there.
 static var is_quiet := false
+## Under the sea there are bubbles instead of smoke and flames.
+static var is_under_water := false
 
 static var _shapes: Dictionary[String, Mesh] = {}
 
 
 ## Gun smoke, blown along `way`. `size` 1 is a cannon.
 static func smoke(parent: Node3D, where: Vector3, way: Vector3, size := 1.0) -> void:
+	if is_under_water:
+		bubbles(parent, where, way, size)
+		return
 	var burst := _make(18, 2.4 * sqrt(size), Smoke.square(), Smoke.PUFF)
 	burst.direction = way
 	burst.spread = 16.0
@@ -26,6 +31,9 @@ static func smoke(parent: Node3D, where: Vector3, way: Vector3, size := 1.0) -> 
 
 ## White clouds from something hot going into water.
 static func steam(parent: Node3D, where: Vector3, size := 1.0) -> void:
+	if is_under_water:
+		bubbles(parent, where, Vector3.UP, size * 0.5)
+		return
 	var burst := _make(14, 1.9, Smoke.square(), Smoke.PUFF)
 	burst.direction = Vector3.UP
 	burst.spread = 38.0
@@ -179,6 +187,9 @@ static func coins(parent: Node3D, where: Vector3, count: int) -> void:
 
 ## A ball of fire that turns into black smoke. `size` is how many metres it reaches.
 static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
+	if is_under_water:
+		_thump(parent, where, size)
+		return
 	var burst := _make(22, 1.15, Smoke.square(), Smoke.BLAZE)
 	burst.direction = Vector3.UP
 	burst.spread = 90.0
@@ -208,6 +219,10 @@ static func fireball(parent: Node3D, where: Vector3, size := 2.5) -> void:
 
 ## A jet of flame straight up out of the ground.
 static func geyser(parent: Node3D, where: Vector3, size := 2.0) -> void:
+	if is_under_water:
+		for i in 3:
+			bubbles(parent, where + Vector3.UP * i * 0.7, Vector3.UP, size * 0.7)
+		return
 	var burst := _make(34, 0.9, Smoke.square(), Smoke.BLAZE)
 	burst.explosiveness = 0.55
 	burst.direction = Vector3.UP
@@ -258,6 +273,63 @@ static func glitter(parent: Node3D, where: Vector3, color: Color, size := 1.0) -
 	burst._grow(1.0, 0.0)
 	burst._play(parent, where)
 	_flash(burst, color, 3.5, 8.0 * size, 0.8)
+
+
+# --- Under the sea --------------------------------------------------------------------
+
+## A rush of bubbles along `way`, which then drift up. `size` 1 is a cannon.
+static func bubbles(parent: Node3D, where: Vector3, way: Vector3, size := 1.0, count := 26) -> void:
+	var burst := _make(count, 1.7, _bubble(), MeshMaker.SOLID)
+	burst.explosiveness = 0.8
+	burst.direction = way
+	burst.spread = 24.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.16 * size
+	burst.initial_velocity_min = 1.5 * size
+	burst.initial_velocity_max = 9.0 * sqrt(size)
+	burst.damping_min = 4.0
+	burst.damping_max = 9.0
+	burst.gravity = Vector3.UP * 2.6
+	burst._grow(0.7, 1.3)
+	burst.scale_amount_min = 0.25 + size * 0.3
+	burst.scale_amount_max = 0.7 + size * 1.3
+	burst._play(parent, where)
+
+
+static func _bubble() -> Mesh:
+	return _shape("bubble", func(shape: MeshMaker) -> void:
+		shape.glow = 0.3
+		shape.use(Surface.GEM, Color("c9f5ee")).ball(Vector3.ZERO, Vector3.ONE * 0.11, 8))
+
+
+## An explosion: the water jumps away from it, and then there's nothing but bubbles.
+static func _thump(parent: Node3D, where: Vector3, size: float) -> void:
+	var burst := _make(46, 1.9, _bubble(), MeshMaker.SOLID)
+	burst.explosiveness = 0.97
+	burst.direction = Vector3.UP
+	burst.spread = 180.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = size * 0.3
+	burst.initial_velocity_min = size * 1.5
+	burst.initial_velocity_max = size * 5.0
+	burst.damping_min = size * 4.0
+	burst.damping_max = size * 7.0
+	burst.gravity = Vector3.UP * 2.8
+	burst._grow(1.3, 0.8)
+	burst.scale_amount_min = 0.6
+	burst.scale_amount_max = 1.2 + size * 0.7
+	burst._play(parent, where)
+	var cloud := _make(12, 0.9, Smoke.square(), Smoke.PUFF)
+	cloud.direction = Vector3.UP
+	cloud.spread = 180.0
+	cloud.initial_velocity_min = size * 0.8
+	cloud.initial_velocity_max = size * 2.2
+	cloud.damping_min = 3.0
+	cloud.damping_max = 6.0
+	cloud._grow(size * 0.5, size * 1.5)
+	cloud._fade([Color(0.75, 1.0, 0.95, 0.85), Color(0.6, 0.9, 0.88, 0.4), Color(0.5, 0.8, 0.8, 0.0)], [0.0, 0.25, 1.0])
+	cloud._play(parent, where)
+	_flash(burst, Color("8ffff0"), 5.0, size * 4.5, 0.35)
 
 
 # --- Shared parts ---------------------------------------------------------------------

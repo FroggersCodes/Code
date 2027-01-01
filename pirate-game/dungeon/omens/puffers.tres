@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Omen" format=3]
+
+[ext_resource type="Script" path="res://dungeon/omen.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Pufferfish season"
+note = "They're everywhere, and the King's men have swallowed a few too."
+color = Color(1.0, 0.827, 0.302, 1)
+barrels = 5
+is_explosive = true

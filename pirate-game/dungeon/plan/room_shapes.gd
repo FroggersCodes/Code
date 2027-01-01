@@ -17,7 +17,7 @@ const BENDS := {Kind.MOUTH: 45.0, Kind.HALL: 60.0, Kind.CROSSING: 8.0, Kind.GAUN
 
 static func shape(room: RoomPlan, random: RandomNumberGenerator) -> void:
 	room.luck = random.randi()
-	room.is_built = room.look == Hollow.Look.FOUNDRY
+	room.is_built = room.look in [Hollow.Look.FOUNDRY, Hollow.Look.PALACE]
 	match room.kind:
 		Kind.MOUTH: _mouth(room, random)
 		Kind.HALL: _hall(room, random)

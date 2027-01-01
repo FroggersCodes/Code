@@ -29,16 +29,23 @@ func _design() -> void:
 		_spots.append(Transform3D(Basis(Vector3.UP, atan2(way.x, way.y)), on_floor(spot)))
 		take(spot, 0.9)
 		model.place = _spots[i]
-		Props.pedestal(model)
+		if plan.is_sea():
+			DrownedProps.pedestal(model)
+		else:
+			Props.pedestal(model)
 		add_post(_spots[i].origin, 0.5, 1.1)
 		Kit.draft(StringName("brand%d" % Dungeon.BRANDS.find(offers[i])), Props.rune.bind(Dungeon.BRANDS.find(offers[i])))
 		for j in 9: # candles all round the back of it
 			var angle := PI * 0.5 + (j - 4.0) * 0.42 + random.randf_range(-0.1, 0.1)
 			var far := random.randf_range(0.68, 0.98)
-			HeartProps.candle(model, Vector3(cos(angle) * far, 0.0, -sin(angle) * far), random.randf_range(0.12, 0.38))
+			var foot := Vector3(cos(angle) * far, 0.0, -sin(angle) * far)
+			if plan.is_sea():
+				DrownedProps.pearl_light(model, foot, random.randf_range(0.16, 0.27))
+			else:
+				HeartProps.candle(model, foot, random.randf_range(0.12, 0.38))
 	model.place = Transform3D.IDENTITY
 	take(alcove, 2.0, false)
-	Kit.draft(&"lift", Props.lift)
+	draft_hoist()
 	_lift = clearest_spot(Vector2(-side * 2.6, 0.0), 1.2)
 	take(_lift, 1.2, false)
 	add_lamp(on_floor(alcove, 3.4), 9.0, 1.3, Color("a9c8ff"))

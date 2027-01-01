@@ -1,7 +1,7 @@
 class_name Gate
 extends StaticBody3D
 ## Iron bars that drop across a doorway. They come down with a crash when there's a fight, and go
-## up again when it's over.
+## up again when it's over. Under the sea they're bronze.
 
 signal made_noise(title: String, where: Vector3, pitch: float)
 
@@ -18,11 +18,14 @@ var _slide: Tween
 static var _mesh: ArrayMesh
 
 
-func _init() -> void:
-	if not _mesh:
-		_mesh = _draw()
-	_bars = MeshInstance3D.new()
-	_bars.mesh = _mesh
+func _init(is_drowned := false) -> void:
+	if is_drowned:
+		_bars = Kit.part(&"sea_bars", DrownedProps.bars)
+	else:
+		if not _mesh:
+			_mesh = _draw()
+		_bars = MeshInstance3D.new()
+		_bars.mesh = _mesh
 	_bars.position.y = HIGH
 	add_child(_bars)
 	var box := BoxShape3D.new()

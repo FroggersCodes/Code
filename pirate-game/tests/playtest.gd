@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "sunken", "scroll", "dungeon", "court"]
 
 var main: Node
 var failures := 0
@@ -423,7 +423,7 @@ func supplies() -> void:
 	await _get_to_wheel()
 	var ship: Ship = main.ship
 	ship.anchored = false
-	ship.place(Vector3(-250.0, 0.0, -20.0), 0.0) # open sea
+	ship.place(Vector3(-950.0, 0.0, 950.0), 0.0) # open sea, a long way from any skeletons
 	var shots := [0]
 	main.battle.fired.connect(func(where: Vector3) -> void: shots[0] += int(where.distance_to(ship.position) < 15.0))
 	main.player.yaw = -90.0
@@ -1509,6 +1509,108 @@ func dungeon() -> void:
 	await _wait(3)
 	_check(not down.is_on and main.world.visible, "starting again somewhere else gets you out")
 	_check_heard(["power", "grind", "rumble", "treasure"])
+
+
+## Down the king's road, into the whirlpool and out again, twice. The second time you bring something back.
+func court() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var gate: KingsWell = _gate_to(Quests.DROWNED)
+	var down: Dungeon = main.dungeon
+	var line := gate.trail()
+	main.player.go_ashore(gate.to_global(Vector3(line[0].x, gate.island.ground(line[0].x, line[0].z) + 0.3, line[0].z)), 0.0)
+	await _wait(10)
+	_check(await _walk_to(gate.to_global(line[1]), 20.0) and await _walk_to(gate.to_global(line[2]), 20.0), "there's a path through the trees")
+	await _run_the_road(gate)
+	_check(gate.to_local(main.player.position).z < KingsWell.RIM and main.player.is_on_floor(), "you can jump the gaps in the king's road")
+	_check(await _press_for("Try the lock") and not gate.is_open, "without a key, nothing happens")
+	_check(gate.delve in captain.heard_of, "but now you know what you're looking for")
+	captain.take_scroll_to(gate.delve)
+	captain.scroll_to(gate.delve).number = 3
+	_check(await _press_for("Try the lock") and gate.is_open, "the key turns")
+	await _wait(int(KingsWell.SECONDS * 30.0) + 20)
+	var start: float = main.player.global_position.y
+	await _jump_in(gate)
+	_check(down.is_on and down.is_sea() and down.here == down.rooms[0] and not main.world.visible and start > 0.5, "the whirlpool takes you down")
+	await _wait(40)
+	_check(down.rooms.all(func(room: Room) -> bool: return room.plan.is_sea()), "it's the bottom of the sea all the way")
+	_check(main.player.is_sunk and not main.player.swimming and Burst.is_under_water, "you walk about down there")
+	var floor_y: float = main.player.global_position.y
+	_tap("jump")
+	var highest := 0.0
+	var frames := 0
+	while frames < 60 and (frames < 6 or not main.player.is_on_floor()):
+		highest = maxf(highest, main.player.global_position.y - floor_y)
+		frames += 1
+		await process_frame
+	_check(highest > 1.6 and frames > 36, "a jump takes you up %.1f m and lasts %.1f s" % [highest, frames / 30.0])
+	await _walk_out()
+	_check(not down.is_on and main.world.visible and not main.player.is_sunk and not Burst.is_under_water, "you can go back up the same way")
+	_check(not gate.is_open and main.player.global_position.y > 0.5 and main.player.is_on_floor(), "and you're standing on dry stone")
+	_check(captain.scroll_to(gate.delve) != null, "you've still got the key")
+
+	gate.knocked.emit()
+	await _wait(int(KingsWell.SECONDS * 30.0) + 20)
+	await _jump_in(gate)
+	_check(down.is_on, "it works again")
+	for room in down.rooms:
+		if room._hoist:
+			main.player.go_ashore(room._hoist.global_position + room.global_basis * Vector3(0.0, 0.1, 1.6), 0.0)
+			down.go_to(room)
+			break
+	await _wait(5)
+	_put_near(Prize.chest(300))
+	await _press_for("Pick up the captain's chest")
+	_check(await _press_for("Send the captain's chest up to the beach"), "barrels take heavy things up")
+	await _wait(3)
+	var sent: Burden = main.porter.burdens[0] if main.porter.burdens else null
+	_check(sent != null and sent.global_position.y > 0.3 and World.flat_distance(sent.global_position, gate.island.global_position) < gate.island.radius * 1.3, "it's on the beach")
+	var hoard: Room = down.rooms.filter(func(room: Room) -> bool: return room is HoardRoom)[0]
+	main.player.go_ashore(hoard._way_up.global_position + hoard.global_basis * Vector3(0.0, -0.9, 1.2), 0.0)
+	down.go_to(hoard)
+	down.find_good(Wares.RUBY)
+	await _wait(5)
+	_hold("use", true)
+	_check(await _until(func() -> bool: return main.player.frozen, 4.0), "the diving bell takes you up")
+	_hold("use", false)
+	_check(await _until(func() -> bool: return main.trip_report.visible, 6.0), "you get to see what you brought back")
+	_press_key("use")
+	await _wait(3)
+	_check(captain.scroll_to(gate.delve) == null and captain.trips == 1, "the key has crumbled")
+	_check_heard(["treasure"])
+
+
+## Jumps wherever the sea's taken the stones away.
+func _run_the_road(gate: KingsWell) -> void:
+	_hold("move_forward", true)
+	_hold("run", true)
+	for i in 30 * 25:
+		var here := gate.to_local(main.player.global_position)
+		if here.z < KingsWell.RIM - 1.5:
+			break
+		_face(gate.to_global(Vector3(0.0, 1.0, 0.0)) if absf(here.x) < 1.4 else gate.to_global(Vector3(0.0, 1.0, here.z - 5.0)))
+		if KingsWell.GAPS.any(func(gap: Vector2) -> bool: return here.z < gap.y + 0.7 and here.z > gap.y - 0.2):
+			_tap("jump")
+		await process_frame
+	_release_keys()
+	await _wait(10)
+
+
+func _jump_in(gate: KingsWell) -> void:
+	while not main.dungeon.is_dug(): # time goes by faster in here than it does for whoever's digging
+		OS.delay_msec(30)
+		await process_frame
+	main.player.go_ashore(gate.to_global(Vector3(3.0, KingsWell.TOP + 0.1, KingsWell.HOLE + 2.0)), 0.0)
+	await _wait(5)
+	_face(gate.global_position)
+	_hold("move_forward", true)
+	_check(await _until(func() -> bool: return down_there(), 25.0), "it pulls you in")
+	_release_keys()
+
+
+func down_there() -> bool:
+	return main.dungeon.is_on
 
 
 ## Something heavy on the floor in front of you, and you're looking at it.

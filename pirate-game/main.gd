@@ -273,6 +273,7 @@ func _connect_sounds() -> void:
 	player.splashed.connect(func() -> void: sounds.play("splash"))
 	player.dug.connect(func() -> void: sounds.play("dig"))
 	player.footstep.connect(_on_footstep)
+	player.bounced.connect(func() -> void: Burst.bubbles(dungeon, dungeon.to_local(player.global_position + Vector3.UP * 0.2), Vector3.UP, 0.35, 8))
 	item_wheel.moved.connect(func() -> void: sounds.play("click", 0.5, 1.4))
 	fighter.changed.connect(func() -> void: sounds.play("equip"))
 	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
@@ -304,7 +305,10 @@ func _connect_sounds() -> void:
 func _on_footstep() -> void:
 	var feet := player.global_position
 	if dungeon.is_on:
-		sounds.play("step_wood" if dungeon.is_on_wood(feet) else "step_stone")
+		if dungeon.is_sea():
+			sounds.play("step_wood" if dungeon.is_on_wood(feet) else "step_sand", 1.1, 0.72)
+		else:
+			sounds.play("step_wood" if dungeon.is_on_wood(feet) else "step_stone")
 		return
 	var on_pier := villages().any(func(village: Village) -> bool: return village.is_on_pier(feet, 0.0))
 	if player.is_aboard() or on_pier:
@@ -455,7 +459,7 @@ func _process(delta: float) -> void:
 	var hunter := skeletons.hunter(player.ship)
 	var hunted := state == State.PLAYING and player.is_aboard() and hunter != null and hunter.distance_to(player.ship.position) < 300.0
 	if dungeon.is_on:
-		sounds.update_below(dungeon.busy != null, delta)
+		sounds.update_below(dungeon.busy != null, dungeon.is_sea(), delta)
 	else:
 		sounds.update(weather, player.ship, player, world, wildlife, state == State.PLAYING, hunted or fight != null, delta)
 	if captain.gold > _gold_before:

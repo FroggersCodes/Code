@@ -1,7 +1,7 @@
 class_name MouthRoom
 extends Room
-## Where you come in. The iron door is behind you, and you can go back out through it any time. A stone
-## says what's strange about the mountain today.
+## Where you come in. The iron door is behind you (or the foot of a whirlpool), and you can go back out through it any
+## time. A stone says what's strange about this place today.
 
 const DOOR_SIZE := 0.7 # of the one outside
 
@@ -10,7 +10,8 @@ var _way_out: Spot
 
 
 func _design() -> void:
-	Kit.draft(&"iron_door", func(part: MeshMaker) -> void: part.stamp(ForgeGate.draw_wheel(), Transform3D.IDENTITY))
+	if not plan.is_sea():
+		Kit.draft(&"iron_door", func(part: MeshMaker) -> void: part.stamp(ForgeGate.draw_wheel(), Transform3D.IDENTITY))
 	Kit.draft(StringName("omen%d" % dungeon.which_omen()), Props.rune.bind(20 + dungeon.which_omen()))
 	var door := plan.doors[0]
 	var side := door.way.orthogonal()
@@ -38,9 +39,20 @@ func _fill() -> void:
 	var frame := Doorway.frame(plan.look)
 	frame.transform = way
 	add_child(frame)
-	var wheel := Kit.part(&"iron_door", Callable())
-	wheel.transform = way * Transform3D(Basis.from_scale(Vector3.ONE * DOOR_SIZE), Vector3(0.0, 1.85, 0.28))
-	add_child(wheel)
+	if plan.is_sea():
+		var whirl := SeaLife.whirl(1.9)
+		whirl.transform = way * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.72, 0.62))
+		add_child(whirl)
+		var glow := Lamp.make(way * Vector3(0.0, 1.9, 1.3), 9.0, 2.4)
+		glow.light_color = Color("9ff5ea")
+		add_child(glow)
+		var froth := SeaLife.bubbles(26, 3.6, 1.1)
+		froth.position = way * Vector3(0.0, 0.2, 0.5)
+		add_child(froth)
+	else:
+		var wheel := Kit.part(&"iron_door", Callable())
+		wheel.transform = way * Transform3D(Basis.from_scale(Vector3.ONE * DOOR_SIZE), Vector3(0.0, 1.85, 0.28))
+		add_child(wheel)
 	var posts := StaticBody3D.new()
 	posts.transform = way
 	Doorway.add_solids(posts)

@@ -1,9 +1,10 @@
 class_name Hollow
 extends RefCounted
-## A space inside the mountain: a room or a tunnel. It's only a description, so it can be worked
+## A space inside the mountain, or under the sea: a room or a tunnel. It's only a description, so it can be worked
 ## out on any thread. Cave turns it into walls. Places are measured from the dungeon's entrance.
 
-enum Look { MINE, FOUNDRY, HEART } # what this part of the mountain is like
+## What this part is like. The first three are in the mountain, and the rest are under the sea.
+enum Look { MINE, FOUNDRY, HEART, REEF, PALACE, ABYSS }
 
 ## Everywhere it could reach, walls included.
 var box := AABB()
@@ -16,6 +17,10 @@ var is_built := false
 var rough := 1.0
 ## How round the corner between the walls and the ceiling is, in metres.
 var soft := 2.5
+
+
+func is_sea() -> bool:
+	return look >= Look.REEF
 
 
 ## What it's like at one spot: how far that is outside its walls (negative is inside), how high

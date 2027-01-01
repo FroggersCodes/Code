@@ -96,6 +96,7 @@ var _arms: Array[MeshInstance3D] = [MeshInstance3D.new(), MeshInstance3D.new()]
 var _dirt := MeshInstance3D.new()
 var _streak := MeshInstance3D.new()
 var _flame: Fire
+var _flame_color: Color
 var _torch := OmniLight3D.new()
 var _fill := OmniLight3D.new() # lights your hands, because the torch is too close to them
 
@@ -132,6 +133,7 @@ func _ready() -> void:
 	_flame.has_sparks = false
 	_hand.add_child(_flame)
 	_flame.position = Vector3(0.0, 0.0, -ItemMaker.TORCH_TOP.y)
+	_flame_color = _flame.color
 	_streak.mesh = ImmediateMesh.new()
 	_streak.material_override = preload("res://player/streak.tres")
 	add_child(_streak)
@@ -178,6 +180,11 @@ func swing(seconds: float, which := -1) -> void:
 	_swing_seconds = seconds
 	_swing_time = 0.0
 	_since_swing = 0.0
+
+
+## A torch that goes on burning under water, with a flame that's gone green.
+func burn_cold(is_cold: bool) -> void:
+	_flame.color = Color("5dffd0") if is_cold else _flame_color
 
 
 func can_fire() -> bool:

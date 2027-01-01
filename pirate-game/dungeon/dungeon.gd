@@ -32,6 +32,7 @@ const ASK_AGAIN := 0.4 # seconds
 const WAY_OFF := 1.0 # seconds between two clocks, before one of them has to jump
 
 const LAMP_COLORS: Array[Color] = [Color("ff8c2a"), Color("ff8c2a"), Color("5dffb0"), Color("6fb0ff"), Color("ff5a3c"), Color("c98bff")]
+const PEARL_COLORS: Array[Color] = [Color("7df0dd"), Color("9fd8ff"), Color("ffe0a8"), Color("ffa6c9"), Color("c3a4ff"), Color("a8f5a0")]
 const LAVA_DAMAGE := 34.0
 const SORE_SECONDS := 0.7 # a trap can't hurt you twice in a row
 const BRANDS: Array[Brand] = [
@@ -40,6 +41,10 @@ const BRANDS: Array[Brand] = [
 	preload("res://dungeon/brands/cats_feet.tres"), preload("res://dungeon/brands/salamander.tres"), preload("res://dungeon/brands/second_wind.tres"),
 	preload("res://dungeon/brands/grave_robber.tres"), preload("res://dungeon/brands/long_arm.tres"), preload("res://dungeon/brands/powder_bones.tres"),
 	preload("res://dungeon/brands/iron_skin.tres"),
+]
+const SEA_OMENS: Array[Omen] = [
+	preload("res://dungeon/omens/boiling.tres"), preload("res://dungeon/omens/no_glow.tres"), preload("res://dungeon/omens/restless.tres"),
+	preload("res://dungeon/omens/puffers.tres"), preload("res://dungeon/omens/haunted.tres"), preload("res://dungeon/omens/greed.tres"),
 ]
 const OMENS: Array[Omen] = [
 	preload("res://dungeon/omens/breath.tres"), preload("res://dungeon/omens/dark.tres"), preload("res://dungeon/omens/restless.tres"),
@@ -100,6 +105,7 @@ var _waiting: Array[Node3D] = [] # what nobody has started on yet, closest to th
 var _tasks: Dictionary[Node3D, int] = {} # what's being drawn right now
 var _weather: Weather
 var _oddities: Oddities
+var _snow: CPUParticles3D # specks that drift past you in the sea
 var _last_safe := Vector3.ZERO # where you go back to if you fall in the lava
 var _sore := 0.0
 var _company: Array[Mate] = [] # friends who are in here too
@@ -129,8 +135,18 @@ func _ready() -> void:
 # --- Digging it -----------------------------------------------------------------------
 
 ## What's strange about the tunnels a number leads to.
-static func omen_of(number: int) -> Omen:
-	return OMENS[posmod(hash([number, "omen"]), OMENS.size())]
+static func omen_of(a_number: int, in_realm := Delve.Realm.MOUNTAIN) -> Omen:
+	var list := omens_in(in_realm)
+	return list[posmod(hash([a_number, "omen"]), list.size())]
+
+
+static func omens_in(realm: Delve.Realm) -> Array[Omen]:
+	return SEA_OMENS if realm == Delve.Realm.SEA else OMENS
+
+
+## It's the one under the sea.
+func is_sea() -> bool:
+	return delve != null and delve.realm == Delve.Realm.SEA
 
 
 ## Starts digging. It's ready to go into a second or two later.
@@ -139,11 +155,12 @@ func prepare(with_seed: int, with_omen: Omen = null, for_delve: Delve = preload(
 	number = with_seed
 	delve = for_delve
 	Crags.bump(Vector3.ZERO) # everybody shares this, so it has to be there before the threads start
-	plan = DungeonPlan.make(with_seed)
+	plan = DungeonPlan.make(with_seed, delve.realm)
 	var random := RandomNumberGenerator.new()
 	random.seed = hash([with_seed, "colours"])
-	flame = LAMP_COLORS[random.randi() % LAMP_COLORS.size()]
-	omen = with_omen if with_omen else omen_of(with_seed)
+	var colors := PEARL_COLORS if is_sea() else LAMP_COLORS
+	flame = colors[random.randi() % colors.size()]
+	omen = with_omen if with_omen else omen_of(with_seed, delve.realm)
 	crew = Crew.new(omen)
 	_name_rooms(random)
 	for each in plan.rooms:
@@ -321,6 +338,7 @@ func clear() -> void:
 	plan = null
 	number = 0
 	is_on = false
+	_dive(false)
 	if _weather:
 		_weather.gloom = null
 
@@ -329,6 +347,7 @@ func clear() -> void:
 
 func enter(as_leader := true) -> void:
 	is_on = true
+	_dive(is_sea())
 	is_led_by_you = as_leader
 	fight.is_copy = not as_leader
 	fight.party = party
@@ -359,6 +378,20 @@ func leave() -> void:
 	hud.show_trip(null)
 
 
+## Under the sea you can breathe, don't ask how, but you move like you're in water. So does everything else.
+func _dive(is_under: bool) -> void:
+	Burst.is_under_water = is_under
+	if player:
+		player.is_sunk = is_under
+		player.hands.burn_cold(is_under)
+	if is_under and not _snow:
+		_snow = SeaLife.snow()
+		add_child(_snow)
+	elif not is_under and _snow:
+		_snow.queue_free()
+		_snow = null
+
+
 ## The same brands work for your sword arm and your legs.
 func _use(new_powers: Powers) -> void:
 	powers = new_powers
@@ -387,6 +420,8 @@ func update(delta: float) -> void:
 		room.update(delta)
 	fight.act(delta)
 	_oddities.update(delta)
+	if _snow:
+		_snow.global_position = player.camera.global_position
 	_show_struggle()
 
 
@@ -474,9 +509,12 @@ func _mind_the_lava() -> void:
 			player.global_position = _last_safe + Vector3.UP * 0.05
 	elif room.burns_at(you):
 		made_noise.emit("sizzle", you, 0.6)
-		Burst.geyser(fight, you, 1.6)
+		if is_sea():
+			Burst.steam(fight, you, 1.6)
+		else:
+			Burst.geyser(fight, you, 1.6)
 		fighter.burn(LAVA_DAMAGE, you)
-		hud.blind(Room.LAVA_LIGHT)
+		hud.blind(room.lake_light())
 		player.velocity = Vector3.ZERO
 		player.global_position = _last_safe + Vector3.UP * 0.05
 	elif player.is_on_floor() and room.can_stand(you):
@@ -520,7 +558,10 @@ func _gloom() -> Weather.Gloom:
 	match here.plan.look:
 		Hollow.Look.MINE: light = Weather.Gloom.new(Color(0.47, 0.48, 0.51), Color(0.45, 0.39, 0.33), Color(0.085, 0.085, 0.09), 80.0)
 		Hollow.Look.FOUNDRY: light = Weather.Gloom.new(Color(0.51, 0.47, 0.44), Color(0.54, 0.41, 0.31), Color(0.13, 0.09, 0.07), 85.0)
-		_: light = Weather.Gloom.new(Color(0.57, 0.49, 0.51), Color(0.65, 0.42, 0.31), Color(0.15, 0.065, 0.05), 80.0)
+		Hollow.Look.HEART: light = Weather.Gloom.new(Color(0.57, 0.49, 0.51), Color(0.65, 0.42, 0.31), Color(0.15, 0.065, 0.05), 80.0)
+		Hollow.Look.REEF: light = Weather.Gloom.new(Color(0.66, 0.82, 0.84), Color(0.56, 0.62, 0.57), Color(0.07, 0.27, 0.31), 54.0)
+		Hollow.Look.PALACE: light = Weather.Gloom.new(Color(0.58, 0.70, 0.77), Color(0.47, 0.54, 0.57), Color(0.05, 0.18, 0.245), 60.0)
+		_: light = Weather.Gloom.new(Color(0.43, 0.50, 0.66), Color(0.42, 0.37, 0.55), Color(0.03, 0.05, 0.105), 56.0)
 	var kind: RoomPlan.Kind = here.plan.kind if here is Room else RoomPlan.Kind.MOUTH
 	if kind == RoomPlan.Kind.ARENA: # you have to see what's coming
 		light.above *= 1.7
@@ -700,7 +741,7 @@ func explain(text: String, seconds := 8.0) -> void:
 
 ## Its number in the list, for the mark on the stone.
 func which_omen() -> int:
-	return OMENS.find(omen)
+	return omens_in(delve.realm).find(omen)
 
 
 ## Restless skeletons that are about to get up again in a room.

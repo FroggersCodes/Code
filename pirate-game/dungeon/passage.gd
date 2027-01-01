@@ -14,6 +14,8 @@ var is_charted := false # by you or a friend
 var _walls: Cave.Walls
 var _still: SurfaceTool
 var _flames: Array[Dictionary] = []
+var _lights := PackedVector3Array() # under the sea there aren't any flames
+var _growth: Growth
 
 
 static func make(with_plan: TunnelPlan, in_dungeon: Dungeon) -> Passage:
@@ -35,6 +37,9 @@ func draft() -> void:
 			Hollow.Look.MINE: _timber(model)
 			Hollow.Look.FOUNDRY: _arch(model)
 			Hollow.Look.HEART: _ribs(model)
+			Hollow.Look.REEF: pass # coral does the job there
+			Hollow.Look.PALACE: PalaceProps.arch(model)
+			Hollow.Look.ABYSS: AbyssProps.ribs(model)
 	model.place = Transform3D.IDENTITY
 	if not plan.is_secret:
 		var lamps := 1 if plan.length < 17.0 else 2
@@ -43,11 +48,16 @@ func draft() -> void:
 			var side := plan.way(share).cross(Vector3.UP) * (1.0 if (plan.to.index + i) % 2 else -1.0)
 			var wall := plan.at(share) + side * 1.62 + Vector3.UP * 1.95
 			model.place = Transform3D(Basis(Vector3.UP.cross(-side), Vector3.UP, -side), wall)
-			Fittings.sconce(model)
+			if plan.is_sea():
+				_lights.append(SeaLamps.on_wall(model, plan.look, dungeon.flame))
+			else:
+				Fittings.sconce(model)
+				_flames.append({"at": wall - side * 0.34 + Vector3.UP * 0.2, "size": 0.6, "strength": 1.7})
 			model.place = Transform3D.IDENTITY
-			_flames.append({"at": wall - side * 0.34 + Vector3.UP * 0.2, "size": 0.6, "strength": 1.7})
 	if not model.is_empty():
 		_still = model.prepare()
+	if plan.is_sea():
+		_growth = Growth.grow(plan, _walls, plan.from.luck + plan.to.index, [plan.start, plan.end] as Array[RoomPlan.Door])
 
 
 func build() -> void:
@@ -81,6 +91,13 @@ func build() -> void:
 		fire.color = dungeon.flame
 		fire.position = flame.at
 		add_child(fire)
+	for where in _lights:
+		var light := Lamp.make(where, 12.0, 2.3)
+		light.light_color = dungeon.flame.lerp(Color.WHITE, 0.5)
+		add_child(light)
+	if _growth:
+		_growth.build(self)
+	_growth = null
 	_walls = null
 	_still = null
 

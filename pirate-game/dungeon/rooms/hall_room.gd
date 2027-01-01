@@ -42,7 +42,10 @@ func _design() -> void:
 		_build_bridges()
 	super()
 	if goal == Goal.TOTEMS:
-		Kit.draft(&"totem", Props.totem)
+		if plan.is_sea():
+			Kit.draft(&"siren", DrownedProps.siren)
+		else:
+			Kit.draft(&"totem", Props.totem)
 		for i in 3:
 			var out := Vector2.from_angle(TAU * (i + 0.5) / 3.0 + random.randf_range(-0.3, 0.3)) * plan.reach() * 0.52
 			var spot := clearest_spot(out, 1.0)
@@ -62,7 +65,7 @@ func _build_bridges() -> void:
 func _fill() -> void:
 	for i in _totem_spots.size():
 		var spot := _totem_spots[i]
-		var totem := Totem.make(on_floor(spot, -0.05), atan2(-spot.x, -spot.y))
+		var totem := Totem.make(on_floor(spot, -0.05), atan2(-spot.x, -spot.y), plan.is_sea())
 		totem.struck.connect(func(where: Vector3) -> void: made_noise.emit("crack", where, 0.8))
 		totem.broken.connect(func() -> void: made_noise.emit("shatter", totem.heart(), 0.6))
 		totem.broken.connect(tell.bind(&"totem", i))
@@ -80,7 +83,7 @@ func _begin() -> void:
 			say("They're coming up through the floor!", Hud.BAD)
 			_break = 1.2
 		Goal.TOTEMS:
-			say("Smash the three totems, or they'll never stop coming!", Hud.BAD, 4.5)
+			say("Smash the three singing shells, or they'll never stop coming!" if plan.is_sea() else "Smash the three totems, or they'll never stop coming!", Hud.BAD, 4.5)
 			_next_call = 1.0
 		Goal.CHAMPION:
 			say("%s has been waiting for you." % _champion.title, Hud.BAD, 4.0)
@@ -123,7 +126,7 @@ func _run_totems(delta: float) -> void:
 		var foe: Foe = foes.pop_front()
 		foes.append(foe) # round and round
 		bring_in(foe, somewhere(3.5, spot_of(caller.global_position), 4.0))
-	struggle = "%d totem%s left" % [up.size(), "" if up.size() == 1 else "s"]
+	struggle = "%d %s%s left" % [up.size(), "singing shell" if plan.is_sea() else "totem", "" if up.size() == 1 else "s"]
 
 
 func knows(what: StringName, which: int) -> bool:

@@ -137,6 +137,8 @@ func _add_road() -> void:
 				_model.place = Transform3D.IDENTITY
 		from = stop.y
 	_solid_ramp(Vector3(0.0, ROAD_TOP, end), Vector3(0.0, island.ground(0.0, end + 1.5) - 0.2, end + 1.5), ROAD_WIDE, 0.4)
+	_solid_ramp(Vector3(0.0, TOP + 0.02, RIM - 0.4), Vector3(0.0, ROAD_TOP - 0.05, RIM + 1.3), ROAD_WIDE, 0.3)
+	_stone(Vector3(0.0, TOP - 0.1, RIM + 0.35), Vector3(ROAD_WIDE - 0.2, 0.5, 0.9), 0.0, 0.01) # a step up to the terrace
 	_add_columns(end)
 
 

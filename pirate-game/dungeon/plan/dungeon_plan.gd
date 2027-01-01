@@ -8,6 +8,7 @@ const GAP := 4.0 # metres of solid rock between things that aren't joined
 const TRIES := 40 # for each room, before starting again
 
 var dungeon_seed := 0
+var realm := Delve.Realm.MOUNTAIN
 var rooms: Array[RoomPlan] = []
 var tunnels: Array[TunnelPlan] = []
 
@@ -15,9 +16,10 @@ var _random := RandomNumberGenerator.new()
 var _taken := PackedVector3Array() # circles where there's something already, as x, z and radius
 
 
-static func make(with_seed: int) -> DungeonPlan:
+static func make(with_seed: int, in_realm := Delve.Realm.MOUNTAIN) -> DungeonPlan:
 	var plan := DungeonPlan.new()
 	plan.dungeon_seed = with_seed
+	plan.realm = in_realm
 	plan._random.seed = hash(with_seed)
 	var main := plan._choose()
 	while not plan._lay_out(main):
@@ -27,8 +29,9 @@ static func make(with_seed: int) -> DungeonPlan:
 
 
 ## Who's at the bottom of the dungeon with this number. That's quick to find out, because nothing has to be laid out.
-static func boss_of(with_seed: int) -> int:
+static func boss_of(with_seed: int, in_realm := Delve.Realm.MOUNTAIN) -> int:
 	var plan := DungeonPlan.new()
+	plan.realm = in_realm
 	plan._random.seed = hash(with_seed)
 	for room in plan._choose():
 		if room.kind == Kind.ARENA:
@@ -42,10 +45,11 @@ static func boss_of(with_seed: int) -> int:
 ## with a shrine and the last one with a boss.
 func _choose() -> Array[RoomPlan]:
 	var halls := _shuffled(range(RoomShapes.Hall.size()))
-	var looks: Array = [Hollow.Look.MINE, Hollow.Look.FOUNDRY]
+	var is_sea := realm == Delve.Realm.SEA
+	var looks: Array = [Hollow.Look.REEF, Hollow.Look.PALACE] if is_sea else [Hollow.Look.MINE, Hollow.Look.FOUNDRY]
 	if _random.randf() < 0.4:
 		looks.reverse()
-	looks.append(Hollow.Look.HEART)
+	looks.append(Hollow.Look.ABYSS if is_sea else Hollow.Look.HEART)
 	# One of each kind of test first, so that you always get a mixture.
 	var tests := _shuffled([[Kind.CROSSING, _random.randi() % 2], [Kind.GAUNTLET, 0], [Kind.RIDDLE, _random.randi() % 3]])
 	tests.append([Kind.GAUNTLET if tests[2][0] != Kind.GAUNTLET else Kind.CROSSING, _random.randi() % 2])
@@ -60,8 +64,8 @@ func _choose() -> Array[RoomPlan]:
 			main.append(_room(step[0], looks[part], step[1]))
 		if part < 2:
 			main.append(_room(Kind.SHRINE, looks[part]))
-	main.append(_room(Kind.ARENA, Hollow.Look.HEART, _random.randi() % 3))
-	main.append(_room(Kind.HOARD, Hollow.Look.HEART))
+	main.append(_room(Kind.ARENA, looks[2], _random.randi() % 3))
+	main.append(_room(Kind.HOARD, looks[2]))
 	return main
 
 
@@ -171,7 +175,7 @@ func _attach(fresh: RoomPlan, host: RoomPlan, towards: float, spread: float, dro
 			continue
 		var tunnel := TunnelPlan.new()
 		tunnel.look = host.look
-		tunnel.rough = 0.45 if host.look == Hollow.Look.FOUNDRY else 0.75
+		tunnel.rough = 0.45 if host.look in [Hollow.Look.FOUNDRY, Hollow.Look.PALACE] else 0.75
 		tunnel.join(here, front, host, fresh)
 		if not _fits(tunnel.footprint(), [host]):
 			continue

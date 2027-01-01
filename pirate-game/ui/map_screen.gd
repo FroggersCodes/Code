@@ -208,7 +208,7 @@ func _draw_dungeon_scroll(delve: Delve, card: Rect2) -> void:
 				_marks.draw_line(trail[i], trail[i + 1], ink, 2.0, true)
 			_draw_door(delve, middle + _flat(sight.global_position - island.position) * to_card, 9.0 * lerpf(0.7, 1.0, tight), ink)
 	_write(delve.scroll_title, text, _size_for(delve.scroll_title, wide, 27), ink)
-	var omen := Dungeon.omen_of(scroll.number)
+	var omen := Dungeon.omen_of(scroll.number, delve.realm)
 	var to := island.position - _you
 	var away := _flat(to).length()
 	var y := 32.0 * tight

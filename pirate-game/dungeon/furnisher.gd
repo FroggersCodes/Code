@@ -1,5 +1,5 @@
 class_name Furnisher
-## Fills a room with things that suit that part of the mountain: lamps first, then whatever fits
+## Fills a room with things that suit that part of the dungeon: lamps first, then whatever fits
 ## along the walls, then rock dripping from the ceiling. It only uses spots nobody else has taken.
 
 const Look := Hollow.Look
@@ -32,6 +32,15 @@ static func pieces(look: Look) -> Array[Piece]:
 		Look.FOUNDRY:
 			return [Piece.new(FoundryProps.forge, 2.4, 1.6, 2.4), Piece.new(FoundryProps.anvil, 1.3, 1.5, 0.95), Piece.new(FoundryProps.guns, 1.3, 2.0, 1.2),
 					Piece.new(FoundryProps.moulds, 1.7, 1.4, 1.0), Piece.new(FoundryProps.crucible, 1.1, 2.5, 2.4, true), Piece.new(FoundryProps.coal, 1.7, 1.9, 0.8), Piece.new(FoundryProps.hooks, 1.7, 0.6, 0.0)]
+		Look.REEF:
+			return [Piece.new(ReefProps.bommie, 1.7, 1.8, 1.3), Piece.new(ReefProps.tables, 1.7, 1.7, 0.9), Piece.new(ReefProps.clam, 1.4, 1.6, 0.8), Piece.new(ReefProps.timbers, 3.5, 1.7, 3.0),
+					Piece.new(ReefProps.anchor, 1.5, 1.6, 1.4), Piece.new(ReefProps.gun, 1.6, 1.9, 0.9), Piece.new(ReefProps.sponges, 1.4, 1.6, 1.0), Piece.new(ReefProps.kelp, 1.4, 1.3, 0.0), Piece.new(ReefProps.bommie, 1.7, 1.8, 1.3)]
+		Look.PALACE:
+			return [Piece.new(PalaceProps.niche, 1.6, 1.3, 1.6), Piece.new(PalaceProps.fallen, 2.2, 1.5, 0.8), Piece.new(PalaceProps.amphorae, 1.4, 1.5, 1.1), Piece.new(PalaceProps.table, 1.6, 1.5, 0.95),
+					Piece.new(PalaceProps.seahorse, 0.9, 1.5, 2.4), Piece.new(PalaceProps.hangings, 1.1, 0.6, 0.0), Piece.new(PalaceProps.monument, 1.0, 1.6, 2.6), Piece.new(ReefProps.bommie, 1.7, 1.8, 1.3)]
+		Look.ABYSS:
+			return [Piece.new(AbyssProps.whalebones, 2.7, 2.1, 1.5), Piece.new(AbyssProps.worms, 1.4, 1.4, 1.4), Piece.new(AbyssProps.smoker, 1.4, 1.5, 2.2), Piece.new(AbyssProps.eggs, 1.4, 1.5, 0.7),
+					Piece.new(AbyssProps.bulbs, 1.1, 1.3, 0.0), Piece.new(AbyssProps.diving_bell, 1.3, 2.2, 2.0), Piece.new(AbyssProps.skulls, 1.6, 1.9, 0.7)]
 		_:
 			return [Piece.new(HeartProps.columns, 2.4, 2.3, 2.4), Piece.new(HeartProps.ribcage, 2.4, 2.0, 1.0), Piece.new(HeartProps.skulls, 1.6, 1.9, 0.7),
 					Piece.new(HeartProps.cage, 0.7, 2.0, 0.0, true), Piece.new(HeartProps.obelisk, 0.9, 1.6, 3.0), Piece.new(HeartProps.crystals, 1.7, 1.3, 0.8), Piece.new(HeartProps.banner, 1.1, 0.6, 0.0)]
@@ -90,7 +99,16 @@ static func _add_lamp(room: Room, spot: Vector2, wall: Transform2D, number: int)
 	var model := room.model
 	var inwards := Vector3(-wall.y.x, 0.0, -wall.y.y)
 	var turned := Basis(Vector3.UP.cross(inwards), Vector3.UP, inwards)
-	if room.plan.is_built and (room.plan.kind == Kind.GAUNTLET or number % 2):
+	if room.plan.is_sea():
+		var tint := room.dungeon.flame
+		if room.plan.is_built and (room.plan.kind == Kind.GAUNTLET or number % 2):
+			model.place = Transform3D(turned, Vector3(wall.origin.x, room.plan.floor_at(spot) + 2.35, wall.origin.y) + inwards * 0.05)
+			room.add_lamp(SeaLamps.on_wall(model, room.plan.look, tint), 11.5, 1.9, tint)
+		else:
+			model.place = Transform3D(turned, room.on_floor(spot))
+			room.add_lamp(SeaLamps.standing(model, room.plan.look, tint), 11.5, 2.0, tint)
+			room.add_post(room.on_floor(spot), 0.22, 1.5)
+	elif room.plan.is_built and (room.plan.kind == Kind.GAUNTLET or number % 2):
 		model.place = Transform3D(turned, Vector3(wall.origin.x, room.plan.floor_at(spot) + 2.35, wall.origin.y) + inwards * 0.05)
 		Fittings.sconce(model)
 		room.add_fire(model.place * Vector3(0.0, 0.2, 0.34), 0.65, 1.75)
@@ -203,14 +221,24 @@ static func _add_columns(room: Room) -> void:
 				Look.MINE: _masts(room.model, top)
 				Look.FOUNDRY: _column(room.model, top)
 				Look.HEART: _basalt(room.model, top)
+				Look.REEF: ReefProps.pillar(room.model, top)
+				Look.PALACE: PalaceProps.pillar(room.model, top)
+				Look.ABYSS: AbyssProps.spine(room.model, top)
 			room.model.place = Transform3D.IDENTITY
 			room.add_post(room.on_floor(spot), 0.62, top)
 			room.take(spot, 0.75)
 	for i in roundi(half.y / 12.0) * 2 - 1:
 		var z := (i - roundi(half.y / 12.0) + 1) * 9.5
 		room.model.place = Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, z))
-		Fittings.chandelier(room.model, room.plan.ceiling_at(Vector2(0.0, z)) - 3.6)
-		room.add_lamp(Vector3(0.0, 3.3, z), 14.0, 2.6)
+		if room.plan.is_sea():
+			if room.plan.look == Look.ABYSS:
+				AbyssProps.hanging(room.model, SeaLamps.strong(room.dungeon.flame), room.plan.ceiling_at(Vector2(0.0, z)) - 3.6)
+			else:
+				PalaceProps.chandelier(room.model, SeaLamps.strong(room.dungeon.flame), room.plan.ceiling_at(Vector2(0.0, z)) - 3.6)
+			room.add_lamp(Vector3(0.0, 3.3, z), 14.0, 2.6, room.dungeon.flame)
+		else:
+			Fittings.chandelier(room.model, room.plan.ceiling_at(Vector2(0.0, z)) - 3.6)
+			room.add_lamp(Vector3(0.0, 3.3, z), 14.0, 2.6)
 	room.model.place = Transform3D.IDENTITY
 
 

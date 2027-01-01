@@ -6,6 +6,7 @@ const SHADER := preload("res://models/lava.gdshader")
 const STEPS := 6 # squares across a river
 
 static var _paints: Dictionary[Vector2, ShaderMaterial] = {}
+static var _brine_paint: ShaderMaterial
 
 
 ## Lava that runs downstream this many metres a second.
@@ -38,9 +39,19 @@ static func lake(radius: float, bank := 3.0) -> MeshInstance3D:
 	return _weave(rows, crust, [], paint())
 
 
-## A flat sheet made of rows of points. `crust` says how much it has set at each one, from 0 to 1.
-static func sheet(rows: Array[PackedVector3Array], crust: Array[PackedFloat32Array]) -> MeshInstance3D:
-	return _weave(rows, crust, [], paint())
+## A flat sheet made of rows of points. `crust` says how much it has set at each one, from 0 to 1. Under the sea it's
+## a lake of brine instead.
+static func sheet(rows: Array[PackedVector3Array], crust: Array[PackedFloat32Array], is_brine := false) -> MeshInstance3D:
+	return _weave(rows, crust, [], _brine() if is_brine else paint())
+
+
+static func _brine() -> ShaderMaterial:
+	if not _brine_paint:
+		_brine_paint = ShaderMaterial.new()
+		_brine_paint.shader = preload("res://models/brine.gdshader")
+		_brine_paint.set_shader_parameter("cloud_map", preload("res://textures/clouds.webp"))
+		_brine_paint.set_shader_parameter("ripple_map", preload("res://textures/ripples.webp"))
+	return _brine_paint
 
 
 ## A river along a line of points. `line` is the middle of its surface.
@@ -99,10 +110,10 @@ static func _weave(rows: Array[PackedVector3Array], crust: Array[PackedFloat32Ar
 
 
 ## Glowing bits that get thrown up, over an area `reach` metres wide each way.
-static func embers(reach: Vector2, count: int, high := 1.0) -> CPUParticles3D:
+static func embers(reach: Vector2, count: int, high := 1.0, color := Color("ffa040")) -> CPUParticles3D:
 	var dot := MeshMaker.new()
 	dot.glow = 1.0
-	dot.use(Surface.PLAIN, Color("ffa040")).ball(Vector3.ZERO, Vector3.ONE * 0.09, 5)
+	dot.use(Surface.PLAIN, color).ball(Vector3.ZERO, Vector3.ONE * 0.09, 5)
 	var bits := CPUParticles3D.new()
 	bits.mesh = dot.build()
 	bits.amount = count

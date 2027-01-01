@@ -9,6 +9,7 @@ const PIECE := 13.0 # it's drawn in pieces this many metres wide, so each one on
 const PAINT := preload("res://dungeon/cave.tres")
 const ROCKS: Dictionary[Hollow.Look, Color] = {
 	Hollow.Look.MINE: Color("6a5a4e"), Hollow.Look.FOUNDRY: Color("57504c"), Hollow.Look.HEART: Color("4d4647"),
+	Hollow.Look.REEF: Color("8d8474"), Hollow.Look.PALACE: Color("667370"), Hollow.Look.ABYSS: Color("3d4150"),
 }
 
 static var _paints: Dictionary[Hollow.Look, ShaderMaterial] = {}
@@ -18,7 +19,8 @@ static var _paints: Dictionary[Hollow.Look, ShaderMaterial] = {}
 class Walls:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
-	## Red is light from lava, green is cut stone, blue is fire in the rock, and alpha is shade.
+	## Red is light from lava, green is cut stone, blue is fire in the rock (or what grows on it under the sea), and
+	## alpha is shade.
 	var colors := PackedColorArray()
 	var corners := PackedInt32Array()
 
@@ -260,6 +262,10 @@ static func _paint(hollow: Hollow, walls: Walls, low: Vector3i, size: Vector3i, 
 			var gap := -gaps[ahead.z * on_z + ahead.x * on_x + ahead.y]
 			light *= clampf(0.42 + 0.58 * gap / reach, 0.35, 1.0)
 		var fire := smoothstep(0.16, 0.5, Crags.bump(point * 0.55 + Vector3(40.0, 0.0, 7.0))) if hollow.look == Hollow.Look.HEART else 0.0
+		if hollow.is_sea():
+			fire = smoothstep(-0.25, 0.45, Crags.bump(point * 0.4 + Vector3(40.0, 0.0, 7.0)))
+			if hollow.look != Hollow.Look.ABYSS: # not much grows on a roof
+				fire *= lerpf(1.0, 0.12, smoothstep(0.1, -0.5, out.y))
 		walls.colors.append(Color(hollow.heat(point), built, fire, clampf(light * 1.12, 0.25, 1.0)))
 
 
@@ -286,6 +292,28 @@ static func paint(look: Hollow.Look, turn := 0.0) -> ShaderMaterial:
 				material.set_shader_parameter("ground_look", float(Surface.DIRT))
 				material.set_shader_parameter("ground_size", 3.4)
 				material.set_shader_parameter("veins", 1.0)
+			Hollow.Look.REEF:
+				material.set_shader_parameter("stone", Color("8d8474"))
+				material.set_shader_parameter("ground", Color("b5a88a"))
+				material.set_shader_parameter("ground_look", float(Surface.SAND))
+				material.set_shader_parameter("ground_size", Surface.SIZES[Surface.SAND].x)
+				material.set_shader_parameter("crust", 1.0)
+				material.set_shader_parameter("caustics", 1.0)
+			Hollow.Look.PALACE:
+				material.set_shader_parameter("stone", Color("8fa09b"))
+				material.set_shader_parameter("ground", Color("8b9690"))
+				material.set_shader_parameter("ground_look", float(Surface.COBBLES))
+				material.set_shader_parameter("ground_size", Surface.SIZES[Surface.COBBLES].x)
+				material.set_shader_parameter("crust", 0.6)
+				material.set_shader_parameter("caustics", 0.6)
+			Hollow.Look.ABYSS:
+				material.set_shader_parameter("stone", Color("434857"))
+				material.set_shader_parameter("ground", Color("4c505c"))
+				material.set_shader_parameter("ground_look", float(Surface.SAND))
+				material.set_shader_parameter("ground_size", 3.4)
+				material.set_shader_parameter("specks", 1.0)
+		if look >= Hollow.Look.REEF:
+			material.set_shader_parameter("heat_tint", Vector3(0.28, 1.9, 1.7))
 		_paints[look] = material
 	if turn == 0.0:
 		return _paints[look]

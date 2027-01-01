@@ -6,6 +6,7 @@ extends CharacterBody3D
 signal splashed
 signal footstep
 signal dug # your shovel went in
+signal bounced # you've pushed off from the bottom of the sea
 
 enum Mode { WHEEL, DECK, FOOT }
 
@@ -14,6 +15,10 @@ const RUN := 7.8
 const SWIM := 3.4
 const JUMP := 5.4
 const GRAVITY := 15.0
+## At the bottom of the sea everything's slower, and you hang in the water for a while when you jump.
+const SEA_RUN := 6.6
+const SEA_JUMP := 5.6
+const SEA_GRAVITY := 8.0
 const EYES := 1.65
 const FLOAT_DEPTH := 1.4 # how deep your feet hang when you swim
 const BODY := 0.35
@@ -38,6 +43,7 @@ var is_laden := false # you've got something heavy in your arms
 ## What brands do to your legs.
 var powers := Powers.new()
 var has_fallen := false # knocked out
+var is_sunk := false # you're walking about on the bottom of the sea
 ## The ship you're on, or were last on.
 var ship: Ship
 ## Every ship you could climb onto or bump into.
@@ -213,7 +219,7 @@ func _speed() -> float:
 		return WALK * 0.55
 	if is_laden:
 		return WALK * 0.9 * powers.speed
-	return (RUN if Input.is_action_pressed("run") else WALK) * powers.speed
+	return ((SEA_RUN if is_sunk else RUN) if Input.is_action_pressed("run") else WALK) * powers.speed
 
 
 ## Sticks you to the ship, so you rock with it.
@@ -274,15 +280,17 @@ func _walk(delta: float) -> void:
 	var wanted := _wanted_direction() * top_speed
 	if swimming:
 		wanted += _ocean.current_at(position)
-	var grip := 1.0 - exp(-(3.0 if swimming else 12.0 if is_on_floor() else 1.5) * delta)
+	var grip := 1.0 - exp(-(3.0 if swimming else (8.0 if is_sunk else 12.0) if is_on_floor() else 2.2 if is_sunk else 1.5) * delta)
 	velocity.x = lerpf(velocity.x, wanted.x, grip)
 	velocity.z = lerpf(velocity.z, wanted.z, grip)
 	if swimming:
 		velocity.y = lerpf(velocity.y, clampf((water - FLOAT_DEPTH - position.y) * 5.0, -3.0, 3.0), 1.0 - exp(-6.0 * delta))
 	elif is_on_floor() and _wants_jump():
-		velocity.y = JUMP * powers.spring
+		velocity.y = (SEA_JUMP if is_sunk else JUMP) * powers.spring
+		if is_sunk:
+			bounced.emit()
 	else:
-		velocity.y -= GRAVITY * delta
+		velocity.y -= (SEA_GRAVITY if is_sunk else GRAVITY) * delta
 	move_and_slide()
 	if swimming and wanted:
 		_pull_yourself_up(wanted)

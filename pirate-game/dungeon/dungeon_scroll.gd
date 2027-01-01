@@ -24,5 +24,5 @@ func left_over() -> float:
 ## Nothing down there will be where it was. You can ask for one of the bosses, or -1 for any of them.
 func move_the_tunnels(boss := -1) -> void:
 	number = randi_range(1, 0x7fffffff)
-	while boss >= 0 and DungeonPlan.boss_of(number) != boss:
+	while boss >= 0 and DungeonPlan.boss_of(number, delve.realm) != boss:
 		number = randi_range(1, 0x7fffffff)

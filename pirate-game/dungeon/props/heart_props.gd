@@ -45,7 +45,7 @@ static func ribcage(model: MeshMaker) -> void:
 
 
 ## Skulls and candles.
-static func skulls(model: MeshMaker) -> void:
+static func skulls(model: MeshMaker, has_candles := true) -> void:
 	var random := model.random
 	var before := model.place
 	for i in 12:
@@ -57,7 +57,7 @@ static func skulls(model: MeshMaker) -> void:
 		model.place = before * Transform3D(Basis(Vector3.UP, PI - angle + PI * 0.5 + random.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, random.randf_range(-0.2, 0.2)), spot)
 		Bones.skull(model, 0.3, Bones.OLD_BONE.darkened(random.randf() * 0.18), 0.4)
 	model.place = before
-	for i in 9:
+	for i in (9 if has_candles else 0):
 		var angle := PI * (i + 0.5) / 9.0
 		candle(model, Vector3(cos(angle) * random.randf_range(1.1, 1.5), 0.0, 0.75 + sin(angle) * random.randf_range(0.85, 1.15)), random.randf_range(0.14, 0.4))
 

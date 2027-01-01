@@ -1,6 +1,6 @@
 @tool
 class_name Doorway
-## What goes round the openings between rooms and tunnels: old timbers, a stone arch, or bones. It
+## What goes round the openings between rooms and tunnels: old timbers, a stone arch, bones or coral. It
 ## hides where the rock has been cut. The middle of the doorstep is at the origin, and the room is
 ## on the +Z side.
 
@@ -17,6 +17,9 @@ static func frame(look: Look) -> MeshInstance3D:
 			Look.MINE: _timbers(model)
 			Look.FOUNDRY: _stones(model)
 			Look.HEART: _bones(model)
+			Look.REEF: ReefProps.doorway(model)
+			Look.PALACE: PalaceProps.doorway(model)
+			Look.ABYSS: AbyssProps.doorway(model)
 		_meshes[look] = model.build()
 	var instance := MeshInstance3D.new()
 	instance.mesh = _meshes[look]

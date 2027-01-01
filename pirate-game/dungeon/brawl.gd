@@ -8,6 +8,15 @@ const EARTH := Color("5d5148")
 var dungeon: Dungeon
 
 
+func lay(where: Vector3, ground: Footing, radius: float, seconds: float, to_you: float, to_them: float, is_vent := false, falls := false, by := YOU) -> Blast:
+	var blast := super(where, ground, radius, seconds, to_you, to_them, is_vent, falls, by)
+	if dungeon.is_sea():
+		blast.color = Color("5ff0dd")
+		if is_vent: # you can see it coming
+			blast.add_child(SeaLife.bubbles(14, 2.2, radius * 0.5))
+	return blast
+
+
 func act(delta: float) -> void:
 	super(delta)
 	for guardian in guardians: # no peeping through the rock

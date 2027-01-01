@@ -12,6 +12,7 @@ signal made_noise(title: String, where: Vector3, pitch: float)
 const CELL := 0.8 # metres, for finding a way round things
 const STEEP := 0.55 # how much higher the next cell can be
 const LAVA_LIGHT := Color("ff7630")
+const BRINE_LIGHT := Color("58e6d2")
 const RELIGHT := 2.7 # metres from your torch
 ## How many urns stand about in each kind of room, and how many powder kegs.
 const URNS := {RoomPlan.Kind.MOUTH: 3, RoomPlan.Kind.HALL: 7, RoomPlan.Kind.RIDDLE: 4, RoomPlan.Kind.SHRINE: 2, RoomPlan.Kind.NOOK: 2, RoomPlan.Kind.LAIR: 4,
@@ -61,6 +62,7 @@ var _kegs: Array[Keg] = []
 var _weak_walls: Dictionary[int, Breakable] = {} # by the number of the door they block
 var _lights: Array[Lamp] = []
 var _cold: Array[Node3D] = [] # fires and lamps that are out
+var _growth: Growth
 var _lava_rows: Array[PackedVector3Array] = []
 var _lava_crust: Array[PackedFloat32Array] = []
 
@@ -80,6 +82,8 @@ func draft() -> void:
 	_design()
 	Furnisher.furnish(self)
 	_scatter()
+	if plan.is_sea():
+		_growth = Growth.grow(plan, _walls, plan.luck, plan.doors, self)
 	_still = model.prepare()
 	if plan.has_lava():
 		_pour()
@@ -148,6 +152,11 @@ func add_lamp(where: Vector3, reach := 11.0, brightness := 2.2, color := Color("
 	_lamps.append({"at": where, "reach": reach, "brightness": brightness, "color": color})
 
 
+## What a lake shines with.
+func lake_light() -> Color:
+	return BRINE_LIGHT if plan.is_sea() else LAVA_LIGHT
+
+
 ## Lays planks over the lava between two banks. `area` is where they go, looking down.
 func add_bridge(area: Rect2, height := 0.0) -> void:
 	_bridges.append(area)
@@ -159,11 +168,12 @@ func add_bridge(area: Rect2, height := 0.0) -> void:
 	var middle := area.get_center()
 	var turned := Basis(Vector3.UP, PI * 0.5) if is_across else Basis.IDENTITY
 	model.place = Transform3D(turned, Vector3(middle.x, height, middle.y))
+	var wood := DrownedProps.DRIFTWOOD.darkened(0.25) if plan.is_sea() else Fittings.BLACK_WOOD
 	for side: float in [-1.0, 1.0]:
-		model.use(Surface.WOOD, Fittings.BLACK_WOOD).box(Vector3(side * (wide * 0.5 - 0.2), -0.17, 0.0), Vector3(0.24, 0.22, long), 0.02)
+		model.use(Surface.WOOD, wood).box(Vector3(side * (wide * 0.5 - 0.2), -0.17, 0.0), Vector3(0.24, 0.22, long), 0.02)
 	var count := roundi(long / 0.34)
 	for i in count:
-		model.use(Surface.WOOD, Fittings.BLACK_WOOD.lightened(0.06 + model.random.randf() * 0.12))
+		model.use(Surface.WOOD, wood.lightened(0.06 + model.random.randf() * 0.12))
 		model.box(Vector3(model.random.randf_range(-0.05, 0.05), -0.035, (i + 0.5) / count * long - long * 0.5), Vector3(wide + model.random.randf_range(-0.12, 0.12), 0.07, 0.31), 0.012)
 	model.place = Transform3D.IDENTITY
 	add_box(Transform3D(Basis.IDENTITY, Vector3(middle.x, height - 0.15, middle.y)), Vector3(area.size.x, 0.3, area.size.y))
@@ -179,9 +189,15 @@ func surface(spot: Vector2) -> float:
 
 ## Pots along the walls, and kegs of powder out in the open.
 func _scatter() -> void:
-	Kit.draft(&"urn", Props.urn)
-	Kit.draft(&"jar", Props.jar)
-	Kit.draft(&"powder_barrel", Props.powder_barrel)
+	if plan.is_sea():
+		Kit.draft(&"sea_urn", DrownedProps.urn)
+		Kit.draft(&"sea_jar", DrownedProps.jar)
+		Kit.draft(&"puffer", DrownedProps.puffer)
+		Kit.draft(&"sea_bars", DrownedProps.bars)
+	else:
+		Kit.draft(&"urn", Props.urn)
+		Kit.draft(&"jar", Props.jar)
+		Kit.draft(&"powder_barrel", Props.powder_barrel)
 	var urns: int = URNS.get(plan.kind, 0)
 	for attempt in 160:
 		if _urn_spots.size() >= urns:
@@ -230,7 +246,7 @@ func _pour() -> void:
 		for z in range(-2, 3):
 			var spot := Vector2(x, z) * 8.0
 			if plan.room_at(spot) > 1.0 and plan.floor_at(spot) < plan.lava - 0.5 and _lamps.size() < 7:
-				add_lamp(Vector3(spot.x, plan.lava + 1.5, spot.y), 13.0, 2.3, LAVA_LIGHT)
+				add_lamp(Vector3(spot.x, plan.lava + 1.5, spot.y), 13.0, 2.3, lake_light())
 
 
 ## Works out where skeletons can walk.
@@ -321,7 +337,7 @@ func build() -> void:
 	furniture.name = "Furniture"
 	furniture.mesh = _still.commit()
 	add_child(furniture)
-	var bright := 1.3 if plan.look == Hollow.Look.HEART else 1.0 # it's all black rock down there
+	var bright := 1.3 if plan.look in [Hollow.Look.HEART, Hollow.Look.ABYSS] else 1.0 # it's all black rock down there
 	for flame in _flames:
 		var fire := Fire.new()
 		fire.size = flame.size
@@ -332,25 +348,30 @@ func build() -> void:
 		add_child(fire)
 	for lamp in _lamps:
 		var light := Lamp.make(lamp.at, lamp.reach, lamp.brightness * bright)
-		light.light_color = lamp.color
+		light.light_color = lamp.color if not plan.is_sea() else (lamp.color as Color).lerp(Color.WHITE, 0.0 if lamp.color == lake_light() else 0.5) # seen through water everything's tinted already
 		_lights.append(light)
 		add_child(light)
 	if plan.has_lava():
-		var lava := Lava.sheet(_lava_rows, _lava_crust)
+		var lava := Lava.sheet(_lava_rows, _lava_crust, plan.is_sea())
 		lava.name = "Lava"
 		lava.position.y = plan.lava
 		add_child(lava)
-		var embers := Lava.embers(Vector2.ONE * plan.reach() * 0.45, 26, 0.6)
-		embers.position.y = plan.lava
-		add_child(embers)
+		if not plan.is_sea():
+			var embers := Lava.embers(Vector2.ONE * plan.reach() * 0.45, 26, 0.6)
+			embers.position.y = plan.lava
+			add_child(embers)
 	for door in plan.doors:
 		if _has_gate(door):
-			var gate := Gate.new()
+			var gate := Gate.new(plan.is_sea())
 			gate.transform = Room.facing_in(door.at, door.way, door.height)
 			gate.translate_object_local(Vector3(0.0, 0.0, -0.32))
 			gate.made_noise.connect(made_noise.emit)
 			gates[door] = gate
 			add_child(gate)
+	if _growth:
+		_growth.build(self, from_entrance)
+		SeaLife.settle(self)
+	_growth = null
 	_walls = null
 	_still = null
 	model = null
@@ -364,7 +385,7 @@ func build() -> void:
 ## Urns, kegs, and walls over the secret ways out.
 func _add_things() -> void:
 	for i in _urn_spots.size():
-		var urn := Urn.make(_urn_spots[i], i % 3 == 2)
+		var urn := Urn.make(_urn_spots[i], i % 3 == 2, plan.is_sea())
 		urn.broken.connect(func() -> void: made_noise.emit("shatter", urn.global_position, randf_range(0.9, 1.15)))
 		urn.broken.connect(tell.bind(&"urn", i))
 		_urns.append(urn)
@@ -379,7 +400,7 @@ func _add_things() -> void:
 			wall.health = WEAK_WALL
 			wall.middle = Vector3(0.0, 1.5, 0.0)
 			wall.radius = 1.7
-			wall.add_child(Kit.part(&"weak_wall", Props.weak_wall))
+			wall.add_child(Kit.part(&"sea_wall", DrownedProps.weak_wall) if plan.is_sea() else Kit.part(&"weak_wall", Props.weak_wall))
 			wall.add_box(Vector3(3.9, 3.8, 0.8))
 			wall.struck.connect(func(where: Vector3) -> void:
 				made_noise.emit("crumble", where, 1.2)
@@ -391,12 +412,12 @@ func _add_things() -> void:
 		for fire in fires:
 			_put_out(fire)
 		for light in _lights:
-			if light.light_color != LAVA_LIGHT:
+			if light.light_color != lake_light():
 				_put_out(light)
 
 
 func add_keg(where: Vector3) -> Keg:
-	var keg := Keg.make(where)
+	var keg := Keg.make(where, plan.is_sea())
 	keg.broken.connect(tell.bind(&"keg", _kegs.size()))
 	keg.blew.connect(func(done: Keg) -> void: dungeon.fight.explode(done.global_position, Keg.RADIUS, 26.0, 75.0))
 	_kegs.append(keg)
@@ -503,9 +524,17 @@ func bring_out(prize: Prize, box: Strongbox) -> void:
 	dungeon.unearth(prize, place, 0.7)
 
 
-## Somewhere to send heavy treasure up to daylight. It has to be drawn with Kit.draft(&"lift", Props.lift) first.
+## Gets the one below ready. It belongs in _design().
+func draft_hoist() -> void:
+	if plan.is_sea():
+		Kit.draft(&"raft", DrownedProps.raft)
+	else:
+		Kit.draft(&"lift", Props.lift)
+
+
+## Somewhere to send heavy treasure up to daylight.
 func add_hoist(spot: Vector2) -> void:
-	_hoist = Hoist.make(on_floor(spot))
+	_hoist = Hoist.make(on_floor(spot), plan.is_sea())
 	_hoist.used.connect(func() -> void:
 		tell(&"hoisted", Wares.ALL.find(dungeon.porter.yours.prize.good))
 		dungeon.sent_up.emit())

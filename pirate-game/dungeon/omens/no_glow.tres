@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Omen" format=3]
+
+[ext_resource type="Script" path="res://dungeon/omen.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The glow has gone out"
+note = "Nothing down here shines any more. Your torch can wake it up."
+color = Color(0.435, 0.69, 1.0, 1)
+is_dark = true
