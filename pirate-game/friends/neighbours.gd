@@ -9,7 +9,7 @@ const PORT := 28470 # not the one the game itself uses
 const PORTS := 4 # for when there are several games on one computer
 const QUESTION := "PIRATES?"
 const EVERY := 1.2 # seconds between shouts
-const FORGETS := 4.0
+const FORGETS := 8.0 # seconds without an answer. Wi-Fi loses a shout now and then.
 const MOST := 12
 
 var games: Array[Game] = []

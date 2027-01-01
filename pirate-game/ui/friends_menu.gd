@@ -180,6 +180,8 @@ func _list_crew() -> void:
 ## One code works on your Wi-Fi. The other one works from anywhere, if your router lets it.
 func _show_codes() -> void:
 	var homes := Neighbours.own_addresses()
+	%Invite/HomeText.text = ("Friends on your Wi-Fi can see your game already. If they can't, give them this code:" if homes
+			else "This computer isn't on a network right now, so nobody else can find your game.")
 	%HomeRow.visible = not homes.is_empty()
 	if homes:
 		%HomeCode.text = JoinCode.of(homes[0], _party.port)

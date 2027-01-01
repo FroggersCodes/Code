@@ -78,7 +78,7 @@ func _fill() -> void:
 	light.position = Vector3(0.0, 0.5, 0.8)
 	_shown.add_child(light)
 	add_child(_shown)
-	_take_spot = Spot.make("Take the %s" % weapon.title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
+	_take_spot = Spot.make(("Take %s" if "'s " in weapon.title else "Take the %s") % weapon.title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
 	add_child(_take_spot)
 	var lift := Node3D.new()
 	lift.position = on_floor(_lift)
