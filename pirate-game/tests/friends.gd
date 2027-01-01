@@ -5,7 +5,7 @@ extends "res://tests/playtest.gd"
 ## Add the name of one test, like "-- meeting", to run only that one.
 
 const PLAYS: Array[String] = ["meeting", "sailing", "climbing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
-		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming"]
+		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming", "telling", "waking"]
 const FRAMES := 30 # a second
 
 var way := Quests.CINDER # the dungeon that you're going to
@@ -1270,6 +1270,111 @@ func stowing() -> void:
 	main.ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)
 	await _pause(5.0)
 	_check(main.captain.shelves.size() > 2, "you can fish it out for them (%d)" % main.captain.shelves.size())
+
+
+## The parts of the story that you can do together.
+func telling() -> void:
+	var sam := await _go_ashore_with("Sam", 1)
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var widow := "main.skeletons._ships.filter(func(ship): return ship.patrol.part == Quests.WIDOW)[0]"
+	_check(not await sam.ask(widow + ".visible"), "nobody's looking for the Grinning Widow yet")
+	captain.asked.append(Quests.Job.GANNET)
+	_check(quests.step(Quests.Job.GANNET) == "hunt", "you are now")
+	_check(await sam.ask("await test._until(func(): return main.party.tale.is_anyone_in(SharedTale.Part.WIDOW), 4.0)"), "and your friend's computer knows it")
+	await sam.run("main.captain.asked.append(Quests.Job.GANNET)")
+	var gold: int = await sam.ask("main.captain.gold")
+	quests.find_page(4)
+	_check(await sam.ask("await test._until(func(): return main.quests.has_page(4), 3.0)"), "when you've done it, they've done it too")
+	_check(await sam.ask("main.captain.gold") == gold + Quests.INES_PAYS, "and Ines pays them as well")
+	_check("Robin has found a page" in await sam.ask("main.hud.get_node(\"%MessageText\").text"), "they hear who it was")
+	quests.find_page(3)
+	await _pause(0.6)
+	_check(not await sam.ask("main.quests.has_page(3)"), "but not if they haven't started on it")
+
+	# Everybody hears the same stones.
+	main.weather.hour = 22.0
+	await sam.run("main.weather.hour = 22.0")
+	var stones := quests.stones
+	stones.touched.emit(Stones.ORDER[0])
+	_check(await sam.ask("await test._until(func(): return main.quests.stones.woken == 1, 3.0)") and stones.woken == 1, "if you wake a stone, it's awake for both of you")
+	await sam.run("main.quests.stones.touched.emit(Stones.ORDER[1])")
+	_check(await _until(func() -> bool: return stones.woken == 2, 3.0), "and so are theirs")
+	var ann := await _invite("Ann")
+	_check(await ann.ask("await test._until(func(): return main.quests.stones.woken == 2, 5.0)"), "somebody who turns up later gets to hear how far you are")
+	await sam.run("main.quests.stones.touched.emit(Stones.ORDER[3])")
+	_check(await _until(func() -> bool: return stones.woken == 0, 3.0) and await ann.ask("await test._until(func(): return main.quests.stones.woken == 0, 3.0)"), "one mistake and they're all asleep again")
+
+
+## Everybody has their own totem, and it wakes up for whoever was there.
+func waking() -> void:
+	var sam := await _go_ashore_with("Sam", 3)
+	var captain: Captain = main.captain
+	var down: Dungeon = main.dungeon
+	var ember: Good = Quests.CINDER.totem
+	captain.gear.append(Smithing.HAMMER)
+	await sam.run("main.captain.gear.append(Smithing.HAMMER)")
+	for boss in 3:
+		if boss != RoomShapes.Boss.TWINS:
+			captain.beat(Quests.CINDER, boss)
+	var number := 0
+	for i in range(1, 60):
+		if DungeonPlan.boss_of(i) == RoomShapes.Boss.TWINS:
+			number = i
+			break
+	await _go_under(sam, number)
+	var arena := _find_room(func(room: Room) -> bool: return room is BossRoom)
+	var index := _find_room(func(room: Room) -> bool: return room is HoardRoom)
+	var hoard: HoardRoom = down.rooms[index]
+	var theirs := "main.dungeon.rooms[%d]" % index
+	_check(hoard._awake == 5 and await sam.ask(theirs + "._awake") == 0, "it's nearly awake for you, and fast asleep for your friend")
+	_drop_in(arena)
+	await sam.run("test._drop_in(%d)" % arena)
+	sam.run("await test._until(func():\n\t\t%s\n\t\treturn main.dungeon.is_beaten, 30.0)" % TOUGH, 40.0)
+	_check(await _until(func() -> bool:
+		main.fighter.health = 100.0
+		for guardian in down.fight.standing():
+			guardian.hurt(400.0, Vector3.FORWARD)
+		return down.is_beaten, 30.0), "you beat them together")
+	await _pause(0.6)
+	_check(captain.count_beaten(Quests.CINDER) == 3 and await sam.ask("main.captain.count_beaten(Quests.CINDER)") == 1, "it counts for both of you")
+	_check(not captain.still_to_beat(Quests.CINDER).size() and await sam.ask("main.captain.still_to_beat(Quests.CINDER).size()") == 2, "you've met them all, and they've got two to go")
+	_drop_in(index)
+	hoard.meet()
+	await sam.run("test._drop_in(%d)\n%s.meet()" % [index, theirs])
+	await _pause(3.0)
+	_check(hoard._awake == 7 and await sam.ask(theirs + "._awake") == 2, "the same face wakes up for both of you")
+	hoard._take_totem()
+	await sam.run(theirs + "._take_totem()")
+	await _pause(0.5)
+	_check(main.porter.yours != null and main.porter.yours.prize.good == ember, "you can take yours")
+	_check(await sam.ask("main.porter.yours == null and %s._totem.visible" % theirs), "theirs stays where it is")
+	_check(await sam.ask("main.porter.burdens.any(func(burden): return burden.prize.good == Quests.CINDER.totem and burden.carrier == main.party.mates[0].seat)"), "they can see what you've got in your arms")
+	main._leave_dungeon()
+	_check(await _until(func() -> bool: return not down.is_on, 4.0), "out you go")
+	await _pause(1.5)
+	_check(captain.scroll_to(Quests.CINDER) == null and main.porter.yours != null, "you've still got it, and your scroll's used up")
+	_check(await sam.ask("await test._until(func(): return not main.dungeon.is_on, 5.0)"), "they come out too")
+	main.trip_report.hide()
+	await _pause(0.5)
+
+	# A present.
+	var mate: Mate = main.party.mates[0]
+	var spot: Vector3 = mate.ship.totem_rail.spot_of(ember)
+	main.player.frozen = false
+	main.player.board(Vector3(spot.x, mate.ship.model.eye.y - Player.EYES, spot.z + 0.9), mate.ship)
+	await _pause(0.5)
+	_check(await _press_for("Set the Ember Totem in its place on Sam's ship"), "you can give it to your friend")
+	await _pause(0.6)
+	_check(main.porter.yours == null and await sam.ask("main.captain.totems.size() == 1 and main.ship.totem_rail._shown.size() == 1"), "then it's theirs")
+	_check(mate.ship.totem_rail._shown.has(ember) and main.ship.totem_rail._shown.is_empty(), "and you can see it on their railing")
+	main.porter.hand_you(Prize.make(ember))
+	await _pause(0.5)
+	await _press_for("Set the Ember Totem in its place on Sam's ship")
+	await _pause(0.5)
+	_check(main.porter.yours != null and "already got one" in main.hud.get_node("%MessageText").text, "they only need one")
+	var ann := await _invite("Ann")
+	_check(await ann.ask("await test._until(func(): return main.party.mates.any(func(mate): return mate.ship.totems.size() == 1), 5.0)"), "somebody who turns up later sees it too")
 
 
 ## An old ship comes up, and there's one chest on her.

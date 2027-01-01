@@ -19,13 +19,36 @@ download.
 | Right click | Block. Do it just before a skeleton hits you to knock it off balance |
 | Q | Hold it and move the mouse to choose an item. Tap it to swap back to the last one |
 | 1 to 9, scroll wheel | Choose an item without opening the wheel |
-| E | Use things, talk to people, pick treasure up and put it down, take or leave the wheel. Hold it to dig |
+| E | Use things, talk to people, pick treasure up and put it down, climb ladders, take or leave the wheel. Hold it to dig |
 | R | Mend your ship |
-| Shift, Space | Run, jump |
+| Shift, Space | Run, jump. Space also lets go of a ladder |
 | M | Map and scrolls |
+| J | The captain's log: your quests, and the pages you've found |
 | Esc or P | Pause, volume and graphics |
 
 If it runs slowly, turn the graphics down in the pause menu.
+
+To get on your ship, walk up the gangplank at a pier, or swim to the ladder on her side and climb it.
+To get off, walk down the plank, climb down the ladder, or just jump over the railing.
+
+## The story
+
+Your captain, Josephine Bell, disappeared ten months ago with her whole ship. All you've got is her
+log, and most of the pages are torn out. Press J to read it, and to choose which quest your compass
+points to. There's somebody to talk to in every village, and a page to find behind each of them.
+
+The log leads you to the totems. There are five, and your ship has five empty places on the railing,
+right above the shelves. Nobody knows what they're for. The first two are in the game:
+
+- Each dungeon has a totem in its hoard, with three faces on it, one for each boss. When you beat a
+  boss its face wakes up, and when all three are awake you can carry the totem out and put it on your
+  railing.
+- The scroll or the key that opens a dungeon keeps working for as long as there's somebody in there
+  you haven't beaten. There's always somebody new at the bottom.
+- You can't sell a totem, and you don't lose it if your ship sinks.
+
+Every word of the story is in `story/words.txt`. Open it in any text editor and write over whatever
+you like: what people say, the pages of the log, the quests. The top of the file explains how.
 
 ## What to do
 
@@ -143,7 +166,8 @@ The Drowned Court is under Crown Reef: a city of coral at the bottom of the sea.
 Drowned in the big shell and jump into the whirlpool. You can breathe down there. You walk slower,
 but you jump much higher and come down slowly.
 
-- The scroll or the key is used up when you bring something back out.
+- The scroll or the key is used up when you bring something back out, unless you've just beaten a boss
+  for the first time and the dungeon isn't finished with you: see The story.
 - What you find isn't yours until you're out. Leave whenever you like by the way you came in, or by
   the lift behind the boss. If you're knocked out in there you lose what you'd found, but you keep
   the scroll or the key.
@@ -153,7 +177,7 @@ but you jump much higher and come down slowly.
 - Side rooms are optional. The vault needs a key, and the skulls on the map (M) say how bad a room is.
 - The hoard at the end is yours to carry out. Gold goes straight into your purse, but chests and idols
   have to go to your ship.
-- Each dungeon has three bosses. They leave weapons, or something to forge one with, that you can't
+- Each dungeon has three bosses, and a totem that belongs to all three. They leave weapons, or something to forge one with, that you can't
   get anywhere else.
 
 ## Threat levels
@@ -177,12 +201,13 @@ Click these in Godot and look at the Inspector:
 
 | What | Where |
 | --- | --- |
+| The story: what people say, the log, the quests | `story/words.txt` |
 | Threat levels: the waves, the rewards and how rare each one is | the files in `combat/threats/` |
 | Skeletons that guard treasure: health, speed, weapons | the files in `combat/foes/` |
 | Weapons: damage, speed, price | the files in `combat/gear/` |
 | What you can forge, and what it takes | the files in `forge/recipes/` |
 | The dungeons' powers and omens | the files in `dungeon/brands/` and `dungeon/omens/` |
-| Where the dungeons are, and what opens them | the files in `dungeon/delves/` |
+| Where the dungeons are, what opens them, and their totems | the files in `dungeon/delves/` |
 | Cannonballs, wood and cloth: price, how many you get and can carry | the files in `loot/supplies/` |
 | What things sell for | the files in `loot/goods/` |
 | Each ship's speed, turning, hull and shape | `ship/sloop.tres`, `brig.tres`, `galleon.tres` |
@@ -207,10 +232,12 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `combat/` has the cannons, your weapons, and the skeletons that climb out when you dig
 - `friends/` has everything to do with playing together. `party.gd` looks after who's here, and the
   `shared_` files keep the sea, the fights, the digging and the dungeon the same for everyone
-- `forge/` has the materials, the recipes and the anvil, and `quests/` has what Granny Brine says
+- `forge/` has the materials, the recipes and the anvil
+- `story/words.txt` is the writing, and `quests/` has what has to happen before you get to read it
 - `dungeon/` has both dungeons. `plan/` draws a new map from a random number, `cave.gd` carves it out
   of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps
-- `loot/` has everything you can pick up, carry, buy or sell
+- `loot/` has everything you can pick up, carry, buy or sell. `totem_maker.gd` carves the totems, and
+  `totems.gd` lists them in the order they stand on the railing. Add the next three there
 - `people/` and `wildlife/` have everyone and everything that moves about
 - `sky/` has the time of day, wind and storms
 - `sounds/` makes the sounds and plays them
