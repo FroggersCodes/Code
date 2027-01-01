@@ -33,23 +33,49 @@ const SWINGS: Array[Array] = [
 		[1.55, Vector3(0.04, 0.66, -0.52), Vector3(0.0, -0.62, -0.78), Vector3(0.0, -0.78, 0.62), 0.0, 0.8, 0.6],
 		[2.0, Vector3(0.28, 1.08, -0.38), Vector3(-0.15, 0.8, -0.6), Vector3(-0.1, -0.6, -0.8), 0.0, 0.1, -1.8],
 	],
+	[ # With a pike or a trident the first two are thrusts: one at your chest, and one from over the shoulder.
+		[0.0, Vector3(0.24, 1.0, -0.2), Vector3(-0.3, 0.42, -0.86), Vector3(0.0, 0.9, 0.4), 0.0, 0.1, 1.0],
+		[1.0, Vector3(0.36, 1.08, 0.3), Vector3(-0.16, 0.14, -0.98), Vector3(0.0, 1.0, 0.15), -0.7, 0.05, 0.5],
+		[1.22, Vector3(0.14, 1.2, -0.62), Vector3(-0.05, 0.02, -1.0), Vector3(0.0, 1.0, 0.0), 0.4, 0.45, 2.2],
+		[1.55, Vector3(0.18, 1.14, -0.46), Vector3(-0.06, -0.02, -1.0), Vector3(0.0, 1.0, 0.0), 0.25, 0.35, 0.6],
+		[2.0, Vector3(0.24, 1.0, -0.2), Vector3(-0.3, 0.42, -0.86), Vector3(0.0, 0.9, 0.4), 0.0, 0.1, -1.8],
+	],
+	[
+		[0.0, Vector3(0.24, 1.0, -0.2), Vector3(-0.3, 0.42, -0.86), Vector3(0.0, 0.9, 0.4), 0.0, 0.1, 1.0],
+		[1.0, Vector3(0.34, 1.72, 0.18), Vector3(-0.08, -0.12, -0.99), Vector3(0.0, 1.0, -0.1), -0.6, -0.15, 0.5],
+		[1.22, Vector3(0.14, 1.42, -0.6), Vector3(-0.04, -0.24, -0.97), Vector3(0.0, 1.0, -0.2), 0.35, 0.5, 2.2],
+		[1.55, Vector3(0.16, 1.28, -0.46), Vector3(-0.05, -0.28, -0.96), Vector3(0.0, 1.0, -0.2), 0.2, 0.4, 0.6],
+		[2.0, Vector3(0.24, 1.0, -0.2), Vector3(-0.3, 0.42, -0.86), Vector3(0.0, 0.9, 0.4), 0.0, 0.1, -1.8],
+	],
 ]
 const HIT := 1.22
 const SLAM := 2 # which swing uses both hands
+const THRUST := 3 # added to the number of a swing if it's made with a pole
+const ON_POLE := 0.5 # metres from one hand to the other
 
 
 ## Knees bent, weapon up. `way` is where they're moving, as right and forwards, and `stride`
 ## is how far through a step they are.
-static func guard(figure: Figure, stride: float, way: Vector2, speed: float, time: float) -> void:
+static func guard(figure: Figure, stride: float, way: Vector2, speed: float, time: float, has_pole := false) -> void:
 	_stance(figure, stride, way, speed)
 	figure.bend(Joint.HIPS, -0.12, -0.12, 0.02 * sin(time * 2.1))
 	figure.bend(Joint.CHEST, -0.22, -0.1 + 0.05 * sin(time * 1.3))
 	figure.flatten_feet()
 	figure.stand_on_feet()
 	var sway := Vector3(0.02 * sin(time * 2.3), 0.025 * sin(time * 3.1), 0.0)
+	if has_pole:
+		_hold_pole(figure, Vector3(0.24, 1.0, -0.2) + sway, Vector3(-0.3, 0.42 + 0.05 * sin(time * 1.9), -0.86), Vector3(0.0, 0.9, 0.4))
+		return
 	figure.reach(true, Vector3(0.28, 1.08, -0.38) + sway, Vector3(0.7, -0.8, 0.3))
 	figure.point(true, Vector3(-0.15 + 0.1 * sin(time * 1.9), 0.8, -0.6), Vector3(-0.1, -0.6, -0.8))
 	figure.reach(false, Vector3(-0.36, 1.16, -0.3) - sway, Vector3(0.9, -0.6, 0.3))
+
+
+## Both hands on a shaft. The left one's further along it.
+static func _hold_pole(figure: Figure, fist: Vector3, way: Vector3, edge: Vector3) -> void:
+	figure.reach(true, fist, Vector3(1.0, -0.35, 0.5))
+	figure.point(true, way, edge)
+	figure.reach(false, fist + way.normalized() * ON_POLE, Vector3(0.9, -0.7, 0.2))
 
 
 static func _stance(figure: Figure, stride: float, way: Vector2, speed: float) -> void:
@@ -84,6 +110,9 @@ static func swing(figure: Figure, kind: int, done: float) -> void:
 	figure.bend(Joint.CHEST, -0.05 - 0.55 * lean, 0.6 * turn)
 	figure.flatten_feet()
 	figure.stand_on_feet()
+	if kind >= THRUST:
+		_hold_pole(figure, fist, lerp(from[2], to[2], through), lerp(from[3], to[3], through))
+		return
 	figure.reach(true, fist, Vector3(1.0, -0.35, 0.35))
 	figure.point(true, lerp(from[2], to[2], through), lerp(from[3], to[3], through))
 	if kind == SLAM:

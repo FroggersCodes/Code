@@ -2,7 +2,7 @@ class_name Stuff
 extends Resource
 ## Something you forge weapons out of. Smithing.ALL has the whole list.
 
-enum Look { IRON, BRASS, HARDWOOD, CINDER_STEEL, HEARTFIRE, TWIN_LOCK, BLACK_CORAL, MOONPEARL, KEY_PIECE }
+enum Look { IRON, BRASS, HARDWOOD, CINDER_STEEL, HEARTFIRE, TWIN_LOCK, BLACK_CORAL, MOONPEARL, KEY_PIECE, DEEP_LIGHT }
 
 @export var title := ""
 ## What you call more than one, if that's different.

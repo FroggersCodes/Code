@@ -222,3 +222,69 @@ static func pearl_light(model: MeshMaker, foot: Vector3, size: float) -> void:
 	model.glow = 0.5
 	model.use(Surface.GEM, Color("d9fff4")).ball(foot + Vector3.UP * size * 0.62, Vector3.ONE * size * 0.62, 9)
 	model.glow = 0.0
+
+
+# --- To stand on ----------------------------------------------------------------------
+
+## A pillar with a flat top, standing in a trench. Its top's at the model's place and about a metre wide each way.
+static func post(model: MeshMaker) -> void:
+	model.use(Surface.ROCK, ReefProps.ROCK)
+	for i in 6:
+		var out := Vector3.ZERO if i == 0 else Vector3(cos(TAU * i / 5.0), 0.0, sin(TAU * i / 5.0)) * 0.5
+		model.spar(out * 1.25 + Vector3.DOWN * 3.4, out + Vector3.DOWN * 0.14, 0.62, 0.52, 9)
+	Coral.grow(model, Coral.Kind.TABLE, Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.4), 2.3, Color("a98a72"))
+	model.use(Surface.SAND, Color("c9bb95"))
+	model.lathe(Vector3.DOWN * 0.2, PackedVector2Array([Vector2(1.02, 0.0), Vector2(1.06, 0.1), Vector2(0.98, 0.18), Vector2(0.0, 0.2)]), 24)
+	for i in 13:
+		var turn := TAU * i / 13.0 + model.random.randf() * 0.2
+		var way := Vector3(cos(turn), 0.0, sin(turn))
+		var down := model.random.randf_range(0.25, 1.9)
+		var kind: Coral.Kind = Coral.CLUMP[i % Coral.CLUMP.size()]
+		Coral.grow(model, kind, Coral.on(way * (0.96 + down * 0.07) + Vector3.DOWN * down, (way + Vector3.UP * 0.4).normalized(), 0.0), 0.42, Coral.COLORS[i % Coral.COLORS.size()])
+
+
+# --- Manta rays -----------------------------------------------------------------------
+
+## It faces -Z, its back is at the model's place, and it's about 5.4 metres from tip to tip.
+static func manta(model: MeshMaker) -> void:
+	const HALF := 2.7
+	model.paint_by = func(point: Vector3) -> Color:
+		if point.y < -0.1 - absf(point.x) * 0.02:
+			return Color(3.4, 3.1, 2.7) # white underneath
+		var patch := smoothstep(0.35, 0.5, sin(absf(point.x) * 2.6 + 0.4) * smoothstep(0.1, -0.7, point.z) * smoothstep(-1.5, -0.9, point.z))
+		return Color.WHITE.lerp(Color(2.5, 2.4, 2.2), patch)
+	model.use(Surface.LEATHER, Color("2c4152"))
+	var rows: Array[PackedVector3Array] = []
+	for i in 33:
+		var across := lerpf(-1.0, 1.0, i / 32.0)
+		var side := absf(across)
+		var front := -1.05 + 1.35 * pow(side, 1.7) - 0.14 * sin(PI * minf(side * 2.2, 1.0))
+		var back := 1.15 - 0.95 * sqrt(side) + 0.55 * side * side
+		var thick := 0.4 * pow(1.0 - side * 0.94, 1.5) + 0.018
+		if back - front < 0.06:
+			back = front + 0.06
+		var row := PackedVector3Array()
+		for j in 17: # round the wing: along the top to the back, and along the bottom to the front again
+			var turn := TAU * j / 16.0
+			var along := 0.5 - 0.5 * cos(turn)
+			var deep := sin(turn) # above 0 is the top, which is nearly flat
+			var bulge := thick * (pow(sin(PI * clampf(along * 0.92 + 0.06, 0.0, 1.0)), 0.7))
+			row.append(Vector3(across * HALF, -thick * 0.22 + (bulge * 0.22 if deep > 0.0 else -bulge * 0.78) * minf(absf(deep) * 3.0, 1.0), lerpf(front, back, along)))
+		row.reverse()
+		rows.append(row)
+	model.shell(rows)
+	model.paint_by = Callable()
+	for side: float in [-1.0, 1.0]: # the horns in front of its mouth
+		model.tube(PackedVector3Array([Vector3(side * 0.5, -0.12, -0.95), Vector3(side * 0.53, -0.15, -1.25), Vector3(side * 0.44, -0.2, -1.52), Vector3(side * 0.34, -0.24, -1.66)]), PackedFloat32Array([0.12, 0.1, 0.075, 0.02]), 8)
+		model.use(Surface.GEM, Color("10141a")).ball(Vector3(side * 0.64, -0.1, -0.94), Vector3.ONE * 0.1, 8)
+		model.use(Surface.LEATHER, Color("2c4152"))
+	model.tube(PackedVector3Array([Vector3(0.0, -0.06, 1.0), Vector3(0.0, -0.05, 1.6), Vector3(0.06, -0.02, 2.3), Vector3(-0.04, 0.0, 3.1)]), PackedFloat32Array([0.075, 0.045, 0.026, 0.006]), 7)
+	model.triangle(Vector3(0.0, -0.02, 0.95), Vector3(0.0, 0.2, 1.22), Vector3(0.0, -0.02, 1.3), Vector3.RIGHT)
+	model.triangle(Vector3(0.0, -0.02, 0.95), Vector3(0.0, -0.02, 1.3), Vector3(0.0, 0.2, 1.22), Vector3.LEFT)
+	model.glow = 0.5
+	model.use(Surface.PLAIN, Color("7fe9dc"))
+	for side: float in [-1.0, 1.0]: # lights along the front of its wings, so you can see it coming
+		for i in 6:
+			var out := 0.3 + i * 0.13
+			model.ball(Vector3(side * out * HALF, 0.0, -1.05 + 1.35 * pow(out, 1.7) - 0.14 * sin(PI * minf(out * 2.2, 1.0)) + 0.07), Vector3(0.07, 0.035, 0.07), 6)
+	model.glow = 0.0

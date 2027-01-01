@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## godot --headless --path . --fixed-fps 30 --script tests/delver.gd -- seeds=1,2 gear=axe,pistol skill=0.7
 ##
-## Other things you can add: omen=dark, sides=0 to skip the side rooms, least=5 for the first room it
+## Other things you can add: least=-2 to start at the boss, delve=drowned_court for the one under the sea, omen=dark, sides=0 to skip the side rooms, least=5 for the first room it
 ## has to play (it's put down in front of it with nothing else done), minutes=30 to give up after.
 
 const STEP := 1.0 / 30.0
@@ -49,7 +49,7 @@ var _story: Array[String] = []
 
 
 func _initialize() -> void:
-	var args := {"seeds": "1", "gear": "axe,pistol", "skill": "0.7", "sides": "1", "least": "0", "minutes": "30"}
+	var args := {"delve": "mount_cinder", "seeds": "1", "gear": "axe,pistol", "skill": "0.7", "sides": "1", "least": "0", "minutes": "30"}
 	for each in OS.get_cmdline_user_args():
 		var pair := each.split("=")
 		args[pair[0]] = pair[1]
@@ -85,7 +85,7 @@ func _play(number: int, args: Dictionary) -> void:
 	dungeon.made_noise.connect(func(title: String, where: Vector3, _pitch: float) -> void:
 		if title == "pistol" or World.flat_distance(where, _you()) < 5.0:
 			_heard[title] = clock)
-	dungeon.prepare(number, load("res://dungeon/omens/%s.tres" % args.omen) if args.has("omen") else null)
+	dungeon.prepare(number, load("res://dungeon/omens/%s.tres" % args.omen) if args.has("omen") else null, load("res://dungeon/delves/%s.tres" % args.delve))
 	dungeon.finish()
 	dungeon.enter()
 	# Only what's inside the mountain has to run, which is much faster.
@@ -138,6 +138,8 @@ func _describe(list: Dictionary[String, float]) -> String:
 
 func _explore(with_sides: bool, least: int) -> void:
 	var way: Array[Room] = dungeon.rooms.filter(func(room: Room) -> bool: return not room.plan.is_side)
+	if least < 0: # counted from the end: -2 starts at the boss
+		least += way.size()
 	for i in way.size():
 		var room := way[i]
 		if i < least:
@@ -185,6 +187,12 @@ func _do_room(room: Room) -> void:
 		await _choose_a_brand(room)
 	elif room is GauntletRoom:
 		await _run_the_gauntlet(room)
+	elif room is DriftRoom:
+		await _drift_across(room)
+	elif room is MirrorRoom:
+		await _turn_the_mirrors(room)
+	elif room is LanternRoom:
+		await _follow_the_fish(room)
 	elif room is CrossingRoom:
 		await _cross(room)
 	elif room is BrazierRoom:
@@ -203,7 +211,7 @@ func _do_room(room: Room) -> void:
 	if room is HallRoom:
 		kind += " " + HallRoom.Goal.keys()[room.goal]
 	elif room.plan.kind in [RoomPlan.Kind.RIDDLE, RoomPlan.Kind.ARENA, RoomPlan.Kind.CROSSING]:
-		kind += " " + str(room.get_script().get_global_name() if room is not CrossingRoom else RoomShapes.Crossing.keys()[room.plan.variant])
+		kind += " " + str(room.get_script().get_global_name() if room is not CrossingRoom or room is DriftRoom else RoomShapes.Crossing.keys()[room.plan.variant])
 	_story.append("%-26s %3d s, lowest %3d, +%d gold, lost %s" % [kind, roundi(clock - began), roundi(_room_low), dungeon.haul.gold - gold, _describe(_room_lost)])
 
 
@@ -324,10 +332,11 @@ func _what_hit_it() -> String:
 			return "rings of fire"
 	var latest := clock - 0.1
 	var what := ""
-	for title: String in {"sizzle": "lava", "flames": "vents", "boom": "explosions", "pistol": "shots", "ghost": "the ghost"}:
+	var sounds := {"sizzle": "lava", "zap": "stings", "flames": "vents", "boom": "explosions", "pistol": "shots", "ghost": "the ghost"}
+	for title: String in sounds:
 		if _heard.get(title, -9.0) > latest:
 			latest = _heard[title]
-			what = {"sizzle": "lava", "flames": "vents", "boom": "explosions", "pistol": "shots", "ghost": "the ghost"}[title]
+			what = sounds[title]
 	var closest := 6.0
 	for guardian in dungeon.fight.standing():
 		var away := World.flat_distance(guardian.position, _you())
@@ -564,7 +573,7 @@ func _take_everything(room: HoardRoom) -> void:
 				await _wait(6.2)
 	if dungeon.haul.sent.size() != 2 or not main.porter.yours:
 		trouble.append("only sent up %d things" % dungeon.haul.sent.size())
-	await _use(room, "Ride the lift")
+	await _use(room, "Ride the")
 	if not is_out and _is_up():
 		trouble.append("the lift didn't work")
 
@@ -602,6 +611,58 @@ func _light_the_fires(room: BrazierRoom) -> void:
 	if not room.is_solved and _is_up():
 		trouble.append("couldn't light the fires")
 	hold(kit[0])
+
+
+func _turn_the_mirrors(room: MirrorRoom) -> void:
+	await _walk_to(room, Vector2.ZERO, 1.0)
+	await _wait(20.0) # follows the light round with its finger
+	var tries := 0
+	while _is_up() and not room.is_solved and tries < 40:
+		tries += 1
+		var wrong: Array = range(MirrorRoom.MIRRORS).filter(func(i: int) -> bool: return room.ways[i][room.turned[i]] != room.order[room.order.find(i) + 1] if room.order.find(i) < 3 else room.ways[i][room.turned[i]] != MirrorRoom.AT_SHELL)
+		if wrong.is_empty():
+			break
+		var which: int = wrong.pick_random() if randf() < lerpf(0.7, 0.95, skill) else randi() % 4
+		var spot := room._spots[which]
+		await _walk_to(room, spot - spot.normalized() * 1.4, 0.4)
+		var was := room.turned[which]
+		var left := 2.0
+		while _is_up() and room.turned[which] == was and not room.is_solved and left > 0.0:
+			if _is_fighting():
+				await _fight()
+			_look_at(room.to_global(room.on_floor(spot, 1.2)), 500.0)
+			await _frame()
+			await _frame(Vector3.ZERO, false, ["use"])
+			left -= STEP * 2.0
+		await _wait(0.8)
+	if not room.is_solved and _is_up():
+		trouble.append("couldn't turn the mirrors")
+
+
+func _follow_the_fish(room: LanternRoom) -> void:
+	var tries := 0
+	while _is_up() and not room.is_solved and tries < 6:
+		tries += 1
+		var start := room.middle_of(room.path[0]) + Vector2(0.0, 2.2)
+		await _walk_to(room, start, 0.4)
+		await _wait(16.0) # watches it go round
+		var was := room.done
+		while _is_up() and not room.is_solved:
+			if _is_fighting():
+				break
+			var plate := room.path[room.done]
+			if randf() > lerpf(0.94, 0.995, skill):
+				plate.x += 1 if plate.x < LanternRoom.ACROSS - 1 else -1
+			var spot := room.middle_of(plate)
+			await _stroll(room, room.on_floor(spot), 2.5)
+			await _frame()
+			if room.done <= was and _is_up():
+				break
+			was = room.done
+		if _is_fighting():
+			await _fight()
+	if not room.is_solved and _is_up():
+		trouble.append("couldn't follow the fish")
 
 
 func _ring_the_bells(room: BellRoom) -> void:
@@ -687,7 +748,7 @@ func _run_the_gauntlet(room: GauntletRoom) -> void:
 ## When to go, and where to, so that nothing hits it on the way. It thinks it can judge that to
 ## a tenth of a second.
 func _plan_a_dash(room: GauntletRoom, traps: Array, which: int, from: Vector3, stop: float) -> Dictionary:
-	var speed := Player.RUN * dungeon.powers.speed
+	var speed := (Player.SEA_RUN if player.is_sunk else Player.RUN) * dungeon.powers.speed
 	for wait in range(0, 50):
 		for lane: float in [from.x, 0.0, -1.75, 1.75, -2.4, 2.4]:
 			var to := Vector3(lane, 0.0, stop)
@@ -697,7 +758,7 @@ func _plan_a_dash(room: GauntletRoom, traps: Array, which: int, from: Vector3, s
 				var share := clampf((k * 0.05 - 0.1) / (seconds - 0.12), 0.0, 1.0)
 				var spot := from.lerp(to, share)
 				for trap: Trap in traps.slice(maxi(which - 1, 0), which + 2):
-					if trap.hurts(spot - trap.position, dungeon.clock + wait * 0.1 + k * 0.05):
+					if trap.is_risky(spot - trap.position, dungeon.clock + wait * 0.1 + k * 0.05):
 						is_fine = false
 						break
 				if not is_fine:
@@ -883,6 +944,123 @@ func _face(room: Room, to: Vector3) -> void:
 	_turn_to(rad_to_deg(atan2(-way.x, -way.z)), -18.0, 420.0)
 
 
+# --- Across a trench in the sea -------------------------------------------------------
+
+func _drift_across(room: DriftRoom) -> void:
+	await _wait(3.0)
+	var tries := 0
+	var falls := 0
+	var wants_prize := room.chests.size() > 0 and randf() < 0.5
+	while _is_up() and tries < 60:
+		tries += 1
+		var here := room.to_local(_you())
+		if here.z < -room.edge and player.is_on_floor():
+			break
+		if _is_fighting():
+			await _fight()
+			continue
+		# A run up, right in front of the first one.
+		var is_back := absf(here.x) < 6.5 and here.z > room.edge
+		if is_back:
+			var first: Vector3 = room.steps[0].position
+			await _walk_to(room, Vector2(clampf(first.x, -6.0, 6.0), room.edge + 2.6), 0.35, 5.0)
+		var is_dry := false
+		var next := 0 if is_back else _closest_drifter(room)
+		var aims_at_prize := false
+		while _is_up() and not is_dry:
+			var place: Callable
+			if aims_at_prize:
+				place = func(_when: float) -> Vector3: return Vector3(room._prize_stone.x, 0.0, room._prize_stone.y)
+			elif next >= room.steps.size():
+				place = func(_when: float) -> Vector3: return Vector3(clampf(room.to_local(_you()).x, -5.0, 5.0), 0.0, -room.edge - 1.6)
+			else:
+				place = room.steps[next].place_at
+			var is_over := await _float_to(room, place, next < room.steps.size() and room.steps[next] is JellyPad)
+			if not is_over:
+				falls += 1
+				await _rest_up()
+				break
+			if aims_at_prize:
+				if player.is_on_floor() and absf(room.to_local(_you()).x - room._prize_stone.x) < 1.6:
+					await _use(room, "Open the strongbox", 8.0)
+					await _wait(1.0)
+				break
+			next += 1
+			if next > room.steps.size():
+				is_dry = true
+			elif wants_prize and next < room.steps.size() and absf(room.steps[next - 1].position.z - room._prize_stone.y) < 4.0:
+				wants_prize = false
+				aims_at_prize = true
+	if tries >= 60 and _is_up():
+		trouble.append("couldn't get across %s" % room.plan.title)
+	if _is_up():
+		_story.append("    %d falls" % falls)
+	await _wait(0.3)
+	while _is_up() and _is_fighting():
+		await _fight()
+
+
+func _closest_drifter(room: DriftRoom) -> int:
+	var best := 0
+	for i in room.steps.size():
+		if World.flat_distance(room.steps[i].global_position, _you()) < World.flat_distance(room.steps[best].global_position, _you()):
+			best = i
+	return best
+
+
+## Jumps when it's close enough, and steers all the way. True if it got there.
+func _float_to(room: DriftRoom, place: Callable, is_jelly: bool) -> bool:
+	var spring := dungeon.powers.spring
+	var flight := 2.0 * Player.SEA_JUMP * spring / Player.SEA_GRAVITY
+	var fastest := Player.SEA_RUN * dungeon.powers.speed
+	var off := Vector3(randfn(0.0, 0.3), 0.0, randfn(0.0, 0.3)) * (1.5 - skill)
+	var left := 16.0
+	var is_in_air := not player.is_on_floor()
+	var is_running := false
+	var was := player.velocity.y
+	while _is_up() and left > 0.0:
+		left -= STEP
+		var here := room.to_local(_you())
+		if not is_in_air:
+			var run_up := maxf(here.z - room.edge - 0.15, 0.0) if here.z > 0.0 else 0.0
+			var goal: Vector3 = place.call(dungeon.clock + flight + run_up / fastest) + off
+			var to := (goal - here) * FLAT
+			_face(room, to)
+			if run_up > 0.0 and to.length() - run_up < flight * fastest * 0.84 and (is_running or not _ghost_is_close()):
+				is_running = true
+				await _frame(room.global_basis * to.normalized(), true)
+				continue
+			if to.length() < flight * fastest * (0.84 if is_running else 0.62):
+				await _frame(room.global_basis * to.normalized(), true, ["jump"])
+				is_in_air = true
+				was = player.velocity.y
+				left = 6.0
+				continue
+			var ray := _closest_drifter(room)
+			var home: Vector3 = room.steps[ray].position - here if room.steps[ray] is Manta and World.flat_distance(room.steps[ray].global_position, _you()) < 2.2 else Vector3.ZERO
+			if _ghost_is_close() and here.z > room.edge:
+				await _frame(_steer(room, (_you() - dungeon._oddities._ghost.global_position) * FLAT), true)
+				continue
+			await _frame(room.global_basis * (home * FLAT).normalized() if (home * FLAT).length() > 0.5 else Vector3.ZERO)
+			continue
+		var seconds := maxf((player.velocity.y + sqrt(maxf(player.velocity.y * player.velocity.y + 2.0 * Player.SEA_GRAVITY * maxf(here.y, 0.0), 0.0))) / Player.SEA_GRAVITY, 0.05)
+		var goal: Vector3 = place.call(dungeon.clock + seconds) + off
+		var velocity := room.global_basis.inverse() * player.velocity
+		var glide := (1.0 - exp(-2.2 * seconds)) / 2.2
+		var miss := (goal - here) * FLAT - velocity * FLAT * glide
+		_face(room, goal - here)
+		await _frame(room.global_basis * miss.normalized() if miss.length() > 0.2 else Vector3.ZERO, miss.length() > 1.2)
+		var now := room.to_local(_you())
+		if (now - here).length() > 3.0: # it was put back
+			return false
+		if player.velocity.y > was + 2.0: # a jellyfish threw it
+			return is_jelly
+		was = player.velocity.y
+		if player.is_on_floor():
+			return true
+	return false
+
+
 # --- Fighting -------------------------------------------------------------------------
 
 func hold(gear: Gear) -> void:
@@ -921,7 +1099,10 @@ func _fight() -> void:
 	var room := dungeon.here as Room
 	var began := clock
 	while _is_up() and _is_fighting() and dungeon.here == room:
-		await _fight_a_frame(room)
+		if room is BeastRoom and room.stage == FightRoom.Stage.FIGHTING:
+			await _fight_a_beast(room)
+		else:
+			await _fight_a_frame(room)
 		if clock - began > 420.0:
 			trouble.append("%s took too long: %s" % [room.plan.title, room.standing().map(func(guardian: Guardian) -> String: return "%s %s at %s, %.1f m away and %.1f m up, health %d" % [guardian.foe.title, Guardian.Mood.keys()[guardian.mood], room.spot_of(guardian.position), World.flat_distance(guardian.position, _you()), guardian.position.y - _you().y, guardian.health])])
 			give_up = 0.0
@@ -1018,6 +1199,95 @@ func _fight_a_frame(room: Room) -> void:
 	if who.foe.shoots and away > 4.0:
 		go = (go + side).normalized()
 	await _frame(_steer(room, go), is_fast, keys)
+
+
+var _sidestep := Vector3.ZERO
+var _sees := {} # whether it notices a blow that's coming
+
+func _fight_a_beast(room: BeastRoom) -> void:
+	_swap_left -= STEP
+	_strafe_left -= STEP
+	if _strafe_left < 0.0:
+		_strafe_left = randf_range(0.6, 1.8)
+		_strafe = 1.0 if randf() < 0.5 else -1.0
+	var you := _you()
+	var keys: Array[String] = []
+	var go := Vector3.ZERO
+	var target: Beast = null
+	var is_open := true
+	if room is KrakenRoom:
+		target = room.beast if room.is_down else null
+		for arm: Tentacle in room.arms:
+			if not arm.is_there():
+				continue
+			if not room.is_down and (not target or World.flat_distance(arm.global_position, you) < World.flat_distance(target.global_position, you)):
+				target = arm
+			for soon: float in [0.15, 0.3, 0.45, 0.6]:
+				if not arm.hurts(you, soon):
+					continue
+				var blow := [arm, arm.doing, snappedf(clock - arm._time, 0.1)]
+				if not _sees.has(blow):
+					_sees[blow] = randf() < lerpf(0.55, 0.97, skill)
+				if not _sees[blow]:
+					continue
+				if arm.doing == Tentacle.Doing.SWEEPING:
+					if soon <= 0.3 and player.is_on_floor():
+						keys.append("jump")
+				else:
+					var side := Vector3(cos(arm._way), 0.0, -sin(arm._way))
+					go = side * (1.0 if (you - arm.global_position).dot(side) > 0.0 else -1.0)
+	elif room is AnglerRoom:
+		var fish: Angler = room.fish
+		target = fish
+		is_open = fish.doing in [Angler.Doing.STUNNED, Angler.Doing.TIRED]
+		if fish.doing in [Angler.Doing.AIMING, Angler.Doing.CHARGING]:
+			var blow := [fish, snappedf(clock - fish._time if fish.doing == Angler.Doing.AIMING else 0.0, 0.1)]
+			if fish.doing == Angler.Doing.AIMING and not _sees.has(blow):
+				_sees[blow] = randf() < lerpf(0.5, 0.97, skill)
+				_sidestep = Vector3.ZERO
+				var side := room.global_basis * fish.ahead().cross(Vector3.UP)
+				var off := (you - room.to_global(fish._start)).dot(side)
+				if absf(off) < 3.0 and _sees[blow]:
+					_sidestep = side * (1.0 if off > 0.0 else -1.0)
+			if fish._time > 0.25 or fish.doing == Angler.Doing.CHARGING:
+				go = _sidestep
+				var off := (you - room.to_global(fish._start)).dot(_sidestep)
+				if off > 3.0:
+					go = Vector3.ZERO
+		elif not is_open: # in front of a rock
+			var fish_at := Vector2(fish.position.x, fish.position.z)
+			var here := room.spot_of(you)
+			var best: Vector2 = room.rocks[0]
+			for rock in room.rocks:
+				if rock.distance_to(here) < best.distance_to(here):
+					best = rock
+			go = (room.to_global(room.on_floor(best + (fish_at - best).normalized() * 3.4)) - you) * FLAT
+			go = go.normalized() if go.length() > 0.7 else Vector3.ZERO
+	var close := dungeon.fight.standing().filter(func(guardian: Guardian) -> bool: return World.flat_distance(guardian.position, you) < 5.0)
+	if go == Vector3.ZERO and not close.is_empty() and not (is_open and target and World.flat_distance(target.heart(), you) < 3.5):
+		await _fight_a_frame(room)
+		return
+	if not target:
+		await _frame(_steer(room, go), false, keys)
+		return
+	var at := target.heart()
+	var to := (at - player.camera.global_position) * FLAT
+	var away := to.length()
+	_choose_gun(away)
+	_look_at(at, 330.0, _aim_off)
+	var gear := fighter.gear
+	var round_it := ((room.next_step(you, target.global_position) - you) * FLAT).normalized()
+	var is_dodging: bool = go != Vector3.ZERO and not (room is AnglerRoom and not is_open and target.doing not in [Angler.Doing.AIMING, Angler.Doing.CHARGING])
+	if gear.is_gun():
+		if player.hands.can_fire() and target.softness > 0.3 and rad_to_deg(player.look_direction().angle_to(at - player.camera.global_position)) < 5.0 and away < 25.0:
+			keys.append("fire")
+		if not is_dodging and is_open and away > 6.0:
+			go = round_it
+	elif (at - player.camera.global_position).length() < gear.reach + dungeon.powers.reach + target.radius:
+		keys.append("fire")
+	elif not is_dodging and is_open:
+		go = to.normalized() if away < 3.5 else round_it
+	await _frame(_steer(room, go), is_dodging or away > 4.0, keys)
 
 
 ## Fires every loaded gun first, then gets the blade out, and reloads when nobody's close.

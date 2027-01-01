@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Drowned hand"
+rank = 7
+weapons = Array[int]([9, 10])
+health = 40.0
+damage = 10.0
+speed = 3.5
+reach = 2.2
+wind_up = 0.8
+rest = 1.1

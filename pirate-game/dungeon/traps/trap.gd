@@ -25,6 +25,11 @@ func hurts(_spot: Vector3, _clock_then: float) -> bool:
 	return false
 
 
+## True if it'd be silly to be here at that moment, even if it doesn't hurt. Only the robot asks.
+func is_risky(spot: Vector3, clock: float) -> bool:
+	return hurts(spot, clock)
+
+
 ## Moves everything to where it is at that moment.
 func show_at(_clock_now: float) -> void:
 	pass

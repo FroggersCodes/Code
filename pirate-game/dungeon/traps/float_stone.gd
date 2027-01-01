@@ -12,6 +12,7 @@ const UNDER := 3.2 # seconds before it comes back up
 
 var radius := 1.2
 var sinks := true
+var is_coral := false # a coral pillar. Those never sink.
 
 var _top := 0.0
 var _stood: Dictionary[int, float] = {} # how many seconds each of you has been on it
@@ -38,7 +39,7 @@ func _ready() -> void:
 	shape.shape = post
 	shape.position.y = -1.5
 	add_child(shape)
-	var part := Kit.part(&"step_stone", Props.step_stone) if sinks else Kit.part(&"firm_stone", Props.firm_stone)
+	var part := Kit.part(&"coral_post", DrownedProps.post) if is_coral else Kit.part(&"step_stone", Props.step_stone) if sinks else Kit.part(&"firm_stone", Props.firm_stone)
 	part.scale = Vector3(radius / 1.06, 1.0, radius / 1.06)
 	part.rotation.y = position.x * 7.0
 	_model.add_child(part)

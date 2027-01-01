@@ -6,9 +6,9 @@ const Kind := RoomPlan.Kind
 
 ## What a hall is like, or what you have to get past in the other kinds of room.
 enum Hall { CAVERN, PILLARS, ROTUNDA, CHANNELS, TERRACES }
-enum Crossing { STONES, SLABS }
-enum Riddle { BRAZIERS, BELLS, CANNON }
-enum Boss { FORGEMASTER, TWINS, CAPTAIN }
+enum Crossing { STONES, SLABS } # in the sea they're jellyfish and manta rays
+enum Riddle { BRAZIERS, BELLS, CANNON } # in the sea they're mirrors, singing shells and a lantern fish
+enum Boss { FORGEMASTER, TWINS, CAPTAIN } # in the sea they're the king, the kraken and the anglerfish
 
 ## How far to either side the way on can be, in degrees.
 const BENDS := {Kind.MOUTH: 45.0, Kind.HALL: 60.0, Kind.CROSSING: 8.0, Kind.GAUNTLET: 4.0, Kind.RIDDLE: 55.0, Kind.SHRINE: 25.0,
@@ -118,9 +118,9 @@ static func _hall(room: RoomPlan, random: RandomNumberGenerator) -> void:
 
 static func _crossing(room: RoomPlan, random: RandomNumberGenerator) -> void:
 	_cave(room, 1.4)
-	var long := random.randf_range(34.0, 38.0)
-	room.outline = [Blob.box(Vector2.ZERO, Vector2(random.randf_range(17.0, 21.0), long), 6.0)]
-	room.high = 7.5
+	var long := random.randf_range(34.0, 38.0) + (11.0 if room.is_sea() else 0.0) # you jump a lot further under water
+	room.outline = [Blob.box(Vector2.ZERO, Vector2(random.randf_range(17.0, 21.0) + (2.5 if room.is_sea() else 0.0), long), 6.0)]
+	room.high = 9.0 if room.is_sea() else 7.5
 	room.dome = 6.5
 	room.lava = -2.4
 	room.add_ledge(Blob.box(Vector2.ZERO, Vector2(44.0, long - 17.0), 0.3), -5.4, 0.9)

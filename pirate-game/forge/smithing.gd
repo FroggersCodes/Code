@@ -10,12 +10,13 @@ const TWIN_LOCK := preload("res://forge/stuffs/twin_lock.tres")
 const BLACK_CORAL := preload("res://forge/stuffs/black_coral.tres")
 const MOONPEARL := preload("res://forge/stuffs/moonpearl.tres")
 const KEY_PIECE := preload("res://forge/stuffs/key_piece.tres")
+const DEEP_LIGHT := preload("res://forge/stuffs/deep_light.tres")
 ## Friends' games have the same list, so they can go by number. New ones go at the end.
-const ALL: Array[Stuff] = [IRON, BRASS, HARDWOOD, CINDER_STEEL, HEARTFIRE, TWIN_LOCK, BLACK_CORAL, MOONPEARL, KEY_PIECE]
+const ALL: Array[Stuff] = [IRON, BRASS, HARDWOOD, CINDER_STEEL, HEARTFIRE, TWIN_LOCK, BLACK_CORAL, MOONPEARL, KEY_PIECE, DEEP_LIGHT]
 const RECIPES: Array[Recipe] = [
 	preload("res://forge/recipes/pistol.tres"), preload("res://forge/recipes/pike.tres"), preload("res://forge/recipes/blunderbuss.tres"), preload("res://forge/recipes/musket.tres"),
 	preload("res://forge/recipes/hellmouth.tres"), preload("res://forge/recipes/twin_pistol.tres"),
-	preload("res://forge/recipes/tidecutter.tres"), preload("res://forge/recipes/trident.tres"), preload("res://forge/recipes/storm_gun.tres"),
+	preload("res://forge/recipes/tidecutter.tres"), preload("res://forge/recipes/trident.tres"), preload("res://forge/recipes/harpoon_gun.tres"), preload("res://forge/recipes/storm_gun.tres"),
 	preload("res://forge/recipes/drowned_key.tres"),
 ]
 const KEY_PIECES := 3 # how many it was broken into

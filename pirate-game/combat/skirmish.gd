@@ -304,8 +304,7 @@ func _on_fired(guardian: Guardian) -> void:
 
 ## A ball out of one of their pistols.
 func fly(damage: float, from: Vector3, way: Vector3) -> void:
-	made_noise.emit("pistol", from, 0.9)
-	Burst.smoke(self, from, way, 0.18)
+	_show_shot(from, way)
 	var line := PhysicsRayQueryParameters3D.create(from, from + way * 60.0, 1, [_player.get_rid()])
 	var wall := get_world_3d().direct_space_state.intersect_ray(line)
 	var chest := _player.global_position + Vector3.UP * 1.0
@@ -317,6 +316,16 @@ func fly(damage: float, from: Vector3, way: Vector3) -> void:
 		_fighter.take_shot(damage, from)
 	elif not wall.is_empty():
 		Burst.dust(self, wall.position, Color("8d7f69"), 0.2)
+
+
+func _show_shot(from: Vector3, way: Vector3) -> void:
+	made_noise.emit("pistol", from, 0.9)
+	Burst.smoke(self, from, way, 0.18)
+
+
+## True if they throw urchins here, not bombs.
+func _is_in_the_sea() -> bool:
+	return false
 
 
 ## A friend hit this one.
@@ -412,13 +421,13 @@ func throw_bomb(guardian: Guardian) -> void:
 ## The same, but without telling anybody.
 func lob(id: int, ground: Footing, from: Vector3, to: Vector3, damage: float) -> Bomb:
 	made_noise.emit("swing", from, 0.7)
-	var bomb := Bomb.throw(ground, from, to)
+	var bomb := Bomb.throw(ground, from, to, _is_in_the_sea())
 	bomb.id = id
 	bomb.damage = damage
 	bomb.went_off.connect(func(done: Bomb) -> void:
 		_bombs.erase(id)
 		explode(done.global_position, Bomb.RADIUS, done.damage, done.to_them, done.by))
-	bomb.struck.connect(func(where: Vector3) -> void: made_noise.emit("clang", where, 1.6))
+	bomb.struck.connect(func(where: Vector3) -> void: made_noise.emit("crack" if bomb.is_urchin else "clang", where, 1.6))
 	bomb.batted.connect(batted.emit)
 	_bombs[id] = bomb
 	add_child(bomb)

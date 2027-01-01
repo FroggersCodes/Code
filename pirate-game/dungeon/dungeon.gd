@@ -34,12 +34,17 @@ const WAY_OFF := 1.0 # seconds between two clocks, before one of them has to jum
 const LAMP_COLORS: Array[Color] = [Color("ff8c2a"), Color("ff8c2a"), Color("5dffb0"), Color("6fb0ff"), Color("ff5a3c"), Color("c98bff")]
 const PEARL_COLORS: Array[Color] = [Color("7df0dd"), Color("9fd8ff"), Color("ffe0a8"), Color("ffa6c9"), Color("c3a4ff"), Color("a8f5a0")]
 const LAVA_DAMAGE := 34.0
+const STING_DAMAGE := 22.0 # what's at the bottom of the trenches in the sea
 const SORE_SECONDS := 0.7 # a trap can't hurt you twice in a row
+## Brands that are only any good in one of them.
+const MOUNTAIN_BRANDS: Array[Brand] = [preload("res://dungeon/brands/salamander.tres"), preload("res://dungeon/brands/ember_edge.tres"), preload("res://dungeon/brands/cats_feet.tres")]
+const SEA_BRANDS: Array[Brand] = [preload("res://dungeon/brands/manta_wings.tres"), preload("res://dungeon/brands/mother_of_pearl.tres"), preload("res://dungeon/brands/riptide.tres")]
 const BRANDS: Array[Brand] = [
 	preload("res://dungeon/brands/ember_edge.tres"), preload("res://dungeon/brands/ghost_ward.tres"), preload("res://dungeon/brands/thunderclap.tres"),
 	preload("res://dungeon/brands/soul_feast.tres"), preload("res://dungeon/brands/giants_grip.tres"), preload("res://dungeon/brands/quick_hands.tres"),
 	preload("res://dungeon/brands/cats_feet.tres"), preload("res://dungeon/brands/salamander.tres"), preload("res://dungeon/brands/second_wind.tres"),
 	preload("res://dungeon/brands/grave_robber.tres"), preload("res://dungeon/brands/long_arm.tres"), preload("res://dungeon/brands/powder_bones.tres"),
+	preload("res://dungeon/brands/manta_wings.tres"), preload("res://dungeon/brands/mother_of_pearl.tres"), preload("res://dungeon/brands/riptide.tres"),
 	preload("res://dungeon/brands/iron_skin.tres"),
 ]
 const SEA_OMENS: Array[Omen] = [
@@ -161,7 +166,7 @@ func prepare(with_seed: int, with_omen: Omen = null, for_delve: Delve = preload(
 	var colors := PEARL_COLORS if is_sea() else LAMP_COLORS
 	flame = colors[random.randi() % colors.size()]
 	omen = with_omen if with_omen else omen_of(with_seed, delve.realm)
-	crew = Crew.new(omen)
+	crew = Crew.new(omen, is_sea())
 	_name_rooms(random)
 	for each in plan.rooms:
 		var room := _new_room(each)
@@ -195,9 +200,11 @@ func _new_room(each: RoomPlan) -> Room:
 	match each.kind:
 		RoomPlan.Kind.MOUTH: return MouthRoom.new()
 		RoomPlan.Kind.HALL: return HallRoom.new()
-		RoomPlan.Kind.CROSSING: return CrossingRoom.new()
-		RoomPlan.Kind.GAUNTLET: return GauntletRoom.new()
+		RoomPlan.Kind.CROSSING: return DriftRoom.new() if is_sea() else CrossingRoom.new()
+		RoomPlan.Kind.GAUNTLET: return LurkerRoom.new() if is_sea() else GauntletRoom.new()
 		RoomPlan.Kind.RIDDLE:
+			if is_sea():
+				return [MirrorRoom, ShellRoom, LanternRoom][each.variant].new()
 			match each.variant:
 				RoomShapes.Riddle.BRAZIERS: return BrazierRoom.new()
 				RoomShapes.Riddle.BELLS: return BellRoom.new()
@@ -207,6 +214,8 @@ func _new_room(each: RoomPlan) -> Room:
 		RoomPlan.Kind.NOOK: return NookRoom.new()
 		RoomPlan.Kind.LAIR: return LairRoom.new()
 		RoomPlan.Kind.ARENA:
+			if is_sea():
+				return [KingRoom, KrakenRoom, AnglerRoom][each.variant].new()
 			match each.variant:
 				RoomShapes.Boss.FORGEMASTER: return ForgemasterRoom.new()
 				RoomShapes.Boss.TWINS: return TwinsRoom.new()
@@ -248,7 +257,8 @@ func _choose_fights(random: RandomNumberGenerator) -> void:
 
 ## Three different ones for every shrine.
 func _choose_brands(random: RandomNumberGenerator) -> void:
-	var left := BRANDS.duplicate()
+	var wrong := MOUNTAIN_BRANDS if is_sea() else SEA_BRANDS
+	var left := BRANDS.filter(func(brand: Brand) -> bool: return brand not in wrong)
 	for room in rooms:
 		if room is ShrineRoom:
 			var three: Array[Brand] = []
@@ -416,6 +426,7 @@ func update(delta: float) -> void:
 		go_to(now)
 	_weather.gloom = _weather.gloom.mix(_gloom(), 1.0 - exp(-1.3 * delta))
 	_mind_the_lava()
+	player.drift = Vector3.ZERO
 	for room in _awake():
 		room.update(delta)
 	fight.act(delta)
@@ -508,12 +519,13 @@ func _mind_the_lava() -> void:
 			player.velocity = Vector3.ZERO
 			player.global_position = _last_safe + Vector3.UP * 0.05
 	elif room.burns_at(you):
-		made_noise.emit("sizzle", you, 0.6)
 		if is_sea():
+			made_noise.emit("zap", you, 0.8)
 			Burst.steam(fight, you, 1.6)
 		else:
+			made_noise.emit("sizzle", you, 0.6)
 			Burst.geyser(fight, you, 1.6)
-		fighter.burn(LAVA_DAMAGE, you)
+		fighter.burn(STING_DAMAGE if is_sea() else LAVA_DAMAGE, you)
 		hud.blind(room.lake_light())
 		player.velocity = Vector3.ZERO
 		player.global_position = _last_safe + Vector3.UP * 0.05

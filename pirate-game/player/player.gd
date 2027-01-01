@@ -44,6 +44,7 @@ var is_laden := false # you've got something heavy in your arms
 var powers := Powers.new()
 var has_fallen := false # knocked out
 var is_sunk := false # you're walking about on the bottom of the sea
+var drift := Vector3.ZERO # a current that carries you along, in metres a second
 ## The ship you're on, or were last on.
 var ship: Ship
 ## Every ship you could climb onto or bump into.
@@ -280,6 +281,8 @@ func _walk(delta: float) -> void:
 	var wanted := _wanted_direction() * top_speed
 	if swimming:
 		wanted += _ocean.current_at(position)
+	elif is_sunk:
+		wanted += drift
 	var grip := 1.0 - exp(-(3.0 if swimming else (8.0 if is_sunk else 12.0) if is_on_floor() else 2.2 if is_sunk else 1.5) * delta)
 	velocity.x = lerpf(velocity.x, wanted.x, grip)
 	velocity.z = lerpf(velocity.z, wanted.z, grip)

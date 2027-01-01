@@ -16,6 +16,7 @@ static func draw(model: MeshMaker, look: Stuff.Look) -> void:
 		Stuff.Look.BLACK_CORAL: _black_coral(model)
 		Stuff.Look.MOONPEARL: _moonpearl(model)
 		Stuff.Look.KEY_PIECE: key_piece(model, 0)
+		Stuff.Look.DEEP_LIGHT: _deep_light(model)
 
 
 ## A bar with sloping sides, the way it comes out of the mould.
@@ -96,6 +97,19 @@ static func _heartfire(model: MeshMaker) -> void:
 		ring.append(Vector3(sin(TAU * i / 14.0) * 0.032, 0.36 + cos(TAU * i / 14.0) * 0.032, 0.0))
 		radii.append(0.006)
 	model.tube(ring, radii, 6, true)
+
+
+## Off the nose of something big. It hasn't gone out yet.
+static func _deep_light(model: MeshMaker) -> void:
+	model.use(Surface.LEATHER, Color("4a3a42"))
+	model.tube(PackedVector3Array([Vector3(0.0, 0.1, 0.0), Vector3(0.015, 0.16, 0.0), Vector3(0.05, 0.2, 0.0), Vector3(0.1, 0.205, 0.01)]), PackedFloat32Array([0.017, 0.012, 0.011, 0.014]), 9)
+	model.glow = 0.55
+	model.use(Surface.PLAIN, Color("8ff5d2")).ball(Vector3(0.0, 0.055, 0.0), Vector3.ONE * 0.115, 16)
+	model.glow = 0.3
+	for i in 6:
+		var way := Vector3(sin(TAU * i / 6.0), 0.0, cos(TAU * i / 6.0))
+		model.tube(PackedVector3Array([way * 0.045 + Vector3.UP * 0.035, way * 0.085 + Vector3.UP * 0.012, way * 0.12 + Vector3.DOWN * 0.03]), PackedFloat32Array([0.008, 0.006, 0.0015]), 6)
+	model.glow = 0.0
 
 
 static func _twin_lock(model: MeshMaker) -> void:

@@ -47,7 +47,7 @@ static func pieces(look: Look) -> Array[Piece]:
 
 
 static func furnish(room: Room) -> void:
-	if room.plan.kind == Kind.HALL and room.plan.variant == RoomShapes.Hall.PILLARS or room.plan.kind == Kind.ARENA and room.plan.variant == RoomShapes.Boss.TWINS:
+	if room.plan.kind == Kind.HALL and room.plan.variant == RoomShapes.Hall.PILLARS or room.plan.kind == Kind.ARENA and room.plan.variant == RoomShapes.Boss.TWINS and not room.plan.is_sea():
 		_add_columns(room)
 	var walls := _walk_round(room)
 	_add_lamps(room, walls)

@@ -25,9 +25,6 @@ func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 
 
 func _design() -> void:
-	Kit.draft(&"step_stone", Props.step_stone)
-	Kit.draft(&"firm_stone", Props.firm_stone)
-	Kit.draft(&"hanging_slab", Props.hanging_slab)
 	Strongbox.draft(2)
 	edge = plan.ledges[0].shape.half.y + plan.ledges[0].shape.round + plan.ledges[0].slope
 	var from := clampf(plan.doors[0].at.x, -4.0, 4.0)
@@ -35,6 +32,14 @@ func _design() -> void:
 	for door in plan.doors:
 		if is_way_on(door):
 			to = clampf(door.at.x, -4.0, 4.0)
+	_lay_steps(from, to)
+
+
+## On a line from one side to the other.
+func _lay_steps(from: float, to: float) -> void:
+	Kit.draft(&"step_stone", Props.step_stone)
+	Kit.draft(&"firm_stone", Props.firm_stone)
+	Kit.draft(&"hanging_slab", Props.hanging_slab)
 	if plan.variant == RoomShapes.Crossing.STONES:
 		_lay_stones(from, to)
 	else:
@@ -82,8 +87,15 @@ func _fill() -> void:
 			var slab := HangingSlab.make(spot.at, spot.swing, lerpf(6.4, 5.2, plan.depth), spot.beat)
 			steps.append(slab)
 			add_child(slab)
+	_put_up_the_prize()
+
+
+## A chest on a stone of its own.
+func _put_up_the_prize() -> void:
 	if plan.room_at(_prize_stone) > 1.2:
-		add_child(FloatStone.make(Vector3(_prize_stone.x, -0.1, _prize_stone.y), 1.35, false))
+		var stone := FloatStone.make(Vector3(_prize_stone.x, -0.1, _prize_stone.y), 1.35, false)
+		stone.is_coral = plan.is_sea()
+		add_child(stone)
 		add_chest(2, Transform3D(Basis(Vector3.UP, -signf(_prize_stone.x) * PI * 0.5), Vector3(_prize_stone.x + signf(_prize_stone.x) * 0.55, -0.1, _prize_stone.y)))
 
 
@@ -95,14 +107,18 @@ func meet() -> void:
 
 func update(delta: float) -> void:
 	super(delta)
+	_move_steps(delta)
+	if not _are_up and dungeon.is_led_by_you and dungeon.everyone().any(_is_halfway):
+		tell(&"guards")
+
+
+func _move_steps(delta: float) -> void:
 	var feet := _feet()
 	for step in steps:
 		if step is FloatStone:
 			step.update(feet, delta)
 		else:
 			step.update(dungeon.player, dungeon.clock)
-	if not _are_up and dungeon.is_led_by_you and dungeon.everyone().any(_is_halfway):
-		tell(&"guards")
 
 
 ## Where everybody's standing, if they aren't in the middle of a jump.

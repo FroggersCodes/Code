@@ -5,8 +5,9 @@ extends Resource
 
 @export var title := ""
 ## 1 wears rags and 5 is a captain. It sets their clothes and the colour of their eyes. 6 is burnt
-## black, with a fire where its heart was.
-@export_range(1, 6) var rank := 1
+## black, with a fire where its heart was. 7 to 10 come from the bottom of the sea: the drowned, the king's guards, the
+## ones with a jellyfish on their heads, and the king.
+@export_range(1, 10) var rank := 1
 ## Each one carries one of these.
 @export var weapons: Array[Outfit.Item] = []
 @export var size := 1.0

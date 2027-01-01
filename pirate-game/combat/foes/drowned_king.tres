@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Drowned King"
+rank = 10
+weapons = Array[int]([19])
+size = 1.5
+health = 1000.0
+damage = 21.0
+speed = 3.9
+reach = 4.3
+wind_up = 0.92
+rest = 1.0
+combo = 2
+poise = 120.0
+parry = 0.1
+quakes = true
+slams = 0.4
+is_boss = true

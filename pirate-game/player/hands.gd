@@ -22,12 +22,13 @@ const FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.TWIN_PISTOL: preload("res://people/hands/pistol.res"),
 	Item.MUSKET: preload("res://people/hands/blunderbuss.res"), Item.HELLMOUTH: preload("res://people/hands/blunderbuss.res"),
 	Item.STORM_GUN: preload("res://people/hands/blunderbuss.res"), Item.TIDECUTTER: preload("res://people/hands/sword.res"),
+	Item.HARPOON_GUN: preload("res://people/hands/blunderbuss.res"),
 	Item.PIKE: preload("res://people/hands/shovel.res"), Item.TRIDENT: preload("res://people/hands/shovel.res"),
 }
 const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.SHOVEL: preload("res://people/hands/left_pole.res"), Item.BLUNDERBUSS: preload("res://people/hands/left_barrel.res"),
 	Item.MUSKET: preload("res://people/hands/left_barrel.res"), Item.HELLMOUTH: preload("res://people/hands/left_barrel.res"),
-	Item.STORM_GUN: preload("res://people/hands/left_barrel.res"),
+	Item.STORM_GUN: preload("res://people/hands/left_barrel.res"), Item.HARPOON_GUN: preload("res://people/hands/left_barrel.res"),
 	Item.PIKE: preload("res://people/hands/left_pole.res"), Item.TRIDENT: preload("res://people/hands/left_pole.res"),
 }
 const ROD_FIST := preload("res://people/hands/left_rod.res")
@@ -372,7 +373,7 @@ func _rest() -> Transform3D:
 		Item.TORCH: return _grip(Vector3(0.34, -0.36, -0.62), Vector3(-0.14, 0.95, -0.27), Vector3(-0.4, -0.1, -0.9))
 		Item.PISTOL, Item.TWIN_PISTOL: return _grip(Vector3(0.19, -0.21, -0.48), Vector3(0.05, 1.0, 0.02), Vector3(-0.07, 0.04, -1.0))
 		Item.PIKE, Item.TRIDENT: return _grip(Vector3(0.25, -0.33, -0.3), Vector3(-0.13, 0.11, -1.0), Vector3.UP)
-		Item.BLUNDERBUSS, Item.MUSKET, Item.HELLMOUTH, Item.STORM_GUN: return _grip(Vector3(0.18, -0.23, -0.34), Vector3(0.05, 1.0, 0.0), Vector3(-0.13, 0.03, -1.0))
+		Item.BLUNDERBUSS, Item.MUSKET, Item.HELLMOUTH, Item.STORM_GUN, Item.HARPOON_GUN: return _grip(Vector3(0.18, -0.23, -0.34), Vector3(0.05, 1.0, 0.0), Vector3(-0.13, 0.03, -1.0))
 		Item.AXE, Item.FORGE_HAMMER: return _grip(Vector3(0.28, -0.29, -0.52), Vector3(-0.2, 0.88, -0.44), Vector3(-0.35, -0.4, -0.85))
 	return _grip(Vector3(0.28, -0.27, -0.54), Vector3(-0.26, 0.85, -0.46), Vector3(-0.35, -0.45, -0.85))
 

@@ -28,6 +28,7 @@ func _initialize() -> void:
 		"cave": _cave, "boom": _boom, "flames": _flames, "clang": _clang, "chains": _chains, "shatter": _shatter, "crumble": _crumble,
 		"grind": _grind, "spikes": _spikes, "step_stone": _step_stone, "ghost": _ghost, "chime": _chime, "power": _power,
 		"gull": _gull, "parrot": _parrot, "cluck": _cluck, "whale": _whale,
+		"bubbles": _bubbles, "boing": _boing, "zap": _zap, "snap": _snap, "conch": _conch, "roar": _roar,
 	}
 	var only := OS.get_cmdline_user_args()
 	for title in recipes:
@@ -932,3 +933,80 @@ func _save(title: String, sound: PackedFloat32Array) -> void:
 		@warning_ignore("integer_division")
 		for number: int in [0, 0, 1000000000 / RATE, 60, 0, 0, 0, 1, 0, 0, 0, 0, sound.size() - 1, 0, 0]:
 			file.store_32(number)
+
+
+# --- The bottom of the sea --------------------------------------------------------------
+
+func _bubbles() -> PackedFloat32Array:
+	var rise := _silence(1.3)
+	for i in 34:
+		var from := _random.randf_range(180.0, 620.0)
+		_mix(rise, _fade(_glide(from, from * 2.1, 0.11), 0.01, 0.03), 0.95 * _random.randf() ** 1.4, _random.randf_range(0.15, 1.0))
+	return rise
+
+
+## Landing on a jellyfish.
+func _boing() -> PackedFloat32Array:
+	var jelly := _silence(0.9)
+	_mix(jelly, _fade(_glide(95.0, 60.0, 0.2), 0.004, 0.06), 0.0, 1.2)
+	var phase := 0.0
+	var wobble := _silence(0.8)
+	for i in wobble.size():
+		var t := float(i) / RATE
+		phase += TAU * (130.0 + 330.0 * smoothstep(0.0, 0.5, t) + 26.0 * sin(t * 62.0) * exp(-t * 3.0)) / RATE
+		wobble[i] = (sin(phase) + 0.3 * sin(phase * 2.0)) * smoothstep(0.0, 0.02, t) * exp(-t * 6.0)
+	_mix(jelly, wobble, 0.03, 0.9)
+	return jelly
+
+
+## A sting.
+func _zap() -> PackedFloat32Array:
+	var sting := _silence(0.6)
+	for i in sting.size():
+		var t := float(i) / RATE
+		var buzz := fposmod(t * 118.0, 1.0) * 2.0 - 1.0
+		sting[i] = buzz * 0.35 * exp(-t * 8.0) * (0.6 + 0.4 * signf(sin(t * 160.0)))
+	for i in 26:
+		_mix(sting, _fade(_even(_thin(_hiss(0.03), 2200.0)), 0.0005, 0.006), 0.4 * _random.randf() ** 1.5, _random.randf_range(0.3, 1.0))
+	return _squash(sting, 0.9)
+
+
+## A clam that's shut.
+func _snap() -> PackedFloat32Array:
+	var shell := _knock([150.0, 420.0, 940.0, 1630.0], [0.2, 0.12, 0.07, 0.04], 0.5)
+	_mix(shell, _fade(_even(_muffle(_hiss(0.1), 5200.0)), 0.0006, 0.012), 0.0, 0.8)
+	_mix(shell, _fade(_glide(300.0, 620.0, 0.14), 0.02, 0.04), 0.1, 0.25)
+	return _squash(shell, 1.1)
+
+
+## Somebody blowing into a big shell.
+func _conch() -> PackedFloat32Array:
+	var shell := _silence(1.9)
+	var breath := _even(_muffle(_thin(_hiss(1.9), 300.0), 900.0))
+	var phase := 0.0
+	for i in shell.size():
+		var t := float(i) / RATE
+		var push := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.7, 1.8, t))
+		phase += TAU * 262.0 * (1.0 - 0.05 * exp(-t * 16.0) + 0.003 * sin(t * 33.0)) / RATE
+		shell[i] = (sin(phase) + 0.42 * push * sin(phase * 2.0) + 0.22 * push * push * sin(phase * 3.0) + 0.1 * push * push * sin(phase * 4.0)) * push + breath[i] * 0.1 * push
+	return shell
+
+
+## Something very big that doesn't want you here.
+func _roar() -> PackedFloat32Array:
+	const SECONDS := 2.6
+	var throat := _silence(SECONDS)
+	var phase := 0.0
+	var wander := 0.0
+	for i in throat.size():
+		var t := float(i) / RATE
+		if i % 60 == 0:
+			wander = lerpf(wander, _random.randf_range(-1.0, 1.0), 0.5)
+		phase = fposmod(phase + (62.0 - 20.0 * smoothstep(0.4, 2.4, t) + 9.0 * wander) / RATE, 1.0)
+		throat[i] = (phase * 2.0 - 1.0) * (0.7 + 0.3 * sin(t * 140.0 + wander * 2.0)) * smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(1.5, 2.5, t))
+	var roar := _silence(SECONDS)
+	_mix(roar, _even(_muffle(_muffle(throat.duplicate(), 420.0), 700.0)), 0.0, 1.0)
+	_mix(roar, _fade(_even(_thin(_muffle(throat, 1900.0), 600.0)), 0.2, 1.2), 0.0, 0.25)
+	_mix(roar, _fade(_even(_muffle(_hiss(SECONDS), 800.0)), 0.3, 0.9), 0.0, 0.22)
+	_mix(roar, _bubbles(), 0.9, 0.3)
+	return _squash(roar, 1.1)

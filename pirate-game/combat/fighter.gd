@@ -164,7 +164,10 @@ func _shoot() -> void:
 	shot.emit(gear)
 	var eye := _player.camera.global_position
 	var look := _player.look_direction()
-	Burst.smoke(self, hands.muzzle(), look, 0.24 if gear.balls > 1 else 0.16)
+	if gear.item == Outfit.Item.HARPOON_GUN:
+		Harpoon.shoot(self, hands.muzzle(), look)
+	else:
+		Burst.smoke(self, hands.muzzle(), look, 0.24 if gear.balls > 1 else 0.16)
 	for i in gear.balls:
 		var off := Vector2.from_angle(randf() * TAU) * deg_to_rad(gear.spread) * sqrt(randf())
 		_fly(eye, (look + _player.camera.global_basis * Vector3(off.x, off.y, 0.0)).normalized())

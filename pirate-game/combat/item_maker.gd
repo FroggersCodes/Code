@@ -20,6 +20,7 @@ const LEFT_HAND: Dictionary[Item, Vector3] = {
 	Item.MUSKET: Vector3(0.0, 0.062, -0.34),
 	Item.HELLMOUTH: Vector3(0.0, 0.062, -0.3),
 	Item.STORM_GUN: Vector3(0.0, 0.062, -0.3),
+	Item.HARPOON_GUN: Vector3(0.0, 0.062, -0.3),
 	Item.PIKE: Vector3(0.0, 0.5, 0.0),
 	Item.TRIDENT: Vector3(0.0, 0.5, 0.0),
 }
@@ -35,6 +36,7 @@ const MUZZLES: Dictionary[Item, Vector3] = {
 	Item.MUSKET: Vector3(0.0, 0.092, -1.02),
 	Item.HELLMOUTH: Vector3(0.0, 0.085, -0.62),
 	Item.STORM_GUN: Vector3(0.0, 0.088, -0.7),
+	Item.HARPOON_GUN: Vector3(0.0, 0.1, -0.78),
 }
 ## Where a blade's edge starts and ends, for the streak it leaves in the air.
 const BLADES: Dictionary[Item, Vector2] = {
@@ -74,6 +76,8 @@ static func draw(model: MeshMaker, item: Item) -> void:
 		Item.TIDECUTTER: Forged.tidecutter(model)
 		Item.TRIDENT: Forged.trident(model)
 		Item.STORM_GUN: Forged.storm_gun(model)
+		Item.HARPOON_GUN: Forged.harpoon_gun(model)
+		Item.URCHIN: urchin(model, Vector3(0.0, 0.03, -0.07))
 
 
 # --- Tools ----------------------------------------------------------------------------
@@ -276,6 +280,24 @@ static func bomb(model: MeshMaker, middle: Vector3, size := 1.0) -> void:
 	model.tube(PackedVector3Array([middle + Vector3(0.0, 0.12, 0.0) * size, middle + Vector3(0.01, 0.16, 0.0) * size, middle + Vector3(0.035, 0.19, 0.0) * size]), PackedFloat32Array([0.008, 0.008, 0.007]), 6)
 	model.glow = 1.0
 	model.use(Surface.PLAIN, Color("ffd27a")).ball(middle + Vector3(0.037, 0.195, 0.0) * size, Vector3.ONE * 0.03 * size, 6)
+	model.glow = 0.0
+
+
+## A sea urchin that somebody has stuffed with something nasty. It works just like a bomb.
+static func urchin(model: MeshMaker, middle: Vector3, size := 1.0) -> void:
+	model.use(Surface.HORN, Color("3a1f3f")).ball(middle, Vector3(0.17, 0.145, 0.17) * size, 14)
+	for i in 64: # spread evenly over a ball
+		var up := 1.0 - (i + 0.5) / 32.0
+		var turn := i * 2.39996
+		var out := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
+		model.use(Surface.HORN, Color("4d2a58").lightened(0.1 * (i % 3)))
+		model.spar(middle + out * 0.06 * size, middle + out * (0.155 + 0.03 * (i % 3)) * size, 0.0075 * size, 0.001, 4)
+	model.glow = 0.8
+	model.use(Surface.PLAIN, Color("ff7ad0"))
+	for i in 10:
+		var up := 1.0 - (i + 0.5) / 5.0
+		var out := Vector3(cos(i * 2.4) * sqrt(1.0 - up * up), up, sin(i * 2.4) * sqrt(1.0 - up * up))
+		model.ball(middle + out * Vector3(0.083, 0.071, 0.083) * size, Vector3.ONE * 0.02 * size, 5)
 	model.glow = 0.0
 
 

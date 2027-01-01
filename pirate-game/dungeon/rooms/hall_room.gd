@@ -7,6 +7,7 @@ enum Goal { WAVES, TOTEMS, CHAMPION }
 const AT_ONCE := 4 # skeletons that can be up while the totems stand
 const MORE_AT_ONCE := 3 # for every friend who's in here with you
 const NAMES: Array[String] = ["Old Grist", "Bonesaw Meg", "The Drowned Smith", "Red Tobias", "The Quartermaster", "Mother Marrow", "Iron Pell", "Nine-Finger Knox"]
+const SEA_NAMES: Array[String] = ["Captain Brack", "The Pearl Widow", "Salt Annie", "Barnacle Joss", "The Queen's Diver", "Old Undertow", "Sister Kelp", "The Tide Reeve"]
 
 var goal := Goal.WAVES
 
@@ -32,7 +33,8 @@ func choose(what: Goal) -> void:
 		Goal.TOTEMS:
 			_waves.append(dungeon.crew.pick(9, plan.depth * 0.85, random)) # they come up in this order
 		Goal.CHAMPION:
-			_invent_champion(NAMES[random.randi() % NAMES.size()], lerpf(0.65, 1.2, plan.depth))
+			var names := SEA_NAMES if plan.is_sea() else NAMES
+			_invent_champion(names[random.randi() % names.size()], lerpf(0.65, 1.2, plan.depth))
 	for wave in _waves:
 		cast.append_array(wave)
 
@@ -80,7 +82,7 @@ func _begin() -> void:
 	made_noise.emit("toll", ears(), 1.0)
 	match goal:
 		Goal.WAVES:
-			say("They're coming up through the floor!", Hud.BAD)
+			say("They're coming up out of the sand!" if plan.is_sea() else "They're coming up through the floor!", Hud.BAD)
 			_break = 1.2
 		Goal.TOTEMS:
 			say("Smash the three singing shells, or they'll never stop coming!" if plan.is_sea() else "Smash the three totems, or they'll never stop coming!", Hud.BAD, 4.5)

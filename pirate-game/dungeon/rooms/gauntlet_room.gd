@@ -11,7 +11,7 @@ const TIPS := {Kind.FIRE: "their eyes light up before they breathe", Kind.ANCHOR
 
 var traps: Array[Trap] = []
 
-var _kinds: Array[Kind] = []
+var _kinds: Array[int] = []
 var _places: Array[Dictionary] = []
 
 
@@ -23,10 +23,7 @@ func _design() -> void:
 		_kinds[i] = _kinds[other]
 		_kinds[other] = swap
 	_kinds.pop_back()
-	FireTrap.draft()
-	AnchorTrap.draft()
-	CrusherTrap.draft()
-	SpikeTrap.draft()
+	_draft_traps()
 	var start := absf(plan.doors[0].at.y) - RoomPlan.DOOR_CLEAR - 1.1
 	var room_for_all := start * 2.0
 	var long := (room_for_all - CALM * (_kinds.size() - 1.0)) / _kinds.size()
@@ -38,8 +35,15 @@ func _design() -> void:
 	Strongbox.draft(1)
 
 
+func _draft_traps() -> void:
+	FireTrap.draft()
+	AnchorTrap.draft()
+	CrusherTrap.draft()
+	SpikeTrap.draft()
+
+
 ## Puts as many of one kind as there's room for along a stretch of the corridor.
-func _lay(kind: Kind, from: float, long: float) -> void:
+func _lay(kind: int, from: float, long: float) -> void:
 	var gap: float = {Kind.FIRE: 2.5, Kind.ANCHORS: 2.7, Kind.CRUSHERS: 2.7, Kind.SPIKES: 2.15}[kind]
 	var count := maxi(floori(long / gap), 2)
 	var space := long / count
@@ -52,12 +56,7 @@ func _lay(kind: Kind, from: float, long: float) -> void:
 
 func _fill() -> void:
 	for place in _places:
-		var trap: Trap
-		match place.kind:
-			Kind.FIRE: trap = FireTrap.new()
-			Kind.ANCHORS: trap = AnchorTrap.new()
-			Kind.CRUSHERS: trap = CrusherTrap.new()
-			Kind.SPIKES: trap = SpikeTrap.new()
+		var trap := _make_trap(place)
 		trap.beat = place.beat
 		trap.hurry = lerpf(0.92, 1.14, plan.depth)
 		trap.position = Vector3(0.0, 0.0, place.z)
@@ -66,8 +65,20 @@ func _fill() -> void:
 		add_child(trap)
 
 
+func _make_trap(place: Dictionary) -> Trap:
+	match place.kind:
+		Kind.FIRE: return FireTrap.new()
+		Kind.ANCHORS: return AnchorTrap.new()
+		Kind.CRUSHERS: return CrusherTrap.new()
+	return SpikeTrap.new()
+
+
+func _tip(kind: int) -> String:
+	return TIPS[kind]
+
+
 func meet() -> void:
-	dungeon.explain("Watch for a while before you walk: %s." % TIPS[_kinds[0]], 9.0)
+	dungeon.explain("Watch for a while before you walk: %s." % _tip(_kinds[0]), 9.0)
 
 
 func update(delta: float) -> void:

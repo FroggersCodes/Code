@@ -24,16 +24,14 @@ var _has_played := false
 
 func _design() -> void:
 	super()
-	Kit.draft(&"bell", Props.bell)
 	Kit.draft(&"bell_band", _draw_band)
+	_draft_bells()
 	var door := plan.doors[0].at.normalized()
 	for turn: float in [60.0, 120.0, 240.0, 300.0]:
 		var spot := door.rotated(deg_to_rad(turn)) * RING
 		_spots.append(spot)
 		take(spot, 1.0)
-		model.place = _frame_at(spot)
-		Props.bell_frame(model)
-		add_box(_frame_at(spot).translated_local(Vector3.UP * 1.15), Vector3(1.6, 2.3, 0.6))
+		_draw_stand(spot)
 	model.place = Transform3D(Basis(Vector3.UP, plan.doors[0].at.angle_to(Vector2.DOWN)), on_floor(Vector2.ZERO))
 	Props.pedestal(model)
 	model.place = Transform3D.IDENTITY
@@ -49,6 +47,41 @@ func _design() -> void:
 	_keep_room_for_the_prize()
 
 
+func _draft_bells() -> void:
+	Kit.draft(&"bell", Props.bell)
+
+
+func _draw_stand(spot: Vector2) -> void:
+	model.place = _frame_at(spot)
+	Props.bell_frame(model)
+	add_box(_frame_at(spot).translated_local(Vector3.UP * 1.15), Vector3(1.6, 2.3, 0.6))
+
+
+func _hang_bell(which: int) -> Node3D:
+	var bell := Node3D.new()
+	bell.transform = _frame_at(_spots[which]).translated_local(Vector3(0.0, 2.08, 0.0))
+	var part := Kit.part(&"bell", Props.bell)
+	part.scale = Vector3.ONE * lerpf(1.5, 1.15, which / 3.0) # deeper ones are bigger
+	bell.add_child(part)
+	return bell
+
+
+## The part of it that lights up.
+func _make_band(which: int, bell: Node3D) -> MeshInstance3D:
+	var band := Props.glowing(Kit.mesh(&"bell_band", _draw_band), Color(COLORS[which], 0.35))
+	bell.get_child(0).add_child(band)
+	return band
+
+
+## What the prompts say, and what you're told when you come in.
+func _words() -> Array[String]:
+	return ["Ring the bell", "Listen to the tune", "The bells will play you a tune. Ring them in the same order."]
+
+
+func _sound(which: int) -> void:
+	made_noise.emit("chime", _bells[which].global_position, NOTES[which])
+
+
 func _frame_at(spot: Vector2) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-spot.x, -spot.y)), on_floor(spot))
 
@@ -62,13 +95,8 @@ static func _draw_band(part: MeshMaker) -> void:
 func _fill() -> void:
 	super()
 	for i in 4:
-		var bell := Node3D.new()
-		bell.transform = _frame_at(_spots[i]).translated_local(Vector3(0.0, 2.08, 0.0))
-		var part := Kit.part(&"bell", Props.bell)
-		part.scale = Vector3.ONE * lerpf(1.5, 1.15, i / 3.0) # deeper ones are bigger
-		bell.add_child(part)
-		var band := Props.glowing(Kit.mesh(&"bell_band", _draw_band), Color(COLORS[i], 0.35))
-		part.add_child(band)
+		var bell := _hang_bell(i)
+		var band := _make_band(i, bell)
 		add_child(bell)
 		var light := OmniLight3D.new()
 		light.light_color = COLORS[i]
@@ -79,15 +107,15 @@ func _fill() -> void:
 		_bells.append(bell)
 		_bands.append(band)
 		_glows.append(light)
-		add_child(Spot.make("Ring the bell", on_floor(_spots[i], 1.3), _try_to_ring.bind(i), 2.6))
+		add_child(Spot.make(_words()[0], on_floor(_spots[i], 1.3), _try_to_ring.bind(i), 2.6))
 	var horn := Props.glowing(Kit.mesh(&"bell_band", _draw_band), Color("fff2d0"))
 	horn.position = on_floor(Vector2.ZERO, 1.85)
 	add_child(horn)
-	add_child(Spot.make("Listen to the tune", on_floor(Vector2.ZERO, 1.2), func() -> void: tell(&"listen"), 2.0))
+	add_child(Spot.make(_words()[1], on_floor(Vector2.ZERO, 1.2), func() -> void: tell(&"listen"), 2.0))
 
 
 func meet() -> void:
-	dungeon.explain("The bells will play you a tune. Ring them in the same order.")
+	dungeon.explain(_words()[2])
 	if not _has_played:
 		tell(&"listen")
 
@@ -134,7 +162,7 @@ func catch_up(sum: int) -> void:
 
 func _ring(which: int) -> void:
 	_rung[which] = 0.0
-	made_noise.emit("chime", _bells[which].global_position, NOTES[which])
+	_sound(which)
 
 
 func _check_tune(which: int) -> void:

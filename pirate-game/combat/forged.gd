@@ -219,6 +219,41 @@ static func _prong(model: MeshMaker, foot: Vector3, high: float) -> void:
 	model.place = before
 
 
+## The bow's whalebone, the line's spun from kelp, and the light on its nose is off the thing that used to live down there.
+static func harpoon_gun(model: MeshMaker) -> void:
+	model.use(Surface.WOOD, Color("3b4540"))
+	_long_stock(model, -0.46)
+	model.use(Surface.IRON, DEEP.lightened(0.08))
+	model.box(Vector3(0.0, 0.078, -0.28), Vector3(0.03, 0.02, 0.42), 0.005) # the groove it lies in
+	model.box(Vector3(0.0, 0.078, -0.46), Vector3(0.05, 0.04, 0.05), 0.008)
+	for side: float in [-1.0, 1.0]: # the bow, pulled back
+		var limb := PackedVector3Array([Vector3(0.0, 0.082, -0.47), Vector3(side * 0.1, 0.084, -0.475), Vector3(side * 0.19, 0.086, -0.44), Vector3(side * 0.25, 0.088, -0.36)])
+		model.use(Surface.BONE, Color("d6cfb8")).tube(limb, PackedFloat32Array([0.0165, 0.0145, 0.011, 0.006]), 8)
+		model.use(Surface.ROPE, Color("8a8a5e")).spar(limb[3], Vector3(0.0, 0.1, -0.13), 0.0032, 0.0032, 5)
+		model.use(Surface.POLISHED, BRASS).ball(limb[3], Vector3.ONE * 0.017, 7)
+		_coral(model, Vector3(side * 0.02, 0.066, -0.4), Vector3(side * 0.026, 0.06, -0.2), 0.0075, 5)
+	harpoon(model, Vector3(0.0, 0.1, -0.78))
+	model.use(Surface.ROPE, Color("7d7d52")) # a coil of line under the barrel
+	for i in 6:
+		model.spar(Vector3(0.0, 0.016, -0.2 - i * 0.011), Vector3(0.0, 0.016, -0.209 - i * 0.011), 0.033, 0.033, 12)
+	model.tube(PackedVector3Array([Vector3(0.0, 0.045, -0.26), Vector3(0.03, 0.07, -0.33), Vector3(0.012, 0.1, -0.4)]), PackedFloat32Array([0.0035, 0.0035, 0.0035]), 5)
+	model.use(Surface.LEATHER, Color("35463c"))
+	model.tube(PackedVector3Array([Vector3(0.0, 0.1, -0.44), Vector3(0.0, 0.16, -0.5), Vector3(0.0, 0.185, -0.57), Vector3(0.0, 0.165, -0.63)]), PackedFloat32Array([0.006, 0.0045, 0.0035, 0.003]), 6)
+	model.glow = 0.75
+	model.use(Surface.PLAIN, TIDE).ball(Vector3(0.0, 0.155, -0.64), Vector3.ONE * 0.03, 9)
+	model.glow = 0.0
+	ItemMaker._trigger(model, -0.012, 1.0)
+
+
+## Its point is at `tip` and it faces -Z.
+static func harpoon(model: MeshMaker, tip: Vector3, long := 0.66) -> void:
+	model.use(Surface.POLISHED, SILVER.darkened(0.2)).spar(tip + Vector3(0.0, 0.0, long), tip + Vector3(0.0, 0.0, 0.08), 0.0062, 0.0062, 7)
+	model.spar(tip + Vector3(0.0, 0.0, 0.1), tip, 0.0135, 0.0006, 6)
+	for i in 3: # barbs
+		var out := Vector3(cos(TAU * i / 3.0 + PI * 0.5), sin(TAU * i / 3.0 + PI * 0.5), 0.0)
+		model.spar(tip + Vector3(0.0, 0.0, 0.05) + out * 0.006, tip + Vector3(0.0, 0.0, 0.115) + out * 0.032, 0.005, 0.0008, 5)
+
+
 ## Half of it's from a volcano and half of it's from the sea, and they don't get on.
 static func storm_gun(model: MeshMaker) -> void:
 	model.use(Surface.WOOD, Color("25302f"))

@@ -278,6 +278,10 @@ func _connect_sounds() -> void:
 	fighter.changed.connect(func() -> void: sounds.play("equip"))
 	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
 	fighter.shot.connect(func(gun: Gear) -> void:
+		if gun.item == Outfit.Item.HARPOON_GUN:
+			sounds.play("thud", 1.2, 1.5)
+			sounds.play("swing", 1.2, 1.7)
+			return
 		sounds.play("blast" if gun.balls > 1 else "pistol", 1.0, clampf(1.25 - gun.damage * 0.0055, 0.7, 1.0) if gun.balls == 1 else 1.0)
 		if gun.jumps > 0:
 			sounds.play("clash", 0.8, 1.9))

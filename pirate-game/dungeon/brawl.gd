@@ -4,6 +4,7 @@ extends Skirmish
 ## skeletons stick to whoever's in there with them.
 
 const EARTH := Color("5d5148")
+const SAND := Color("b9ad8c")
 
 var dungeon: Dungeon
 
@@ -15,6 +16,20 @@ func lay(where: Vector3, ground: Footing, radius: float, seconds: float, to_you:
 		if is_vent: # you can see it coming
 			blast.add_child(SeaLife.bubbles(14, 2.2, radius * 0.5))
 	return blast
+
+
+func _is_in_the_sea() -> bool:
+	return dungeon.is_sea()
+
+
+## A harpoon doesn't bang. You see the bubbles it leaves.
+func _show_shot(from: Vector3, way: Vector3) -> void:
+	if not dungeon.is_sea():
+		super(from, way)
+		return
+	made_noise.emit("thud", from, 1.5)
+	made_noise.emit("swing", from, 1.5)
+	Harpoon.shoot(self, from, way)
 
 
 func act(delta: float) -> void:
@@ -53,6 +68,10 @@ func _break_ground(guardian: Guardian) -> void:
 	if guardian.health < guardian.most_health * 0.9: # it was in pieces a moment ago
 		made_noise.emit("rattle", guardian.position + Vector3.UP * 0.5, 0.7)
 		Burst.glitter(self, guardian.position + Vector3.UP * 0.4, Color("5dffb0"), 0.9)
+	elif dungeon.is_sea():
+		Burst.dust(self, guardian.position + Vector3.UP * 0.2, SAND, 0.9)
+		Burst.bubbles(self, guardian.position, Vector3.UP, 1.0)
+		made_noise.emit("dig", guardian.position, 0.5)
 	else:
 		Burst.clods(self, guardian.position, EARTH)
 		made_noise.emit("dig", guardian.position, 0.65)

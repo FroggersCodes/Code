@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Brand" format=3]
+
+[ext_resource type="Script" path="res://dungeon/brand.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Manta's Wings"
+note = "You run faster, and every jump carries you further"
+color = Color(0.36, 0.62, 0.86, 1)
+changes = Dictionary[StringName, float]({
+&"speed": 1.15,
+&"spring": 1.24
+})

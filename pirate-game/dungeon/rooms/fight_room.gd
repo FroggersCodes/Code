@@ -10,6 +10,8 @@ const WAITS := 4.0 # seconds for friends who are on their way in
 const PAUSE := 2.6 # seconds between waves
 const MORE := 0.5 # how much bigger a wave gets for every friend who's in it with you
 const CHAMPION := preload("res://combat/foes/champion.tres")
+const SEA_CHAMPION := preload("res://combat/foes/sea_champion.tres")
+const SEA_WEAPONS: Array[Outfit.Item] = [Outfit.Item.TRIDENT, Outfit.Item.TIDECUTTER, Outfit.Item.PIKE, Outfit.Item.AXE]
 const WEAPONS: Array[Outfit.Item] = [Outfit.Item.AXE, Outfit.Item.CUTLASS, Outfit.Item.BONE_CLUB, Outfit.Item.FORGE_HAMMER]
 
 var stage := Stage.QUIET
@@ -130,9 +132,12 @@ func on_told(what: StringName, value: int) -> void:
 
 ## Thinks up somebody with a name.
 func _invent_champion(title: String, toughness: float) -> void:
-	_champion = CHAMPION.duplicate()
+	var weapons := SEA_WEAPONS if plan.is_sea() else WEAPONS
+	_champion = (SEA_CHAMPION if plan.is_sea() else CHAMPION).duplicate()
 	_champion.title = title
-	_champion.weapons = [WEAPONS[random.randi() % WEAPONS.size()]]
+	_champion.weapons = [weapons[random.randi() % weapons.size()]]
+	if plan.is_sea() and _champion.weapons[0] not in ItemMaker.POLES:
+		_champion.reach = CHAMPION.reach
 	_champion.health *= toughness * dungeon.omen.health
 	_champion.quakes = _champion.weapons[0] == Outfit.Item.FORGE_HAMMER or random.randf() < 0.4
 	_champion.is_boss = true

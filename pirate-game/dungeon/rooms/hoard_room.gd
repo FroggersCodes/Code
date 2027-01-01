@@ -8,6 +8,12 @@ const WEAPONS: Dictionary[RoomShapes.Boss, Gear] = {
 	RoomShapes.Boss.CAPTAIN: preload("res://combat/gear/cinder_cutlass.tres"),
 }
 
+## And in the sea: the king's own trident, something that was stuck in the kraken, and the fish's light.
+const SEA_WEAPONS: Dictionary[RoomShapes.Boss, Gear] = {
+	RoomShapes.Boss.FORGEMASTER: preload("res://combat/gear/trident.tres"),
+	RoomShapes.Boss.TWINS: preload("res://combat/gear/tidecutter.tres"),
+}
+
 var weapon: Gear
 var relic: Stuff # instead of a weapon
 
@@ -31,9 +37,9 @@ func _design() -> void:
 		Kit.draft(&"bell_lift", DrownedProps.bell_lift)
 	for room in dungeon.plan.rooms:
 		if room.kind == RoomPlan.Kind.ARENA:
-			weapon = WEAPONS.get(room.variant as RoomShapes.Boss)
+			weapon = (SEA_WEAPONS if plan.is_sea() else WEAPONS).get(room.variant as RoomShapes.Boss)
 			if not weapon:
-				relic = Smithing.TWIN_LOCK
+				relic = Smithing.DEEP_LIGHT if plan.is_sea() else Smithing.TWIN_LOCK
 	Kit.draft(_prize_title(), _draw_prize)
 	var door := plan.doors[0]
 	var ahead := -door.way
@@ -82,13 +88,13 @@ func _fill() -> void:
 	part.scale = Vector3.ONE * (1.15 if weapon else 1.6)
 	_shown.add_child(part)
 	var light := OmniLight3D.new()
-	light.light_color = Color("ffb35a")
+	light.light_color = Color("8fe8d8") if plan.is_sea() else Color("ffb35a")
 	light.omni_range = 5.0
 	light.light_energy = 2.0
 	light.position = Vector3(0.0, 0.5, 0.8)
 	_shown.add_child(light)
 	add_child(_shown)
-	var title := weapon.title if weapon else "what's left of the Twins' pistol"
+	var title := weapon.title if weapon else "its light" if plan.is_sea() else "what's left of the Twins' pistol"
 	_take_spot = Spot.make(("Take %s" if "'s " in title or relic else "Take the %s") % title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
 	add_child(_take_spot)
 	var lift := Node3D.new()
@@ -137,7 +143,7 @@ func _take() -> void:
 	made_noise.emit("power", _shown.global_position, 1.1)
 	if relic:
 		dungeon.find_stuff({relic: 1} as Dictionary[Stuff, int])
-		dungeon.say("The Twins' lock. A smith's anvil could turn this back into a pistol.", Hud.GOLD, 6.0)
+		dungeon.say("It's still shining. On a smith's anvil, this could be the front end of something." if plan.is_sea() else "The Twins' lock. A smith's anvil could turn this back into a pistol.", Hud.GOLD, 6.0)
 	elif weapon in dungeon.fighter.owned():
 		dungeon.find_stuff({dungeon.delve.steel: 2, dungeon.delve.heart: 1} as Dictionary[Stuff, int])
 		dungeon.say("You've got one of those, so you break this one up. +2 %s, 1 %s" % [dungeon.delve.steel.title.to_lower(), dungeon.delve.heart.title.to_lower()], Hud.GOLD, 5.0)

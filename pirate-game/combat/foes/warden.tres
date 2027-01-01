@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Warden of the court"
+rank = 8
+weapons = Array[int]([19])
+size = 1.06
+health = 116.0
+damage = 18.0
+speed = 4.3
+reach = 3.5
+wind_up = 0.72
+rest = 0.95
+combo = 2
+poise = 30.0
+parry = 0.2

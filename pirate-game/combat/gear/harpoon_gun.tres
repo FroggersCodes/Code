@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/harpoon_gun.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Lantern Harpoon"
+note = "Hits like an anchor, and doesn't make a sound"
+item = 21
+icon = ExtResource("2")
+damage = 96.0
+knock = 3.4
+balls = 1
+spread = 0.15
+reload = 2.1
+is_secret = true

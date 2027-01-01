@@ -19,8 +19,8 @@ const LOOKS := {Kind.SAILOR: 14, Kind.SKELETON: 7, Kind.CAPTAIN: 14} # how many 
 @export var kind := Kind.VILLAGER
 @export var look_seed := 1
 @export var pose := Pose.STAND
-## Only for skeletons: 1 is a deckhand, 5 is a captain, and 6 has been in a fire.
-@export_range(1, 6) var rank := 1
+## Only for skeletons: 1 is a deckhand, 5 is a captain, 6 has been in a fire, and 7 to 10 have been in the sea.
+@export_range(1, 10) var rank := 1
 @export var holding := Item.NONE:
 	set(value):
 		_is_dressed = _is_dressed and value == holding
@@ -213,9 +213,9 @@ func _animate(delta: float) -> void:
 		Pose.RISE: FightMoves.rise(figure, progress, _time)
 		Pose.GUARD:
 			_stride = fposmod(_stride + delta * pace * 3.4, TAU)
-			FightMoves.guard(figure, _stride, way, pace, _time)
+			FightMoves.guard(figure, _stride, way, pace, _time, holding in ItemMaker.POLES)
 		Pose.SWING:
-			FightMoves.swing(figure, which_swing, progress)
+			FightMoves.swing(figure, which_swing + (FightMoves.THRUST if holding in ItemMaker.POLES and which_swing != FightMoves.SLAM else 0), progress)
 			quickness = 40.0
 		Pose.AIM: FightMoves.aim(figure, aim_up, kick)
 		Pose.RELOAD: FightMoves.load_gun(figure, _time)

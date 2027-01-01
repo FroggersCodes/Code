@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Stinger"
+rank = 9
+weapons = Array[int]([10, 9])
+health = 52.0
+damage = 12.0
+speed = 4.1
+reach = 2.3
+wind_up = 0.72
+rest = 1.0
+bursts = true

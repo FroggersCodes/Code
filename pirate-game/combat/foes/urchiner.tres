@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Foe" format=3]
+
+[ext_resource type="Script" path="res://combat/foe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Urchin thrower"
+rank = 7
+weapons = Array[int]([22])
+health = 42.0
+damage = 24.0
+speed = 3.8
+reach = 2.0
+wind_up = 0.8
+rest = 2.2
+throws = true

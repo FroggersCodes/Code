@@ -6,8 +6,9 @@ class_name SkeletonMaker
 const Joint := Figure.Joint
 const SKULL := 0.206
 const SKULL_MIDDLE := Vector3(0.0, 1.642, -0.004)
-const EYES: Array[Color] = [Color("5dffb0"), Color("a8ff5a"), Color("ffd34d"), Color("ff9038"), Color("ff3a24"), Color("ffc04a")]
-const BURNT := 6 # the rank of the ones that have been in a fire
+const EYES: Array[Color] = [Color("5dffb0"), Color("a8ff5a"), Color("ffd34d"), Color("ff9038"), Color("ff3a24"), Color("ffc04a"),
+		Color("54e6d8"), Color("8fd0ff"), Color("f3a6ff"), Color("b8fff2")]
+const BURNT := 6 # the rank of the ones that have been in a fire. From 7 up they've been in the sea, and CoralBones dresses them.
 const RAGS: Array[Color] = [Color("5a3034"), Color("35424f"), Color("4b4a35"), Color("57483a")]
 
 
@@ -17,6 +18,8 @@ static func draw(model: MeshMaker, look_seed: int, rank := 1, holding := Outfit.
 	var bone := Bones.BONE.lerp(Bones.OLD_BONE, random.randf_range(0.0, 0.9)).darkened(random.randf_range(0.0, 0.08))
 	if rank == BURNT:
 		bone = Color("6b5a50").darkened(random.randf_range(0.0, 0.2))
+	elif rank > BURNT:
+		bone = CoralBones.bone(random, rank)
 	_draw_head(model, bone, rank, random)
 	_draw_ribs(model, bone, random)
 	_draw_pelvis(model, bone)
@@ -25,9 +28,12 @@ static func draw(model: MeshMaker, look_seed: int, rank := 1, holding := Outfit.
 	for side: float in [-1.0, 1.0]:
 		_draw_arm(model, bone, side, holding != Outfit.Item.NONE and side > 0.0)
 		_draw_leg(model, bone, side)
-	model.grain = BodyMaker.CLOTH_GRAIN
-	_draw_clothes(model, rank, random)
-	model.grain = 1.0
+	if rank > BURNT:
+		CoralBones.dress(model, rank, random)
+	else:
+		model.grain = BodyMaker.CLOTH_GRAIN
+		_draw_clothes(model, rank, random)
+		model.grain = 1.0
 	BodyMaker.hold(model, holding)
 
 
@@ -47,7 +53,9 @@ static func _draw_head(model: MeshMaker, color: Color, rank: int, random: Random
 	model.grain = BodyMaker.CLOTH_GRAIN / BodyMaker.HEAD_SIZE
 	model.place = Transform3D(Basis.from_scale(Vector3.ONE * BodyMaker.HEAD_SIZE), SKULL_MIDDLE + Vector3(0.0, -0.016, 0.004))
 	var cloth: Color = [Color("7a2626"), Color("2f4a58"), Color("4d4a2f"), Color("3a2c40")][random.randi() % 4]
-	if rank >= 3 and rank != BURNT or random.randf() < 0.25:
+	if rank > BURNT:
+		pass # it wears whatever's grown on it
+	elif rank >= 3 and rank != BURNT or random.randf() < 0.25:
 		HeadMaker.draw_hat(model, Outfit.Hat.TRICORN, Color("26221f") if rank < 5 else Color("1a1417"), mini(rank, 5))
 	elif random.randf() < 0.6:
 		HeadMaker.draw_hat(model, Outfit.Hat.BANDANA, cloth)

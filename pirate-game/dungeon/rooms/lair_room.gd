@@ -3,12 +3,14 @@ extends FightRoom
 ## Something big lives in here. You don't have to go in, but look at the size of that chest.
 
 const NAMES: Array[String] = ["The Keeper", "Old Cinderjaw", "The Lamp Eater", "Gravel Annie"]
+const SEA_NAMES: Array[String] = ["The Warden", "Old Brineback", "The Diver Who Stayed", "Mother Conch"]
 
 
 func set_up(with_plan: RoomPlan, in_dungeon: Dungeon) -> void:
 	super(with_plan, in_dungeon)
 	prize_rank = 4
-	_invent_champion(NAMES[random.randi() % NAMES.size()], 1.3)
+	var names := SEA_NAMES if plan.is_sea() else NAMES
+	_invent_champion(names[random.randi() % names.size()], 1.3)
 
 
 func danger() -> int:
