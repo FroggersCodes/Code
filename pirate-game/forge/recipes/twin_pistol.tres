@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Recipe" format=3]
+
+[ext_resource type="Script" path="res://forge/recipe.gd" id="1"]
+[ext_resource type="Script" path="res://forge/stuff.gd" id="2"]
+[ext_resource type="Resource" path="res://combat/gear/twin_pistol.tres" id="3"]
+[ext_resource type="Resource" path="res://forge/stuffs/brass.tres" id="brass"]
+[ext_resource type="Resource" path="res://forge/stuffs/cinder_steel.tres" id="cinder_steel"]
+[ext_resource type="Resource" path="res://forge/stuffs/twin_lock.tres" id="twin_lock"]
+
+[resource]
+script = ExtResource("1")
+gear = ExtResource("3")
+needs = Dictionary[ExtResource("2"), int]({
+ExtResource("brass"): 2,
+ExtResource("cinder_steel"): 3,
+ExtResource("twin_lock"): 1
+})
+blows = 7

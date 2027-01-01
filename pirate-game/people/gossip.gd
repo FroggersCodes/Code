@@ -28,7 +28,7 @@ const RUMOURS: Array[String] = [
 	"Those old guns on Parrot Key still have cannonballs next to them. Help yourself.",
 	"Take an axe to a tree and you'll never pay for planks again.",
 	"Torn sails? There's always some cloth washed up on a beach somewhere.",
-	"The smith sells pistols now. Good for people who don't like getting close.",
+	"You can't buy a pistol for any money. Somebody has to forge it, and nobody here can.",
 	"Take a torch if you're going out after dark. I tripped over a chicken last night.",
 ]
 const HELLOS: Array[String] = ["Fair winds, captain.", "Nice ship.", "Ahoy!", "Back already?", "Hello there."]

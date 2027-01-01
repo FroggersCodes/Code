@@ -26,6 +26,7 @@ const SLAM_THROUGH := 0.5
 const PERFECT_TIME := 0.28 # raise your guard this close to a blow and it knocks them off balance
 const HEAVY := 1.7 # weapons that shove this hard can't be parried
 const HEADSHOT := 1.8
+const JUMP := 6.0 # metres lightning can jump
 const GRUMBLES: Array[String] = ["Oi! Put that away!", "Watch it!", "Are you mad?", "I'll fetch the guards!", "Mind my hat!"]
 
 ## Everything there is to hold, in the order it goes round the wheel.
@@ -119,6 +120,8 @@ func update(can_dig: bool, delta: float) -> void:
 
 ## Your swing has got to where it hits.
 func _land_swing() -> void:
+	if _player.is_forging:
+		return
 	var eye := _player.camera.global_position
 	var look := _player.look_direction()
 	var has_hit := _hit_skeletons(eye, look)
@@ -199,7 +202,9 @@ func _fly(from: Vector3, way: Vector3) -> void:
 	if hit and hit.collider is Guardian:
 		var guardian: Guardian = hit.collider
 		var is_head: bool = hit.position.y - guardian.global_position.y > 1.42 * guardian.foe.size
-		guardian.hurt(gear.damage * powers.damage * (HEADSHOT if is_head else 1.0), way * gear.knock * 2.6, powers.burns > 0.0)
+		guardian.hurt(gear.damage * powers.damage * (HEADSHOT if is_head else 1.0), way * gear.knock * 2.6, gear.burns or powers.burns > 0.0)
+		if gear.jumps > 0:
+			_jump_on(guardian, hit.position)
 		Burst.chips(self, hit.position, 6)
 		_hud.reticle.mark_hit()
 		cracked.emit(hit.position)
@@ -209,6 +214,27 @@ func _fly(from: Vector3, way: Vector3) -> void:
 			hit.collider.hurt(gear.damage * powers.damage, hit.position)
 	elif way.y < 0.0 and -from.y / way.y < RANGE:
 		Burst.splash(self, from - way * (from.y / way.y), 0.12)
+
+
+## Lightning goes from one to the next one that's close enough, and hurts half as much every time.
+func _jump_on(from: Guardian, where: Vector3) -> void:
+	var shocked: Array[Guardian] = [from]
+	var strength := gear.damage * powers.damage
+	Bolt.strike(self, _player.hands.muzzle(), where)
+	for i in gear.jumps:
+		var next: Guardian = null
+		for guardian: Guardian in get_tree().get_nodes_in_group("guardians"):
+			var away := guardian.global_position.distance_to(shocked[-1].global_position)
+			if guardian.collision_layer != 0 and guardian not in shocked and away < JUMP and (not next or away < next.global_position.distance_to(shocked[-1].global_position)):
+				next = guardian
+		if not next:
+			return
+		strength *= 0.5
+		var chest := next.global_position + Vector3.UP * 1.2
+		Bolt.strike(self, shocked[-1].global_position + Vector3.UP * 1.2, chest)
+		Burst.sparks(self, chest)
+		next.hurt(strength, Vector3.ZERO, false)
+		shocked.append(next)
 
 
 ## The first solid thing in between two points, or nothing. Skeletons are on layer 2.

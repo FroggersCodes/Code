@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Stuff" format=3]
+
+[ext_resource type="Script" path="res://forge/stuff.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/black_coral.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Black coral"
+icon = ExtResource("2")
+look = 6
+found = "in the strongboxes of the drowned palace"
+color = Color(0.329, 0.902, 0.847, 1)

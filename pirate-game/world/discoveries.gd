@@ -167,12 +167,13 @@ func _on_dug_up(treasure: Treasure) -> void:
 		var few := Prize.make(good, -1, small[good])
 		_captain.pocket(few)
 		extras.append("+%s in your satchel" % few.describe())
+	extras.append(empty_out(roundi((prize.gold_min + prize.gold_max) * 0.5)))
 	if prize.gear and prize.gear not in _captain.gear:
 		_captain.gear.append(prize.gear)
 		extras.append("%s! It's on your wheel." % prize.gear.title)
 	_captain.chests += 1
 	if extras:
-		_hud.explain("There was something else in the chest:\n%s" % "\n".join(extras), 5.0 + 1.5 * treasure.scroll.level)
+		_hud.explain("At the bottom of the chest:\n%s" % "\n".join(extras), 5.0 + 1.5 * treasure.scroll.level)
 	found_treasure.emit()
 	changed.emit()
 
@@ -194,10 +195,19 @@ func _on_find_wanted(find: Find) -> void:
 		var chest := Prize.chest(randi_range(find.gold_min, find.gold_max))
 		if not porter.hand_you(chest):
 			return
-		_hud.say("A %s, worth %d gold" % [chest.describe(), chest.worth], Hud.GOLD, 3.0)
+		_hud.say("A %s, worth %d gold\n%s" % [chest.describe(), chest.worth, empty_out(chest.worth)], Hud.GOLD, 4.0)
 	find.vanish()
 	picked_up.emit(find)
 	changed.emit()
+
+
+## Takes what you can forge things with out of a chest that's worth this much. Returns what it was: "+2 iron, 1 brass"
+func empty_out(worth: int) -> String:
+	if _captain.stuff.is_empty():
+		_hud.explain("Iron, brass and hardwood are for forging. Ask a smith what you could make out of them.", 10.0)
+	var found := Smithing.from_chest(worth)
+	_captain.gather(found)
+	return "+%s" % Smithing.describe(found)
 
 
 ## You hit something with an axe. If it was a tree, some of it is yours.

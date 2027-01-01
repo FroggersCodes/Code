@@ -17,7 +17,14 @@ const CURSED := Color("58ffb4")
 const LEFT_HAND: Dictionary[Item, Vector3] = {
 	Item.SHOVEL: Vector3(0.0, 0.52, 0.0),
 	Item.BLUNDERBUSS: Vector3(0.0, 0.062, -0.3),
+	Item.MUSKET: Vector3(0.0, 0.062, -0.34),
+	Item.HELLMOUTH: Vector3(0.0, 0.062, -0.3),
+	Item.STORM_GUN: Vector3(0.0, 0.062, -0.3),
+	Item.PIKE: Vector3(0.0, 0.5, 0.0),
+	Item.TRIDENT: Vector3(0.0, 0.5, 0.0),
 }
+## You push these forwards instead of swinging them.
+const POLES: Array[Item] = [Item.PIKE, Item.TRIDENT]
 ## Where a torch burns.
 const TORCH_TOP := Vector3(0.0, 0.5, 0.0)
 ## The end of the barrel.
@@ -25,12 +32,15 @@ const MUZZLES: Dictionary[Item, Vector3] = {
 	Item.PISTOL: Vector3(0.0, 0.088, -0.36),
 	Item.BLUNDERBUSS: Vector3(0.0, 0.085, -0.6),
 	Item.TWIN_PISTOL: Vector3(0.0, 0.088, -0.36),
+	Item.MUSKET: Vector3(0.0, 0.092, -1.02),
+	Item.HELLMOUTH: Vector3(0.0, 0.085, -0.62),
+	Item.STORM_GUN: Vector3(0.0, 0.088, -0.7),
 }
 ## Where a blade's edge starts and ends, for the streak it leaves in the air.
 const BLADES: Dictionary[Item, Vector2] = {
 	Item.CUTLASS: Vector2(0.25, 0.74), Item.RUSTY_CUTLASS: Vector2(0.25, 0.74), Item.DEAD_MANS_BLADE: Vector2(0.28, 0.9),
 	Item.AXE: Vector2(0.4, 0.56), Item.SHOVEL: Vector2(0.85, 1.2), Item.TORCH: Vector2(0.4, 0.55), Item.BONE_CLUB: Vector2(0.3, 0.52),
-	Item.FORGE_HAMMER: Vector2(0.4, 0.66), Item.CINDER_CUTLASS: Vector2(0.25, 0.74),
+	Item.FORGE_HAMMER: Vector2(0.4, 0.66), Item.CINDER_CUTLASS: Vector2(0.25, 0.74), Item.TIDECUTTER: Vector2(0.25, 0.8),
 }
 
 
@@ -58,6 +68,12 @@ static func draw(model: MeshMaker, item: Item) -> void:
 			for i in 4: # rings of hot iron round the barrel
 				model.spar(Vector3(0.0, 0.088, -0.16 - i * 0.045), Vector3(0.0, 0.088, -0.168 - i * 0.045), 0.0165, 0.0165, 10)
 			model.glow = 0.0
+		Item.MUSKET: Forged.musket(model)
+		Item.PIKE: Forged.pike(model)
+		Item.HELLMOUTH: Forged.hellmouth(model)
+		Item.TIDECUTTER: Forged.tidecutter(model)
+		Item.TRIDENT: Forged.trident(model)
+		Item.STORM_GUN: Forged.storm_gun(model)
 
 
 # --- Tools ----------------------------------------------------------------------------

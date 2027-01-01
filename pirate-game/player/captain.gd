@@ -46,6 +46,7 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 ## What you were carrying, or had left lying about, when you last stopped playing. Your crew goes back for it.
 @export var left_behind: Array[Prize] = []
 @export var supplies: Dictionary[Supply, int] = {}
+@export var stuff: Dictionary[Stuff, int] = {} # for forging
 @export var scrolls: Array[Scroll] = []
 ## These open dungeons. Nobody sells them.
 @export var dungeon_scrolls: Array[DungeonScroll] = []
@@ -261,6 +262,22 @@ func hear_of(delve: Delve) -> void:
 func buy_gear(item: Gear) -> void:
 	gold -= item.price
 	gear.append(item)
+
+
+## Puts away what you've found to forge things with.
+func gather(found: Dictionary[Stuff, int]) -> void:
+	for each in found:
+		stuff[each] = stuff.get(each, 0) + found[each]
+
+
+## Uses it up again, and gives you what you've made.
+func make(recipe: Recipe) -> void:
+	for each in recipe.needs:
+		stuff[each] -= recipe.needs[each]
+		if stuff[each] <= 0:
+			stuff.erase(each)
+	if recipe.gear:
+		gear.append(recipe.gear)
 
 
 # --- Ships and upgrades ---------------------------------------------------------------

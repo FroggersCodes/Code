@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Recipe" format=3]
+
+[ext_resource type="Script" path="res://forge/recipe.gd" id="1"]
+[ext_resource type="Script" path="res://forge/stuff.gd" id="2"]
+[ext_resource type="Resource" path="res://combat/gear/storm_gun.tres" id="3"]
+[ext_resource type="Resource" path="res://forge/stuffs/cinder_steel.tres" id="cinder_steel"]
+[ext_resource type="Resource" path="res://forge/stuffs/heartfire.tres" id="heartfire"]
+[ext_resource type="Resource" path="res://forge/stuffs/black_coral.tres" id="black_coral"]
+[ext_resource type="Resource" path="res://forge/stuffs/moonpearl.tres" id="moonpearl"]
+
+[resource]
+script = ExtResource("1")
+gear = ExtResource("3")
+needs = Dictionary[ExtResource("2"), int]({
+ExtResource("cinder_steel"): 4,
+ExtResource("heartfire"): 1,
+ExtResource("black_coral"): 4,
+ExtResource("moonpearl"): 2
+})
+blows = 8

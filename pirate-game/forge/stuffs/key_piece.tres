@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Stuff" format=3]
+
+[ext_resource type="Script" path="res://forge/stuff.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/key_piece.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Piece of a key"
+many = "Pieces of a key"
+icon = ExtResource("2")
+look = 8
+found = "in sunken treasure, when it comes up"
+color = Color(0.498, 0.847, 0.784, 1)

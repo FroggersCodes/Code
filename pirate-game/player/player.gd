@@ -29,9 +29,10 @@ var mode := Mode.FOOT
 var swimming := false
 var frozen := false: # true while a menu is open
 	get:
-		return frozen or is_reading
+		return frozen or is_reading or is_forging
 ## True while you're looking at a map or the pause menu, but the game's still going because of your friends.
 var is_reading := false
+var is_forging := false # you're busy at an anvil
 var digging := false # true while you're holding E to dig
 var is_laden := false # you've got something heavy in your arms
 ## What brands do to your legs.
@@ -186,7 +187,7 @@ func update(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, AIMING_FOV if hands.is_aiming else FOV, 1.0 - exp(-12.0 * delta))
 	hands.is_digging = digging
 	hands.is_swimming = swimming
-	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode != Mode.WHEEL and not swimming and not frozen, delta)
+	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode != Mode.WHEEL and not swimming and (not frozen or is_forging), delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

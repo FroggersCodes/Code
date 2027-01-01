@@ -516,6 +516,17 @@ func add_hoist(spot: Vector2) -> void:
 func _share_out(box: Strongbox) -> void:
 	var most: Array[int] = [20, 40, 65, 105, 160]
 	dungeon.find_gold(roundi(most[box.rank - 1] * _luck_of(&"chest", chests.find(box)).randf_range(0.8, 1.2) * (1.0 + plan.depth * 0.5)))
+	dungeon.find_stuff(_stuff_in(box))
+
+
+## Ordinary things to forge with, and something better in the stronger boxes.
+func _stuff_in(box: Strongbox) -> Dictionary[Stuff, int]:
+	var luck := _luck_of(&"stuff", chests.find(box))
+	var inside := Smithing.from_chest([30, 60, 110, 160, 250][box.rank - 1], luck)
+	var better := maxi(box.rank - 2, 1 if luck.randf() < 0.4 else 0)
+	if better > 0:
+		inside[dungeon.delve.steel] = better
+	return inside
 
 
 ## Decides what's in something. It comes out the same on every computer.

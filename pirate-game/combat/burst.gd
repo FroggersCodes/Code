@@ -24,6 +24,21 @@ static func smoke(parent: Node3D, where: Vector3, way: Vector3, size := 1.0) -> 
 	_flash(burst, Color("ffb050"), 4.0, 12.0 * sqrt(size), 0.18)
 
 
+## White clouds from something hot going into water.
+static func steam(parent: Node3D, where: Vector3, size := 1.0) -> void:
+	var burst := _make(14, 1.9, Smoke.square(), Smoke.PUFF)
+	burst.direction = Vector3.UP
+	burst.spread = 38.0
+	burst.initial_velocity_min = 0.5 * size
+	burst.initial_velocity_max = 2.4 * size
+	burst.damping_min = 0.6
+	burst.damping_max = 1.4
+	burst.gravity = Vector3.UP * 0.5
+	burst._grow(0.3 * size, 1.7 * size)
+	burst._fade([Color(0.96, 0.97, 0.98, 0.8), Color(0.94, 0.95, 0.96, 0.4), Color(0.94, 0.95, 0.96, 0.0)], [0.0, 0.4, 1.0])
+	burst._play(parent, where)
+
+
 ## A column of water. `size` 1 is a cannonball.
 static func splash(parent: Node3D, where: Vector3, size := 1.0) -> void:
 	_drops(parent, where, size)

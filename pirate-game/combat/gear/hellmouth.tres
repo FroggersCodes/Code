@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/hellmouth.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Hellmouth"
+note = "Nine balls, and every one's on fire"
+item = 17
+icon = ExtResource("2")
+damage = 14.0
+knock = 1.4
+balls = 9
+spread = 6.0
+reload = 3.3
+burns = true
+is_secret = true

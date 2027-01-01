@@ -9,7 +9,6 @@ title = "Flintlock pistol"
 note = "One good shot, then reload"
 item = 6
 icon = ExtResource("2")
-price = 160
 damage = 45.0
 knock = 2.0
 balls = 1

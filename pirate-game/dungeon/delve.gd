@@ -10,3 +10,9 @@ extends Resource
 ## What you'd hear about the scroll before you have it.
 @export_multiline var rumour := ""
 @export var color := Color("ff8c2a")
+
+@export_group("Forging")
+## What's in its better strongboxes.
+@export var steel: Stuff
+## What you get for beating whoever's at the bottom.
+@export var heart: Stuff

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Stuff" format=3]
+
+[ext_resource type="Script" path="res://forge/stuff.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/moonpearl.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Moonpearl"
+many = "Moonpearls"
+icon = ExtResource("2")
+look = 7
+found = "with whoever's at the bottom of the drowned palace"
+color = Color(0.847, 0.965, 1.000, 1)

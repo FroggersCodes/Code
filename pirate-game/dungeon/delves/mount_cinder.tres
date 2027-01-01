@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Delve" format=3]
 
 [ext_resource type="Script" path="res://dungeon/delve.gd" id="1"]
+[ext_resource type="Resource" path="res://forge/stuffs/cinder_steel.tres" id="2"]
+[ext_resource type="Resource" path="res://forge/stuffs/heartfire.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -10,3 +12,5 @@ scroll_title = "The Ember Scroll"
 note = "Follow the trail up from the beach and knock on the iron door."
 rumour = "After dark, a burning ship sails round Mount Cinder. She carries the scroll that opens the iron door."
 color = Color(1, 0.55, 0.17, 1)
+steel = ExtResource("2")
+heart = ExtResource("3")

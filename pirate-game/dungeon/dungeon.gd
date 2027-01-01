@@ -761,6 +761,16 @@ func find_gear(gear: Gear) -> void:
 	found.emit()
 
 
+## Something to forge with.
+func find_stuff(found_here: Dictionary[Stuff, int]) -> void:
+	if is_catching_up or found_here.is_empty():
+		return
+	for each in found_here:
+		haul.stuff[each] = haul.stuff.get(each, 0) + found_here[each]
+	say("+%s" % Smithing.describe(found_here), Hud.GOOD, 2.6)
+	found.emit()
+
+
 func find_key() -> void:
 	has_key = true
 	if not is_catching_up:

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/storm_gun.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Stormcaller"
+note = "Lightning jumps from one to the next"
+item = 20
+icon = ExtResource("2")
+damage = 74.0
+knock = 2.2
+balls = 1
+spread = 0.4
+reload = 2.6
+jumps = 3
+is_secret = true

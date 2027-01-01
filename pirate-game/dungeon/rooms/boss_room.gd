@@ -69,4 +69,5 @@ func _finish() -> void:
 	heal(100.0)
 	shake(0.8)
 	made_noise.emit("power", ears(), 0.8)
-	say("The way to the hoard is open!", Hud.GOLD, 5.0)
+	dungeon.find_stuff({dungeon.delve.heart: 1} as Dictionary[Stuff, int])
+	say("The way to the hoard is open! And this is still warm: +1 %s" % dungeon.delve.heart.title.to_lower(), Hud.GOLD, 6.0)

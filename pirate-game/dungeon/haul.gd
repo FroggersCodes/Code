@@ -5,6 +5,7 @@ extends RefCounted
 var gold := 0
 var goods: Array[Good] = []
 var gear: Array[Gear] = []
+var stuff: Dictionary[Stuff, int] = {} # for forging
 var sent: Array[Good] = [] # what you've sent up on a hoist, which is safe
 
 ## How it went.
@@ -16,7 +17,7 @@ var beaten := "" # whoever was at the bottom
 
 
 func is_empty() -> bool:
-	return gold == 0 and goods.is_empty() and gear.is_empty() and sent.is_empty()
+	return gold == 0 and goods.is_empty() and gear.is_empty() and sent.is_empty() and stuff.is_empty()
 
 
 ## What you'd lose if you didn't get out: "2 rubies, Forge Hammer"
@@ -27,6 +28,8 @@ func describe() -> String:
 		parts.append(Haul.name_of(good, counts[good]))
 	for each in gear:
 		parts.append(each.title)
+	if not stuff.is_empty():
+		parts.append(Smithing.describe(stuff))
 	return ", ".join(parts)
 
 

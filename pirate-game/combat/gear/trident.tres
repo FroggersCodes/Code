@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/trident.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Drowned trident"
+note = "The sea used to do what it said"
+item = 19
+icon = ExtResource("2")
+damage = 42.0
+reach = 3.8
+seconds = 0.85
+knock = 2.6
+is_secret = true

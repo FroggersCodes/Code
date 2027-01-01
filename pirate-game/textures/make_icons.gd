@@ -20,6 +20,12 @@ const PICTURES: Dictionary[String, Outfit.Item] = {
 	"forge_hammer": Outfit.Item.FORGE_HAMMER,
 	"cinder_cutlass": Outfit.Item.CINDER_CUTLASS,
 	"twin_pistol": Outfit.Item.TWIN_PISTOL,
+	"musket": Outfit.Item.MUSKET,
+	"pike": Outfit.Item.PIKE,
+	"hellmouth": Outfit.Item.HELLMOUTH,
+	"tidecutter": Outfit.Item.TIDECUTTER,
+	"trident": Outfit.Item.TRIDENT,
+	"storm_gun": Outfit.Item.STORM_GUN,
 }
 
 var _view := SubViewport.new()
@@ -75,6 +81,15 @@ func _initialize() -> void:
 		var part := MeshInstance3D.new()
 		part.mesh = Wares.mesh(good, 3 if good.look in [Good.Look.GEM, Good.Look.PEARL] else 1, true)
 		await _photograph(title, part, Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, -0.5 if good.look == Good.Look.CHEST else 0.35))
+	var stuffs := PackedStringArray()
+	for look: String in Stuff.Look.keys(): # what you forge things out of
+		stuffs.append(look.to_lower())
+	for i in stuffs.size():
+		if wanted and stuffs[i] not in wanted:
+			continue
+		var model := MeshMaker.new(3)
+		OreMaker.draw(model, i as Stuff.Look)
+		await _photograph(stuffs[i], model.part(), Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, 0.5))
 	for title in heaps:
 		if wanted and title not in wanted:
 			continue

@@ -39,6 +39,8 @@ func _draw_marks() -> void:
 			_write(Haul.name_of(good, counts[good]), Vector2(LEFT, y), 18)
 			_write_right("waiting on the beach" if list == _haul.sent else "in your satchel", Vector2(right, y), 16, Color(INK, 0.7))
 			y += LINE
+	if not _haul.stuff.is_empty():
+		y += _write_lines("For forging: %s" % Smithing.describe(_haul.stuff), Vector2(LEFT, y), right - LEFT, 18) + 2.0
 	for gear in _haul.gear:
 		y += 6.0
 		_write(gear.title, Vector2(LEFT, y), 22, RED)

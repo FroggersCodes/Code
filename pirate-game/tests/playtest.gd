@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
 
 var main: Node
 var failures := 0
@@ -288,21 +288,17 @@ func gear() -> void:
 	_check(captain.in_hand.title == "Cutlass", "you can't choose a pistol you don't have")
 	await _choose(7)
 	_check(captain.in_hand == null and not hands.visible, "you can put everything away")
-	_check(main.item_wheel._things.size() == 7 and main.fighter.everything.size() == 10, "the wheel keeps quiet about what the bosses carry")
+	_check(main.item_wheel._things.size() == 7 and main.fighter.everything.size() == 16, "the wheel keeps quiet about what the bosses carry")
 	_check(Engine.time_scale == 1.0, "time goes back to normal")
 
-	captain.gold = 90 + 160 + 320 + 5
+	captain.gold = 900
 	await _go_to(town, town.smith_spot * Vector3(0, 0, 2.3))
 	_check(await _press_for("Talk to the smith"), "you can talk to the smith")
-	for button: Button in main.armory.get_node("%Wares").find_children("*", "Button", true, false):
-		if not button.disabled:
-			button.pressed.emit()
-	for i in 2: # the list is made again every time you buy something
-		for button: Button in main.armory.get_node("%Wares").find_children("*", "Button", true, false):
+	for list: String in ["%Wares", "%Recipes"]:
+		for button: Button in main.armory.get_node(list).find_children("*", "Button", true, false):
 			if not button.disabled:
 				button.pressed.emit()
-				break
-	_check(captain.gold == 5 and captain.gear.size() == 6, "the smith sells an axe, a pistol and a blunderbuss (%d gold left)" % captain.gold)
+	_check(captain.gold == 810 and captain.gear.size() == 4, "all the smith sells is an axe (%d gold left)" % captain.gold)
 	main.armory.leave()
 	_stand_in(town)
 	await _wait(5)
@@ -322,6 +318,7 @@ func gear() -> void:
 	_check(hands.is_blocking, "right click blocks")
 	_hold("block", false)
 	for i: int in [4, 5]:
+		captain.gear.append(main.fighter.everything[i])
 		await _choose(i)
 		await _tap("fire")
 		_check(hands.reloading > 0.0, "the %s fires" % captain.in_hand.title.to_lower())
@@ -335,6 +332,68 @@ func gear() -> void:
 	main.free()
 	await _start("gear", true)
 	_check(main.captain.gear.size() == 6 and main.fighter.gear.title == "Blunderbuss", "your weapons are there when you come back")
+
+
+## Finds iron, brass and hardwood in chests, takes them to a smith and hits them until they're a pistol.
+func forging() -> void:
+	var town: Village = main.villages()[2]
+	main.spawn_menu.spawned.emit(town)
+	await _wait(5)
+	var captain: Captain = main.captain
+	var bag := captain.stuff
+	_check(bag.is_empty(), "you start with nothing to forge with")
+	main.discoveries.empty_out(900)
+	var found := 0
+	for stuff in bag:
+		found += bag[stuff]
+		_check(stuff in Smithing.COMMON, "there's nothing special in an ordinary chest")
+	_check(found == 6, "a good chest has more in it (%d)" % found)
+	bag.clear()
+	captain.gather({Smithing.IRON: 3, Smithing.BRASS: 3, Smithing.HARDWOOD: 1} as Dictionary[Stuff, int])
+	await _go_to(town, town.smith_spot * Vector3(0, 0, 2.3))
+	_check(await _press_for("Talk to the smith"), "you can talk to the smith")
+	_check(_forge_buttons().is_empty(), "you can't forge anything without the hammer")
+	main.armory.leave()
+	captain.gear.append(Smithing.HAMMER)
+	await _wait(3)
+	await _press_for("Talk to the smith")
+	_check(_forge_buttons().size() == 1, "three iron, two brass and some hardwood is enough for a pistol")
+	_forge_buttons()[0].pressed.emit()
+	await _wait(30)
+	_check(main.anvil.is_on and captain.in_hand == Smithing.HAMMER and main.player.frozen, "you're standing at the anvil with the hammer in your hands")
+	await _tap("fire")
+	await _wait(25)
+	_check(main.anvil.progress() > 0.0, "the hammer comes down on it")
+	await _tap("use")
+	await _wait(3)
+	_check(not main.anvil.is_on and not main.player.frozen and bag[Smithing.IRON] == 3, "you can leave it and keep what you've got")
+	await _press_for("Talk to the smith")
+	_forge_buttons()[0].pressed.emit()
+	await _wait(30)
+	var blows := 0
+	while main.anvil.is_on and not main.anvil.is_cooling() and blows < 12:
+		blows += 1
+		await _tap("fire")
+		await _wait(28)
+	_check(blows == Smithing.RECIPES[0].blows, "it takes %d blows (%d)" % [Smithing.RECIPES[0].blows, blows])
+	_check(await _until(func() -> bool: return not main.anvil.is_on, 5.0), "it cools down")
+	await _wait(3)
+	_check(captain.in_hand.title == "Flintlock pistol" and captain.in_hand in captain.gear, "and you've got a pistol")
+	_check(bag.size() == 1 and bag[Smithing.BRASS] == 1, "everything else is used up")
+	_check_heard(["clang", "sizzle", "power"])
+
+	var gear: Array[Gear] = main.fighter.everything
+	for recipe in Smithing.RECIPES:
+		_check(recipe.gear in gear and recipe.gear.price == 0, "nobody sells the %s" % recipe.title())
+	main._save()
+	main.free()
+	await _start("forging", true)
+	_check(main.captain.stuff.get(Smithing.BRASS, 0) == 1 and main.captain.gear.size() == 5, "it's all there when you come back")
+
+
+## The ones that you can press.
+func _forge_buttons() -> Array:
+	return main.armory.get_node("%Recipes").find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return not button.disabled)
 
 
 ## Everything a ship uses up: buys some, fires it, mends the ship with it and chops down more.

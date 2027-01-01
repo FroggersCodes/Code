@@ -17,6 +17,7 @@ const HELP_FROM := 80.0 # metres
 const HELPED_HEALTH := 40.0
 const GIVE_UP := 1.2 # seconds you have to hold E
 const SAVE := "user://captain.tres"
+const SMITH_LINES: Array[String] = ["Not bad. For a pirate.", "I've seen worse. I've made worse.", "That hammer does half the work, you know.", "Mind where you point that."]
 const FIRST_WINDOW := 28460 # each window of the game holds on to a number of its own, from here up
 const WINDOWS := 8
 
@@ -75,6 +76,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var carpenter: Carpenter = $Carpenter
 @onready var fighter: Fighter = $Fighter
 @onready var porter: Porter = $Porter
+@onready var anvil: Anvil = $Anvil
 @onready var ambush: Ambush = $Ambush
 @onready var dungeon: Dungeon = $Dungeon
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
@@ -116,6 +118,7 @@ func _ready() -> void:
 	carpenter.set_up(ship, captain)
 	fighter.set_up(player, captain, hud)
 	item_wheel.set_up(fighter.everything, captain)
+	anvil.set_up(player)
 	porter.set_up(party, player, fighter, captain, hud, ocean)
 	porter.is_safe = _is_solid_ground
 	discoveries.porter = porter
@@ -208,6 +211,8 @@ func _ready() -> void:
 	spawn_menu.spawned.connect(spawn_at)
 	shipyard.ship_changed.connect(_refit)
 	map_shop.changed.connect(discoveries.refresh)
+	armory.chosen.connect(_forge)
+	anvil.finished.connect(_on_forged)
 	for shop in shops:
 		shop.changed.connect(_save)
 		shop.closed.connect(_resume_playing)
@@ -263,7 +268,12 @@ func _connect_sounds() -> void:
 	item_wheel.moved.connect(func() -> void: sounds.play("click", 0.5, 1.4))
 	fighter.changed.connect(func() -> void: sounds.play("equip"))
 	fighter.swung.connect(func() -> void: sounds.play("swing", 1.0, 0.7 / fighter.gear.seconds))
-	fighter.shot.connect(func(gun: Gear) -> void: sounds.play("blast" if gun.balls > 1 else "pistol"))
+	fighter.shot.connect(func(gun: Gear) -> void:
+		sounds.play("blast" if gun.balls > 1 else "pistol", 1.0, clampf(1.25 - gun.damage * 0.0055, 0.7, 1.0) if gun.balls == 1 else 1.0)
+		if gun.jumps > 0:
+			sounds.play("clash", 0.8, 1.9))
+	anvil.struck.connect(func(where: Vector3) -> void: sounds.play_at("clang", where, 0.8, randf_range(1.35, 1.5)))
+	anvil.quenched.connect(func(_where: Vector3) -> void: sounds.play("sizzle", 1.4))
 	fighter.thudded.connect(func(where: Vector3) -> void: sounds.play_at("thud", where))
 	fighter.chopped.connect(func(where: Vector3) -> void: sounds.play_at("chop", where))
 	fighter.cracked.connect(func(where: Vector3) -> void: sounds.play_at("crack", where))
@@ -396,6 +406,7 @@ func _process(delta: float) -> void:
 		_run_the_ship(delta)
 		gunner.update(player, ship, skeletons.ships(), hud)
 		fighter.update(_spot != null and _spot.shovel, delta)
+		anvil.update(delta)
 		ambush.update(delta)
 		discoveries.update(delta)
 		_mind_the_gates(delta)
@@ -523,6 +534,7 @@ func open_spawn_menu(news := "") -> void:
 	porter.put_down()
 	player.ship = ship
 	_waiting = 0.0
+	anvil.stop()
 	if not Party.together: # it carries on without you if there's anybody left
 		ambush.stop()
 	fighter.recover()
@@ -1016,6 +1028,7 @@ func _leave_dungeon(reason := "") -> void:
 	for gear in haul.gear:
 		if gear not in captain.gear:
 			captain.gear.append(gear)
+	captain.gather(haul.stuff)
 	captain.trips += 1
 	if scroll:
 		captain.dungeon_scrolls.erase(scroll)
@@ -1315,7 +1328,10 @@ func _update_action(delta: float) -> void:
 	_action = Callable()
 	_spot = null
 	var text := ""
-	if not player.frozen:
+	if anvil.is_on and not anvil.is_cooling() and not player.is_reading:
+		text = "Leave it for now"
+		_action = _stop_forging
+	elif not player.frozen:
 		match player.mode:
 			Player.Mode.WHEEL: text = _wheel_action()
 			Player.Mode.DECK: text = _deck_action()
@@ -1338,7 +1354,7 @@ func _update_action(delta: float) -> void:
 		return
 	_held = 0.0
 	player.digging = false
-	hud.offer(text)
+	hud.offer(text, anvil.progress() if text != "" and anvil.is_on else 0.0)
 	if _action.is_valid() and Input.is_action_just_pressed("use") and Engine.get_process_frames() > _page_closed + 1:
 		_action.call()
 
@@ -1513,6 +1529,34 @@ func _open_armory() -> void:
 	armory.open(captain, fighter.everything)
 
 
+## You've picked something to make, so it's up to the anvil.
+func _forge(recipe: Recipe) -> void:
+	var village := _closest_village(player.global_position)
+	_behind_curtain(func() -> void:
+		fighter.take(Smithing.HAMMER)
+		sounds.play("flames", 0.7)
+		anvil.begin(village.global_transform * village.smith_spot, recipe)
+		hud.explain("Click to bring the hammer down. Keep hitting it until it looks like something.", 8.0))
+
+
+func _stop_forging() -> void:
+	anvil.stop()
+	hud.say("You put it back. Nothing's used up until it's finished.", Hud.PLAIN, 3.0)
+
+
+func _on_forged(recipe: Recipe) -> void:
+	captain.make(recipe)
+	sounds.play("power")
+	if recipe.gear:
+		fighter.take(recipe.gear)
+		hud.say("%s! %s." % [recipe.title(), recipe.note()], Hud.GOLD, 5.0)
+		hud.explain("It's on your wheel now. Hold Q to choose it.", 7.0)
+	for local: Local in folk.everyone():
+		if local.person.kind == Person.Kind.SMITH and local.global_position.distance_to(player.global_position) < 6.0:
+			local.say(SMITH_LINES.pick_random(), 5.0)
+	_save()
+
+
 func _open_shipyard(village: Village) -> void:
 	if moored_at != village:
 		hud.say("\"Bring your ship to our pier and I'll see to her.\"", Hud.PLAIN, 4.0)
@@ -1597,7 +1641,7 @@ func _on_loot_taken(loot: Loot) -> void:
 	if loot.gold_max > 0:
 		var chest := Prize.chest(randi_range(loot.gold_min, loot.gold_max))
 		captain.shelve(chest.duplicate())
-		hud.say("A %s, worth %d gold. It's on your shelves." % [chest.describe(), chest.worth], Hud.GOLD, 3.0)
+		hud.say("A %s, worth %d gold. It's on your shelves.\n%s" % [chest.describe(), chest.worth, discoveries.empty_out(chest.worth)], Hud.GOLD, 4.0)
 	if loot.good:
 		if loot.good.kind == Good.Kind.CARGO:
 			captain.stow(loot.good)

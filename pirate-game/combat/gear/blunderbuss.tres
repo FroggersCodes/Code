@@ -9,7 +9,6 @@ title = "Blunderbuss"
 note = "Eight balls at once. Get close"
 item = 7
 icon = ExtResource("2")
-price = 320
 damage = 12.0
 knock = 1.2
 balls = 8

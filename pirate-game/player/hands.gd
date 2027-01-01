@@ -20,9 +20,15 @@ const FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.BLUNDERBUSS: preload("res://people/hands/blunderbuss.res"),
 	Item.FORGE_HAMMER: preload("res://people/hands/axe.res"), Item.CINDER_CUTLASS: preload("res://people/hands/sword.res"),
 	Item.TWIN_PISTOL: preload("res://people/hands/pistol.res"),
+	Item.MUSKET: preload("res://people/hands/blunderbuss.res"), Item.HELLMOUTH: preload("res://people/hands/blunderbuss.res"),
+	Item.STORM_GUN: preload("res://people/hands/blunderbuss.res"), Item.TIDECUTTER: preload("res://people/hands/sword.res"),
+	Item.PIKE: preload("res://people/hands/shovel.res"), Item.TRIDENT: preload("res://people/hands/shovel.res"),
 }
 const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.SHOVEL: preload("res://people/hands/left_pole.res"), Item.BLUNDERBUSS: preload("res://people/hands/left_barrel.res"),
+	Item.MUSKET: preload("res://people/hands/left_barrel.res"), Item.HELLMOUTH: preload("res://people/hands/left_barrel.res"),
+	Item.STORM_GUN: preload("res://people/hands/left_barrel.res"),
+	Item.PIKE: preload("res://people/hands/left_pole.res"), Item.TRIDENT: preload("res://people/hands/left_pole.res"),
 }
 const ROD_FIST := preload("res://people/hands/left_rod.res")
 const CARRYING: Array[ArrayMesh] = [preload("res://people/hands/left_carry.res"), preload("res://people/hands/carry.res")]
@@ -31,8 +37,10 @@ const LOAD_AWAY := 0.84 # and how far in front of them its middle is
 const SLEEVE := Color("d8ccb2")
 ## Your arms come from down here, off the bottom of the screen. The right one moves about in a swing.
 const ELBOWS: Array[Vector3] = [Vector3(-0.42, -0.62, 0.05), Vector3(0.44, -0.62, 0.08)]
+const AIMING_ELBOW := Vector3(0.55, -0.56, -0.36) # out to the side, or your sleeve would be too close to see
 const RAMMING_ELBOW := Vector3(-0.62, -0.72, -0.3) # further out, so your sleeve doesn't hide what's coming
 const MOST_BENT := deg_to_rad(52.0) # how far a wrist can go
+const MOST_BENT_AIMING := deg_to_rad(88.0)
 const STRIKE := 0.4 # how far through a swing it hits
 const RECOVERED := 0.62 # how far through a swing you can start the next one
 
@@ -54,6 +62,7 @@ var _raised := 0.0
 var _pose := Transform3D.IDENTITY
 var _steady := Transform3D.IDENTITY # the pose without any swaying
 var _elbow := ELBOWS[1]
+var _sighting := 0.0 # 1 when a long gun's up at your eye
 var _swing: Array = [] # steps of [how far through, pose, how it speeds up, elbow]
 var _swing_time := 0.0
 var _swing_seconds := 1.0
@@ -156,11 +165,11 @@ func can_swing() -> bool:
 	return _raised > 0.9 and (_swing.is_empty() or _swing_time > RECOVERED)
 
 
-## Swings whatever's in your hand. Swings follow on from each other if you're quick.
-func swing(seconds: float) -> void:
+## Swings whatever's in your hand. Swings follow on from each other if you're quick, unless you ask for one of the three.
+func swing(seconds: float, which := -1) -> void:
 	if _since_swing > 0.45 and _swing.is_empty():
 		_next_swing = 0
-	which_swing = _next_swing % 3
+	which_swing = which if which >= 0 else _next_swing % 3
 	swings += 1
 	_swing = _swings()[which_swing]
 	_swing[0][1] = _steady
@@ -297,7 +306,9 @@ func _move(delta: float) -> void:
 			_swing = []
 			_since_swing = 0.0
 		return
-	_elbow = _elbow.lerp(ELBOWS[1], 1.0 - exp(-13.0 * delta))
+	var is_sighting := is_aiming and _shown in LEFT_FISTS and reloading == 0.0
+	_elbow = _elbow.lerp(AIMING_ELBOW if is_sighting else ELBOWS[1], 1.0 - exp(-13.0 * delta))
+	_sighting = lerpf(_sighting, float(is_sighting), 1.0 - exp(-13.0 * delta))
 	if is_digging and _shown == Item.SHOVEL:
 		_steady = _steady.interpolate_with(_dig_pose(delta), 1.0 - exp(-16.0 * delta))
 		return
@@ -306,7 +317,7 @@ func _move(delta: float) -> void:
 	if is_blocking and _shown not in ItemMaker.MUZZLES:
 		goal = _grip(Vector3(0.13, -0.13, -0.5), Vector3(-0.88, 0.45, -0.18), Vector3(-0.1, 0.15, -1.0))
 	elif is_aiming and _shown in ItemMaker.MUZZLES and reloading == 0.0:
-		goal = _grip(Vector3(0.0, -0.142, -0.44), Vector3(0.0, 1.0, 0.03), Vector3(0.0, 0.03, -1.0)) if _shown == Item.PISTOL else _grip(Vector3(0.0, -0.138, -0.3), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0))
+		goal = _grip(Vector3(0.0, -0.13 if _shown == Item.MUSKET else -0.138, -0.3), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0)) if _shown in LEFT_FISTS else _grip(Vector3(0.0, -0.142, -0.44), Vector3(0.0, 1.0, 0.03), Vector3(0.0, 0.03, -1.0))
 	elif reloading > 0.0:
 		goal = _reload_pose()
 	_steady = _steady.interpolate_with(goal, 1.0 - exp(-13.0 * delta))
@@ -353,13 +364,16 @@ func _rest() -> Transform3D:
 		Item.SHOVEL: return _grip(Vector3(0.23, -0.3, -0.36), Vector3(-0.42, 0.02, -0.9), Vector3(0.1, 1.0, 0.0))
 		Item.TORCH: return _grip(Vector3(0.34, -0.36, -0.62), Vector3(-0.14, 0.95, -0.27), Vector3(-0.4, -0.1, -0.9))
 		Item.PISTOL, Item.TWIN_PISTOL: return _grip(Vector3(0.19, -0.21, -0.48), Vector3(0.05, 1.0, 0.02), Vector3(-0.07, 0.04, -1.0))
-		Item.BLUNDERBUSS: return _grip(Vector3(0.18, -0.23, -0.34), Vector3(0.05, 1.0, 0.0), Vector3(-0.13, 0.03, -1.0))
+		Item.PIKE, Item.TRIDENT: return _grip(Vector3(0.25, -0.33, -0.3), Vector3(-0.13, 0.11, -1.0), Vector3.UP)
+		Item.BLUNDERBUSS, Item.MUSKET, Item.HELLMOUTH, Item.STORM_GUN: return _grip(Vector3(0.18, -0.23, -0.34), Vector3(0.05, 1.0, 0.0), Vector3(-0.13, 0.03, -1.0))
 		Item.AXE, Item.FORGE_HAMMER: return _grip(Vector3(0.28, -0.29, -0.52), Vector3(-0.2, 0.88, -0.44), Vector3(-0.35, -0.4, -0.85))
 	return _grip(Vector3(0.28, -0.27, -0.54), Vector3(-0.26, 0.85, -0.46), Vector3(-0.35, -0.45, -0.85))
 
 
 ## Three swings: from the right, from the left, and down from above.
 func _swings() -> Array:
+	if _shown in ItemMaker.POLES:
+		return [_make_thrust(Vector3(0.16, -0.24, -0.86), Vector3(-0.05, 0.05, -1.0)), _make_thrust(Vector3(0.1, -0.17, -0.84), Vector3(-0.02, -0.02, -1.0)), _make_thrust(Vector3(0.19, -0.3, -0.88), Vector3(-0.07, 0.13, -1.0))]
 	return [
 		_make_swing([
 			[0.24, Vector3(0.4, -0.08, -0.48), Vector3(0.66, 0.72, 0.24), Vector3(0.44, -0.62, 0.08), 0.0, 0.6],
@@ -374,6 +388,13 @@ func _swings() -> Array:
 			[0.42, Vector3(0.1, -0.2, -0.64), Vector3(-0.06, 0.6, -0.8), Vector3(0.36, -0.24, 0.12), 20.0, 1.8],
 			[0.56, Vector3(0.05, -0.41, -0.58), Vector3(-0.14, 0.02, -0.99), Vector3(0.42, -0.14, 0.1), 25.0, 0.7]]),
 	]
+
+
+## Back a bit, and then forwards with all your weight behind it.
+func _make_thrust(place: Vector3, point: Vector3) -> Array:
+	var back := _grip(Vector3(0.31, -0.3, -0.06), Vector3(-0.12, 0.07, -1.0), Vector3.UP)
+	var out := _grip(place, point, Vector3.UP)
+	return [[0.0, _steady, 1.0, _elbow], [0.22, back, 0.6, Vector3(0.5, -0.5, 0.35)], [0.42, out, 2.0, Vector3(0.38, -0.5, -0.1)], [0.54, out.translated(Vector3(0.0, 0.0, -0.03)), 0.7, Vector3(0.38, -0.5, -0.1)], [1.0, _rest(), -1.8, ELBOWS[1]]]
 
 
 ## Each step is how far through it is, where your hand is, which way it points, where your elbow is,
@@ -410,7 +431,11 @@ func _reload_pose() -> Transform3D:
 	if done < 0.08 or done > 0.88:
 		return _rest()
 	var barrel := Vector3(-0.6, 0.5, -0.62)
-	var place := Vector3(0.22, -0.42, -0.39) if _shown == Item.BLUNDERBUSS else Vector3(0.15, -0.28, -0.45)
+	var place := Vector3(0.15, -0.28, -0.45)
+	if _shown == Item.MUSKET: # so long that you have to hold it lower
+		place = Vector3(0.3, -0.56, -0.24)
+	elif _shown in LEFT_FISTS:
+		place = Vector3(0.22, -0.42, -0.39)
 	return _grip(place, Vector3(0.0, 0.3, 1.0).slide(barrel.normalized()), barrel)
 
 
@@ -426,13 +451,13 @@ func _move_left_hand(delta: float) -> void:
 	if not is_out:
 		return
 	_fists[0].mesh = ROD_FIST if _ram > 0.6 or _shown not in LEFT_FISTS else LEFT_FISTS[_shown]
-	_let_go = move_toward(_let_go, 1.0 if _swing and _swing_time < 0.7 else 0.0, delta * 7.0)
+	_let_go = move_toward(_let_go, 1.0 if _swing and _swing_time < 0.7 and _shown not in ItemMaker.POLES else 0.0, delta * 7.0)
 	var low := _grip(ELBOWS[0] + Vector3(0.1, -0.1, -0.3), Vector3.UP, Vector3.FORWARD)
 	_left_pose = low
 	if _shown in LEFT_FISTS:
 		var spot := ItemMaker.LEFT_HAND[_shown]
 		var place := Vector3(spot.x, spot.z, -spot.y)
-		if _shown == Item.SHOVEL: # a round handle, so it can turn to suit your arm
+		if _shown == Item.SHOVEL or _shown in ItemMaker.POLES: # a round handle, so it can turn to suit your arm
 			_left_pose = _reach(_pose * place, _pose.basis * Vector3.FORWARD, ELBOWS[0])
 		else:
 			_left_pose = _pose * _grip(place, Vector3.DOWN, Vector3(1.0, 0.0, -0.25))
@@ -486,6 +511,8 @@ static func _draw_held(item: Item) -> ArrayMesh:
 	model.place.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if item == Item.SHOVEL:
 		model.place.basis *= Basis(Vector3.UP, PI) # so you hold it from underneath
+	elif item in ItemMaker.POLES:
+		model.place.basis *= Basis(Vector3.UP, PI * 0.5) # with the prongs side by side
 	ItemMaker.draw(model, item)
 	return model.build()
 
@@ -524,8 +551,9 @@ func _place_arm(side: int) -> void:
 	var elbow := _elbow if side == 1 else ELBOWS[0].lerp(RAMMING_ELBOW, smoothstep(0.0, 1.0, _ram))
 	var to_elbow := (elbow - hand.origin).normalized()
 	var bent := up.angle_to(to_elbow)
-	if bent > MOST_BENT:
-		to_elbow = up.slerp(to_elbow, MOST_BENT / bent)
+	var most := lerpf(MOST_BENT, MOST_BENT_AIMING, _sighting) if side == 1 else MOST_BENT
+	if bent > most:
+		to_elbow = up.slerp(to_elbow, most / bent)
 	var arm := Transform3D(Basis(Quaternion(up, to_elbow)) * hand.basis, hand.origin)
 	_arms[side].transform = arm
 	_bones[side].set_bone_pose(0, hand)

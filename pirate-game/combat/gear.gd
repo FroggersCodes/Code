@@ -9,7 +9,7 @@ extends Resource
 ## Which model goes in your hands. ItemMaker draws them.
 @export var item: Outfit.Item
 @export var icon: Texture2D
-## What the smith wants for it. 0 if it isn't for sale.
+## What the smith wants for it. 0 if he doesn't sell it. Guns have to be forged.
 @export var price := 0
 ## Doesn't show up on the wheel until you've got it.
 @export var is_secret := false
@@ -35,6 +35,8 @@ extends Resource
 ## How far off they can go, in degrees.
 @export var spread := 0.0
 @export var reload := 0.0
+## How many others a shot jumps on to, like lightning.
+@export var jumps := 0
 
 
 func is_gun() -> bool:

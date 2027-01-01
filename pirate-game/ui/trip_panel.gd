@@ -45,7 +45,7 @@ func _draw() -> void:
 		y += 24.0
 		_write(font, "%d sent up" % haul.sent.size(), Vector2(right, y), 18, PAPER, true)
 	var counts := Haul.count(haul.goods)
-	if not counts.is_empty() or not haul.gear.is_empty():
+	if not counts.is_empty() or not haul.gear.is_empty() or not haul.stuff.is_empty():
 		y += 28.0
 		_write(font, "yours once you're out", Vector2(right, y), 15, Color(PAPER, 0.75), true)
 	for good in counts:
@@ -54,6 +54,16 @@ func _draw() -> void:
 	for gear in haul.gear:
 		y += 24.0
 		_write(font, gear.title, Vector2(right, y), 18, PAPER, true)
+	var plain := {} as Dictionary[Stuff, int] # on one line, so it doesn't fill the screen
+	for stuff in haul.stuff:
+		if stuff in Smithing.COMMON:
+			plain[stuff] = haul.stuff[stuff]
+		else:
+			y += 24.0
+			_write(font, stuff.count(haul.stuff[stuff]), Vector2(right, y), 18, stuff.color.lightened(0.35), true)
+	if not plain.is_empty():
+		y += 24.0
+		_write(font, Smithing.describe(plain), Vector2(right, y), 16, PAPER, true)
 	y = TOP
 	for brand in _dungeon.brands:
 		draw_circle(Vector2(LEFT + 7.0, y - 6.0), 7.0, EDGE, true, -1.0, true)

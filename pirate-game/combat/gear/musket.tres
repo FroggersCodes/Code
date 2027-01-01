@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Gear" format=3]
+
+[ext_resource type="Script" path="res://combat/gear.gd" id="1"]
+[ext_resource type="Texture2D" path="res://textures/items/musket.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Long musket"
+note = "One ball, a long way, right where you point it"
+item = 15
+icon = ExtResource("2")
+damage = 92.0
+knock = 3.0
+balls = 1
+spread = 0.12
+reload = 3.9
+is_secret = true

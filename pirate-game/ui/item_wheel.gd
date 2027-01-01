@@ -159,7 +159,7 @@ func _draw_words(middle: Vector2, font: Font, seen: float) -> void:
 		title = gear.title
 		note = gear.note
 		if gear not in _captain.gear:
-			note = "The smith sells these" if gear.price > 0 else "You haven't found it yet"
+			note = "The smith sells these" if gear.price > 0 else "It has to be forged" if Smithing.recipe_for(gear) else "You haven't found it yet"
 	const WIDE := 142.0
 	var high := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, WIDE, 20).y
 	draw_multiline_string(font, middle + Vector2(-WIDE * 0.5, 2.0 - high * 0.5), title, HORIZONTAL_ALIGNMENT_CENTER, WIDE, 20, -1, Color(GOLD, seen))

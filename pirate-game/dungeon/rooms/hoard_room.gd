@@ -2,14 +2,14 @@ class_name HoardRoom
 extends Room
 ## Everything they ever took. A lift goes straight up the old chimney and out.
 
-## What the one you've just beaten was holding.
+## What the one you've just beaten was holding. The Twins' gun fell to pieces, but one of them still works.
 const WEAPONS: Dictionary[RoomShapes.Boss, Gear] = {
 	RoomShapes.Boss.FORGEMASTER: preload("res://combat/gear/forge_hammer.tres"),
-	RoomShapes.Boss.TWINS: preload("res://combat/gear/twin_pistol.tres"),
 	RoomShapes.Boss.CAPTAIN: preload("res://combat/gear/cinder_cutlass.tres"),
 }
 
 var weapon: Gear
+var relic: Stuff # instead of a weapon
 
 var _lift := Vector2.ZERO
 var _stand := Transform3D.IDENTITY
@@ -28,8 +28,10 @@ func _design() -> void:
 	Kit.draft(&"lift", Props.lift)
 	for room in dungeon.plan.rooms:
 		if room.kind == RoomPlan.Kind.ARENA:
-			weapon = WEAPONS[room.variant as RoomShapes.Boss]
-	Kit.draft(_weapon_title(), ItemMaker.draw.bind(weapon.item))
+			weapon = WEAPONS.get(room.variant as RoomShapes.Boss)
+			if not weapon:
+				relic = Smithing.TWIN_LOCK
+	Kit.draft(_prize_title(), _draw_prize)
 	var door := plan.doors[0]
 	var ahead := -door.way
 	var side := ahead.orthogonal()
@@ -69,9 +71,9 @@ func _fill() -> void:
 		add_pile(on_floor(_heaps[i]), 1 + i % 3)
 	_shown = Node3D.new()
 	_shown.transform = _stand.translated_local(Vector3.UP * 1.7)
-	var part := Kit.part(_weapon_title(), ItemMaker.draw.bind(weapon.item))
-	part.rotation = Vector3(0.0, 0.0, -0.9)
-	part.scale = Vector3.ONE * 1.15
+	var part := Kit.part(_prize_title(), _draw_prize)
+	part.rotation = Vector3(0.0, 0.0, -0.9 if weapon else 0.0)
+	part.scale = Vector3.ONE * (1.15 if weapon else 1.6)
 	_shown.add_child(part)
 	var light := OmniLight3D.new()
 	light.light_color = Color("ffb35a")
@@ -80,7 +82,8 @@ func _fill() -> void:
 	light.position = Vector3(0.0, 0.5, 0.8)
 	_shown.add_child(light)
 	add_child(_shown)
-	_take_spot = Spot.make(("Take %s" if "'s " in weapon.title else "Take the %s") % weapon.title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
+	var title := weapon.title if weapon else "what's left of the Twins' pistol"
+	_take_spot = Spot.make(("Take %s" if "'s " in title or relic else "Take the %s") % title, _stand * Vector3(0.0, 1.4, 0.4), _take, 2.3)
 	add_child(_take_spot)
 	var lift := Node3D.new()
 	lift.position = on_floor(_lift)
@@ -98,8 +101,15 @@ func _fill() -> void:
 	add_child(_way_up)
 
 
-func _weapon_title() -> StringName:
-	return StringName("weapon%d" % weapon.item)
+func _prize_title() -> StringName:
+	return StringName("weapon%d" % weapon.item) if weapon else StringName("relic%d" % relic.look)
+
+
+func _draw_prize(part: MeshMaker) -> void:
+	if weapon:
+		ItemMaker.draw(part, weapon.item)
+	else:
+		OreMaker.draw(part, relic.look)
 
 
 func meet() -> void:
@@ -113,10 +123,12 @@ func _take() -> void:
 	_take_spot.enabled = false
 	Burst.glitter(self, _shown.position, Color("ffb35a"), 1.4)
 	made_noise.emit("power", _shown.global_position, 1.1)
-	if weapon in dungeon.fighter.owned():
-		dungeon.say("You've got one of those, but the rubies in this one's handle come off.", Hud.GOLD, 5.0)
-		for i in 3:
-			dungeon.find_good(preload("res://loot/goods/ruby.tres"))
+	if relic:
+		dungeon.find_stuff({relic: 1} as Dictionary[Stuff, int])
+		dungeon.say("The Twins' lock. A smith's anvil could turn this back into a pistol.", Hud.GOLD, 6.0)
+	elif weapon in dungeon.fighter.owned():
+		dungeon.find_stuff({dungeon.delve.steel: 2, dungeon.delve.heart: 1} as Dictionary[Stuff, int])
+		dungeon.say("You've got one of those, so you break this one up. +2 %s, 1 %s" % [dungeon.delve.steel.title.to_lower(), dungeon.delve.heart.title.to_lower()], Hud.GOLD, 5.0)
 	else:
 		dungeon.find_gear(weapon)
 

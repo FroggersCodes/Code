@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Recipe" format=3]
+
+[ext_resource type="Script" path="res://forge/recipe.gd" id="1"]
+[ext_resource type="Script" path="res://forge/stuff.gd" id="2"]
+[ext_resource type="Resource" path="res://combat/gear/hellmouth.tres" id="3"]
+[ext_resource type="Resource" path="res://forge/stuffs/iron.tres" id="iron"]
+[ext_resource type="Resource" path="res://forge/stuffs/cinder_steel.tres" id="cinder_steel"]
+[ext_resource type="Resource" path="res://forge/stuffs/heartfire.tres" id="heartfire"]
+
+[resource]
+script = ExtResource("1")
+gear = ExtResource("3")
+needs = Dictionary[ExtResource("2"), int]({
+ExtResource("iron"): 3,
+ExtResource("cinder_steel"): 4,
+ExtResource("heartfire"): 1
+})
+blows = 7
