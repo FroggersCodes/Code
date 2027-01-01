@@ -337,10 +337,10 @@ It won't move. Only {count} of its {all} faces are awake.
 
 # When you've beaten one of its keepers and you walk into the hoard.
 [totem.wakes]
-The {totem} opens a pair of eyes. That face looks just like {who}.
+The {totem} opens a pair of eyes. / That face looks just like {who}.
 
 [totem.free]
-The {totem} comes away as if it had been waiting for you.
+The {totem} comes away / as if it had been waiting for you.
 
 # When you put them on your ship: the first one, and then the second.
 [totem.set.1]
@@ -358,7 +358,7 @@ It fits. For a moment, they both hum the same note.
 Can't stop, these nets won't mend themsel... Hang on. That coat.
 That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
 I was her bosun, eleven years. Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
-See the five holes in your railing? I cut those. / I cut five just like them in the Kittiwake. She'd never say what for.
+See the five holes in your railing? / I cut those, and five just like them in the Kittiwake. / She'd never say what for.
 She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
 I never swore you wouldn't. Here. She drew the map herself.
 Take a shovel, and a sword. / She never buried anything without asking somebody to sit on it.
