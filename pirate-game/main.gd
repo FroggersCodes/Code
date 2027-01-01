@@ -1700,7 +1700,7 @@ func _wheel_action() -> String:
 func _deck_action() -> String:
 	var vessel := player.ship
 	var feet := vessel.to_local(player.global_position)
-	if porter.yours and Totems.is_one(porter.yours.prize.good) and vessel.totem_rail and vessel.totem_rail.distance_to(feet) < 1.6:
+	if porter.yours and Totems.is_one(porter.yours.prize.good) and vessel.totem_rail and (vessel.totem_rail.distance_to(feet) < 1.6 or _is_by_the_stores(feet)):
 		var whose := party.owner_of(vessel)
 		if vessel == ship or whose:
 			_action = porter.put_away if vessel == ship else party.loads.offer.bind(whose)
