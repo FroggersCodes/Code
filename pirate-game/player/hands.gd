@@ -22,7 +22,7 @@ const FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.TWIN_PISTOL: preload("res://people/hands/pistol.res"),
 	Item.MUSKET: preload("res://people/hands/blunderbuss.res"), Item.HELLMOUTH: preload("res://people/hands/blunderbuss.res"),
 	Item.STORM_GUN: preload("res://people/hands/blunderbuss.res"), Item.TIDECUTTER: preload("res://people/hands/sword.res"),
-	Item.HARPOON_GUN: preload("res://people/hands/blunderbuss.res"),
+	Item.HARPOON_GUN: preload("res://people/hands/blunderbuss.res"), Item.BELLS_CUTLASS: preload("res://people/hands/sword.res"),
 	Item.PIKE: preload("res://people/hands/shovel.res"), Item.TRIDENT: preload("res://people/hands/shovel.res"),
 }
 const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {

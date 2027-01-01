@@ -5,9 +5,11 @@ extends Node
 
 signal friend_finished(mate: Mate, job: int)
 signal touched(stone: int, by: Mate)
+signal last_asked(wanted: LastWatch.State) # somebody's done something on board the Kittiwake, and the host has to decide
+signal last_is(state: LastWatch.State) # and has decided
 
 ## What you're up to, in the same number as the scrolls you still need.
-enum Part { WIDOW = 1 << 8, LAST = 1 << 9 }
+enum Part { WIDOW = 1 << 8, LAST = 1 << 9, BELL = 1 << 10 } # BELL is for when Captain Bell's on your ship
 
 var _party: Party
 var _quests: Quests
@@ -28,6 +30,8 @@ func your_parts() -> int:
 		parts |= Part.WIDOW
 	if _quests and _quests.step(Quests.Job.LAST) != "":
 		parts |= Part.LAST
+	if _party.your_ship().has_bell:
+		parts |= Part.BELL
 	return parts
 
 
@@ -40,6 +44,33 @@ func is_anyone_in(part: Part) -> bool:
 func tell(id: int) -> void:
 	if _quests.stones and _party.state == Party.State.HOSTING:
 		_are_awake.rpc_id(id, _quests.stones.woken)
+	if _quests.last_watch and _party.state == Party.State.HOSTING:
+		_last_is.rpc_id(id, _quests.last_watch.state)
+
+
+## You've rung the Kittiwake's bell, or given Captain Bell her journal.
+func ask_last(wanted: LastWatch.State) -> void:
+	if _party.runs_the_sea():
+		last_asked.emit(wanted)
+	else:
+		_wants_last.rpc_id(Party.HOST, wanted)
+
+
+func say_last(state: LastWatch.State) -> void:
+	if Party.together:
+		_last_is.rpc(state)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _wants_last(wanted: int) -> void:
+	if _party.mate_of(multiplayer.get_remote_sender_id()) and wanted in [LastWatch.State.RUNG, LastWatch.State.GIVEN]:
+		last_asked.emit(wanted as LastWatch.State)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _last_is(state: int) -> void:
+	if state >= 0 and state < LastWatch.State.size():
+		last_is.emit(state as LastWatch.State)
 
 
 func touch(stone: int) -> void:

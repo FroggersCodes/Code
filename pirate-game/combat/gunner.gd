@@ -11,6 +11,7 @@ signal asked(ship: Ship, side: float, target: Ship, spot: Vector3)
 
 const RELOAD := 5.0
 const DISTRACTED := 0.5 # how fast they load while they're mending the ship
+const BELL_HELPS := 1.3 # how much faster they load with Captain Bell watching them
 const DAMAGE := 12.0
 const SPREAD := 0.014
 const ARC := 42.0 # how far forwards or backwards you can look, in degrees
@@ -30,7 +31,7 @@ func load_guns(ship: Ship, delta: float) -> void:
 	ship.balls = _captain.supplies[Captain.CANNONBALLS]
 	for i in 2:
 		if ship.loading[i] > 0.0:
-			ship.loading[i] = maxf(ship.loading[i] - delta * (DISTRACTED if ship.is_mending else 1.0), 0.0)
+			ship.loading[i] = maxf(ship.loading[i] - delta * (DISTRACTED if ship.is_mending else 1.0) * (BELL_HELPS if ship.has_bell else 1.0), 0.0)
 			if ship.loading[i] == 0.0:
 				loaded.emit()
 

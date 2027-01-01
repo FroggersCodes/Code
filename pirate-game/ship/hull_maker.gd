@@ -324,6 +324,8 @@ func _add_stern() -> void:
 	for side: float in [-1.0, 1.0]:
 		var spot := _on_side(0.085, levels[0].x)
 		_window(Transform3D(spot.basis if side > 0.0 else Basis(Vector3.UP, -spot.basis.get_euler().y), spot.origin * Vector3(side, 1, 1)), Vector2(0.52, levels[0].y * 0.92))
+		if _paint.style == ShipPaint.Style.LAMPLIT:
+			_light_every_window(side, levels[0])
 
 	for i in 3 if _type.masts == 3 else 1:
 		var u: float = [0.0, -0.72, 0.72][i]
@@ -339,6 +341,18 @@ func _add_stern() -> void:
 	solid.use(Surface.IRON, IRON)
 	for y: float in [0.3, 0.85]:
 		solid.box(Vector3(0.0, high * y, post.z + 0.2), Vector3(0.17, 0.07, 0.62), 0.01)
+
+
+## The Kittiwake's got them all the way along: more in the cabin, and a row of little ones below the guns.
+func _light_every_window(side: float, cabin: Vector2) -> void:
+	var spots: Array[Vector3] = [Vector3(0.155, cabin.x, 1.0), Vector3(0.225, cabin.x, 1.0)]
+	for i in 8:
+		var t := 0.1 + i * 0.098
+		if t < _gate.x - 0.02 or t > _gate.y + 0.02: # the ladder's there
+			spots.append(Vector3(t, _shape.deck_y(t) * 0.68, 0.0))
+	for spot in spots:
+		var on := _on_side(spot.x, spot.y)
+		_window(Transform3D(on.basis if side > 0.0 else Basis(Vector3.UP, -on.basis.get_euler().y), on.origin * Vector3(side, 1, 1)), Vector2(0.5, cabin.y * 0.9) if spot.z > 0.0 else Vector2(0.36, 0.34))
 
 
 ## A cabin window with a frame, facing +Z of `where`.

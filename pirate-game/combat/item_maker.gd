@@ -45,6 +45,7 @@ const BLADES: Dictionary[Item, Vector2] = {
 	Item.CUTLASS: Vector2(0.25, 0.74), Item.RUSTY_CUTLASS: Vector2(0.25, 0.74), Item.DEAD_MANS_BLADE: Vector2(0.28, 0.9),
 	Item.AXE: Vector2(0.4, 0.56), Item.SHOVEL: Vector2(0.85, 1.2), Item.TORCH: Vector2(0.4, 0.55), Item.BONE_CLUB: Vector2(0.3, 0.52),
 	Item.FORGE_HAMMER: Vector2(0.4, 0.66), Item.CINDER_CUTLASS: Vector2(0.25, 0.74), Item.TIDECUTTER: Vector2(0.25, 0.8),
+	Item.BELLS_CUTLASS: Vector2(0.25, 0.74),
 }
 
 
@@ -65,6 +66,13 @@ static func draw(model: MeshMaker, item: Item) -> void:
 		Item.CINDER_CUTLASS:
 			_cutlass(model, Color("3a3230"), Color("8a4a24"))
 			_embers(model)
+		Item.BELLS_CUTLASS: # blued steel and silver, with a ribbon round the grip
+			_cutlass(model, Color("5d7488"), Color("d4d9dc"))
+			model.use(Surface.CLOTH, Color("2f7a86"))
+			for i in 3:
+				model.spar(Vector3(0.0, 0.066 - i * 0.009, 0.0), Vector3(0.0, 0.06 - i * 0.009, 0.0), 0.0185, 0.0185, 10)
+			for side: float in [-1.0, 1.0]:
+				model.tube(PackedVector3Array([Vector3(0.016 * side, 0.058, 0.012), Vector3(0.026 * side, 0.02, 0.03), Vector3(0.02 * side, -0.03, 0.034), Vector3(0.032 * side, -0.075, 0.042)]), PackedFloat32Array([0.004, 0.0062, 0.0058, 0.0025]), 6)
 		Item.TWIN_PISTOL:
 			_pistol(model)
 			model.glow = 0.45

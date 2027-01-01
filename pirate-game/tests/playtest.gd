@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "ending_0", "ending_1", "ending_2", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
 
 var main: Node
 var failures := 0
@@ -1585,6 +1585,142 @@ func story() -> void:
 	await _wait(3)
 	_check(quests.has_every_page() and quests.step(Quests.Job.LAST) == "wait", "once you've got every page, there's one thing left to do")
 	_check_heard(["paper", "chime", "rumble"])
+
+
+## The last watch on the Kittiwake. 0 is saving Captain Bell, 1 is sinking her in a proper fight, and 2 is being too late.
+func ending(number: int) -> void:
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var player: Player = main.player
+	var watch: LastWatch = main.last_watch
+	var last: SkeletonShip = watch.ship
+	main.weather._next_storm = 9999.0
+	captain.ship = preload("res://ship/brig.tres")
+	captain.upgrades.hull = 2
+	captain.upgrades.guns = 2
+	captain.supplies[Captain.CANNONBALLS] = 300
+	main._refit()
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	main.weather.hour = 23.9
+	main.ship.place(LastWatch.WHERE + Vector3(0.0, 0.0, -230.0), PI)
+	player.board(main.ship.model.eye)
+	await _wait(90)
+	_check(main.weather.hour < 1.0 and not last.visible, "the Kittiwake doesn't come up while there are pages missing")
+	_check(quests.step(Quests.Job.LAST) == "", "and nobody's told you about her")
+	captain.pages.assign(Quests.TORN)
+	main.weather.hour = 23.9
+	await _wait(3)
+	_check(quests.step(Quests.Job.LAST) == "wait" and quests.place_of(Quests.Job.LAST) == LastWatch.WHERE, "with every page, you know where to wait")
+	_check(await _until(func() -> bool: return last.visible, 20.0), "at midnight, she comes up")
+	_check(quests.step(Quests.Job.LAST) == "fight" and watch.crew.size() > 2 and watch.captain.person.look_seed == LastWatch.LOST, "with her crew, and Captain Bell at the wheel")
+	_check(last.people.is_empty(), "and nobody standing inside them")
+	_check(await _until(func() -> bool: return last.mood == SkeletonShip.Mood.HUNT, 60.0), "she comes after you")
+	if number == 1:
+		await _walk_to_wheel()
+		await _press_for("Take the wheel")
+		var frames := 0
+		while last.mood == SkeletonShip.Mood.HUNT and main.state == main.State.PLAYING and frames < 30 * 240:
+			_fight(last)
+			frames += 1
+			await process_frame
+		_release_keys()
+		print("  stopped her in %d seconds, with %d of %d hull left and %d cannonballs fired" % [frames / 30.0, main.ship.hull, main.ship.max_hull(), 300 - captain.supplies[Captain.CANNONBALLS]])
+		_check(watch._shouts == 3, "Captain Bell has something to say about it (%d of 3)" % watch._shouts)
+	else:
+		last.hull = 0.0
+	await _wait(3)
+	_check(last.mood == SkeletonShip.Mood.STOPPED and last.hull > 0.0 and last.is_afloat(), "she stops, but she doesn't sink")
+	_check(quests.step(Quests.Job.LAST) == "choose", "now it's up to you")
+	last.hurt(20.0, main.ship)
+	_check(last.hull == SkeletonShip.LAST_GASP, "cannonballs that were on their way don't decide it for you")
+	match number:
+		0: await _save_her(watch)
+		1: await _sink_her(watch)
+		2: await _miss_her(watch)
+
+
+func _save_her(watch: LastWatch) -> void:
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var player: Player = main.player
+	var last := watch.ship
+	main.ship.place(last.position + Basis(Vector3.UP, last.heading) * Vector3(45.0, 0.0, 0.0), last.heading)
+	player.go_ashore(last.to_global(Vector3(last.type.beam * 0.5 + 12.0, 0.0, 0.0)) * Vector3(1, 0, 1), 0.0)
+	await _wait(10)
+	_check(await _climb_aboard(last), "her ladder's there to climb")
+	_check(watch.is_on_her() and quests.step(Quests.Job.LAST) == "bell" and last.is_spared, "nobody can sink her with you aboard")
+	_check(main.state == main.State.PLAYING, "and you're still playing")
+	var left := watch._left
+	await _wait(60)
+	_check(watch._left >= left, "she doesn't go down while you're looking around")
+	await _walk_to_moving(func() -> Vector3: return last.to_global(last.model.bell * Vector3(1, 0, 1) + Vector3(-0.4, 0.0, -1.2)), 20.0, 0.8)
+	_check(await _press_for("Ring the ship's bell"), "you can ring her bell")
+	_check(watch.state == LastWatch.State.RUNG and quests.step(Quests.Job.LAST) == "journal", "and it does something")
+	await _walk_to_wheel()
+	_check(await _until(watch.is_listening, 30.0), "the crew remember who they were")
+	await _wait(60)
+	_check(watch.crew.all(func(local: Local) -> bool: return not local.visible), "and they're gone")
+	_check(await _press_for("Give Captain Bell her journal"), "you can give Captain Bell her journal")
+	_check(watch.state == LastWatch.State.GIVEN and watch.captain.is_telling(), "she reads it")
+	_check(await _until(func() -> bool: return last.mood == SkeletonShip.Mood.SINK, 40.0), "she tells you to get off")
+	_check(watch.captain.person.look_seed == LastWatch.FOUND, "she's herself again")
+	_check(captain.ending == Captain.Ending.SAVED and main.ship.has_bell, "you've saved her")
+	_check(await _until(func() -> bool: return not watch.captain.visible, 5.0), "she goes over the side first")
+	_check(await _until(func() -> bool: return player.mode == Player.Mode.FOOT and player.swimming, 40.0), "the sea lifts you off the deck")
+	_check(main.state == main.State.PLAYING and not player.has_fallen, "you don't go down with her")
+	_check(await _climb_aboard(main.ship), "you get back to your own ship")
+	var mate: FirstMate = main.ship.first_mate
+	_check(await _until(func() -> bool: return mate.visible and mate.is_talking(), 40.0), "she's there, and she's got something to say about it")
+	_check(await _until(func() -> bool: return main.journal.visible, 20.0) and main.journal.spread == 5, "the journal opens at the last page")
+	_press_key("use")
+	await _wait(3)
+	_check("The End" in main.hud.get_node("%MessageText").text, "and that's the end")
+	_check(quests.step(Quests.Job.LAST) == "" and not main.skeletons._is_time_for(last.patrol), "the Kittiwake's gone for good")
+	await _walk_to_wheel()
+	await _walk_to_moving(func() -> Vector3: return mate.global_position, 6.0, 1.4)
+	_face(mate.global_position)
+	await _wait(3)
+	_check(await _press_for("Talk to Captain Bell") and mate.is_talking(), "you can talk to her")
+	_check(main.gunner.BELL_HELPS > 1.0, "and your guns load faster")
+	main._save()
+	main.free()
+	await _start("ending_0", true)
+	_check(main.ship.has_bell and main.captain.ending == Captain.Ending.SAVED, "she's still there tomorrow")
+
+
+func _sink_her(watch: LastWatch) -> void:
+	var captain: Captain = main.captain
+	var last := watch.ship
+	await _wait(int(LastWatch.GRACE * 30.0) + 10)
+	last.hurt(SkeletonShip.LAST_GASP, main.ship)
+	await _wait(3)
+	_check(last.mood == SkeletonShip.Mood.SINK and watch.state == LastWatch.State.SUNK, "she goes down")
+	_check(captain.ending == Captain.Ending.SUNK and not main.ship.has_bell, "that's the other ending")
+	_check(main.BELLS_CUTLASS in captain.gear, "her sword's yours")
+	_check(await _until(func() -> bool: return main.journal.visible, 20.0) and main.journal.spread == 5, "the journal opens at the last page")
+	_press_key("use")
+	await _wait(3)
+	_check("The End" in main.hud.get_node("%MessageText").text, "and that's the end")
+	_check(main.quests.step(Quests.Job.LAST) == "" and not main.skeletons._is_time_for(last.patrol), "the Kittiwake's gone for good")
+
+
+func _miss_her(watch: LastWatch) -> void:
+	var last := watch.ship
+	watch._left = 1.0
+	_check(await _until(func() -> bool: return last.mood == SkeletonShip.Mood.SINK, LastWatch.GRACE + 3.0), "she doesn't wait for ever")
+	_check(watch.state == LastWatch.State.LATE and main.captain.ending == Captain.Ending.NONE, "that isn't an ending")
+	_check(main.quests.step(Quests.Job.LAST) == "wait", "you can try again")
+	_check(await _until(func() -> bool: return not last.visible, 40.0), "she's gone")
+	await _wait(30)
+	_check(not last.visible, "she doesn't come straight back")
+	main.skeletons._waiting[last.patrol] = 0.0
+	main.weather.hour = 23.95
+	_check(await _until(func() -> bool: return last.visible, 20.0), "but she's there the next midnight")
+	_check(last.hull == last.max_hull() and not last.is_welcoming and watch.state == LastWatch.State.SAILING, "as good as new")
+	_check(watch.crew.all(func(local: Local) -> bool: return local.visible) and watch.captain.visible, "with everybody back at their posts")
+	main.weather.hour = 5.7
+	_check(await _until(func() -> bool: return last.mood == SkeletonShip.Mood.DIVE or last.mood == SkeletonShip.Mood.HUNT, 30.0), "and she doesn't like the sun")
 
 
 ## Goes up to somebody in the story and hears everything they've got to say.

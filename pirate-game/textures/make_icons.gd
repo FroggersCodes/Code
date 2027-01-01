@@ -27,6 +27,7 @@ const PICTURES: Dictionary[String, Outfit.Item] = {
 	"trident": Outfit.Item.TRIDENT,
 	"storm_gun": Outfit.Item.STORM_GUN,
 	"harpoon_gun": Outfit.Item.HARPOON_GUN,
+	"bells_cutlass": Outfit.Item.BELLS_CUTLASS,
 }
 
 var _view := SubViewport.new()

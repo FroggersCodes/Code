@@ -26,6 +26,7 @@ const INES_PAYS := 150
 const CLOSE := 200.0 # metres from somebody before they're on your compass
 const BELLS := 3
 const WIDOW := &"widow"
+const KITTIWAKE := &"last"
 
 var tellers: Dictionary[String, Storyteller] = {}
 ## The stones on the Whispering Stones, which have to be woken in the right order.
@@ -203,7 +204,7 @@ func place_of(job: Job) -> Vector3:
 		"stones": return stones.global_position
 		"hunt": return widow_at.call()
 		"answer": return _mountain()
-		"wait", "fight", "choose": return last_watch.place() if last_watch else Vector3.INF
+		"wait", "fight", "choose", "bell": return last_watch.place() if last_watch else Vector3.INF
 	return Vector3.INF
 
 
@@ -220,7 +221,9 @@ func _label_for(job: Job) -> String:
 		"stones": return "The Whispering Stones"
 		"page": return "The altar" if job == Job.HERON else "Granny Brine"
 		"answer": return "Where the mountain smokes"
-		"wait", "fight", "choose": return "Where the Kittiwake went down"
+		"wait": return "Where the Kittiwake went down"
+		"fight", "choose": return "The Kittiwake"
+		"bell": return "The ship's bell"
 	return {"pell": "Tam Pell", "ines": "Ines Marrow", "anselm": "Brother Anselm", "granny": "Granny Brine", "wick": "Crab Cay"}[TELLERS[job]]
 
 

@@ -15,6 +15,7 @@ const CLOTH := preload("res://ship/sail.tres")
 
 ## Where your eyes are when you stand at the wheel. build() works out all of these.
 var eye := Vector3.ZERO
+var bell := Vector3.ZERO # the ship's bell, on the rail in front of the wheel
 ## Where the cannonballs come out on the right-hand side. The left side is a mirror image.
 var muzzles: Array[Vector3] = []
 ## Places on deck for the crew to stand.
@@ -116,10 +117,10 @@ func _add(part_name: String, mesh: ArrayMesh) -> MeshInstance3D:
 ## What the sails are made of. The skull only shows up on black ones.
 func _canvas(style: ShipPaint.Style, color: Color) -> ShaderMaterial:
 	var canvas: ShaderMaterial = CLOTH.duplicate()
-	var ink := BONE_WHITE.darkened(0.08) if style == ShipPaint.Style.HAUNTED else Color("ff8a3c") if style == ShipPaint.Style.CINDER else color
+	var ink := BONE_WHITE.darkened(0.08) if style in [ShipPaint.Style.HAUNTED, ShipPaint.Style.LAMPLIT] else Color("ff8a3c") if style == ShipPaint.Style.CINDER else color
 	canvas.set_shader_parameter("dye", Vector3(color.r, color.g, color.b))
 	canvas.set_shader_parameter("ink", Vector3(ink.r, ink.g, ink.b))
-	canvas.set_shader_parameter("tatters", [0.0, 0.62, 1.0, 0.8][style])
+	canvas.set_shader_parameter("tatters", [0.0, 0.62, 1.0, 0.8, 0.5][style])
 	canvas.set_shader_parameter("ship_luck", fmod(get_instance_id() * 0.0137, 5.0))
 	return canvas
 
@@ -330,6 +331,7 @@ func _lay_out(guns: int) -> void:
 	# The wheel is right of centre so the mast doesn't hide what you're steering at.
 	var back := _shape.deck_y(0.13) + _type.stern_deck_height
 	eye = Vector3(_type.beam * 0.19, back + EYE_HEIGHT, _shape.z(0.13, 0.0))
+	bell = Vector3(_shape.half_width(ShipShape.STERN_DECK) * 0.45, back + ShipShape.RAIL_HEIGHT + 0.2, _shape.z(ShipShape.STERN_DECK, 0.0))
 	var middle := _shape.gate()
 	gangway = Vector3(_shape.half_width(middle), _shape.deck_y(middle), _shape.z(middle, 0.0))
 	lantern = Vector3(0.0, _shape.rail_y(0.0, true) + 1.0, _shape.z(0.0, back) + 0.1)
@@ -394,7 +396,7 @@ func _draw_wheel(hull: MeshMaker, paint: ShipPaint) -> ArrayMesh:
 ## Skeletons fly a big black flag with one of their own on it. Traders fly their own stripes.
 func _raise_flag(style: ShipPaint.Style, color: Color) -> void:
 	var high := _type.mast_height
-	if style == ShipPaint.Style.HAUNTED or style == ShipPaint.Style.CINDER:
+	if style in [ShipPaint.Style.HAUNTED, ShipPaint.Style.CINDER, ShipPaint.Style.LAMPLIT]:
 		_flag = Flag.make(Vector2(high * 0.34, high * 0.235), BLACK_FLAG, Flag.Emblem.SKELETON, BONE_WHITE, 0.32)
 	elif color == Color.BLACK:
 		_flag = Flag.make(Vector2(high * 0.21, high * 0.14), BLACK_FLAG, Flag.Emblem.SKULL)

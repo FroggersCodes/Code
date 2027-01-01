@@ -2,6 +2,8 @@ extends Node3D
 ## Runs the game: spawning at a village, sailing, walking about, and sinking.
 
 enum State { CHOOSING, PLAYING, SINKING }
+## What's left of the story once it's ended: meeting Captain Bell on your ship, a moment's peace, and the last page.
+enum Epilogue { NONE, MEETING, WAITING, READING }
 
 const SINKING_SECONDS := 4.0
 const MOORING_RANGE := 45.0
@@ -18,6 +20,7 @@ const HELPED_HEALTH := 40.0
 const GIVE_UP := 1.2 # seconds you have to hold E
 const SAVE := "user://captain.tres"
 const SMITH_LINES: Array[String] = ["Not bad. For a pirate.", "I've seen worse. I've made worse.", "That hammer does half the work, you know.", "Mind where you point that."]
+const BELLS_CUTLASS := preload("res://combat/gear/bells_cutlass.tres")
 const FIRST_WINDOW := 28460 # each window of the game holds on to a number of its own, from here up
 const WINDOWS := 8
 
@@ -44,6 +47,8 @@ var _hint_cooldown := 0.0
 var _knows_cannons := false
 var _knows_swords := false
 var _knows_the_plank := false
+var _epilogue := Epilogue.NONE
+var _epilogue_in := 0.0 # seconds
 var _knows_mending := false
 var _knows_shelves := false
 var _page_to_read := -1 # of the journal, as soon as you've got a moment
@@ -74,6 +79,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var ship: Ship = $Ship
 @onready var gangplank: Gangplank = $Gangplank
 @onready var murk: Murk = $Murk
+@onready var last_watch: LastWatch = $LastWatch
 @onready var flotsam: Flotsam = $Flotsam
 @onready var drowned: DrownedShips = $DrownedShips
 @onready var discoveries: Discoveries = $Discoveries
@@ -420,6 +426,8 @@ func _process(delta: float) -> void:
 	ship.float_on(ocean, delta)
 	party.move_ships(ocean, delta)
 	player.vessels = captains_ships()
+	if last_watch.ship.is_welcoming:
+		player.vessels.append(last_watch.ship)
 	_open_gates(delta)
 
 	# They only chase ships that somebody's on, and merchants while there's somebody to see it.
@@ -463,21 +471,27 @@ func _process(delta: float) -> void:
 		for vessel in captains_ships():
 			_make_way(vessel, delta)
 		_run_the_ship(delta)
-		gunner.update(player, ship, skeletons.ships(), hud)
+		if last_watch.is_on_her():
+			hud.reticle.show_aim(0.0)
+		else:
+			gunner.update(player, ship, skeletons.ships(), hud)
 		fighter.update(_spot != null and _spot.shovel, delta)
 		anvil.update(delta)
 		ambush.update(delta)
 		discoveries.update(delta)
 		_mind_the_gates(delta)
 		folk.update(player, delta)
+		last_watch.update(delta)
+		_finish_the_story(delta)
 		wildlife.update(player, player.ship, ocean, delta)
 		_update_action(delta)
 		quests.update()
 		quests.stones.let_you_touch(quests.step(Quests.Job.HERON) == "stones")
 		_update_hud()
 		graphics.watch()
-		if player.is_aboard() and player.ship.hull <= 0.0 or ship.hull <= 0.0 and not Party.together:
-			_go_down(player.ship if player.is_aboard() else ship)
+		var is_going := player.is_aboard() and player.ship.hull <= 0.0 and not last_watch.is_on_her()
+		if is_going or ship.hull <= 0.0 and not Party.together:
+			_go_down(player.ship if is_going else ship)
 	if Party.together:
 		if state != State.PLAYING or dungeon.is_on:
 			ambush.update(delta) # your friends could still be in the middle of it
@@ -519,7 +533,7 @@ func _process(delta: float) -> void:
 
 ## Your crew carries on wherever you are.
 func _run_the_ship(delta: float) -> void:
-	if player.is_aboard() and not player.frozen and Input.is_action_just_pressed("repair"):
+	if player.is_aboard() and not player.frozen and not last_watch.is_on_her() and Input.is_action_just_pressed("repair"):
 		if player.ship == ship:
 			carpenter.ask()
 		else:
@@ -784,6 +798,7 @@ func _connect_story() -> void:
 			return false
 		porter.let_go()
 		return true
+	quests.last_watch = last_watch
 	quests.set_up(captain, folk, weather, sounds, hud)
 	quests.widow_at = func() -> Vector3:
 		for enemy: SkeletonShip in skeletons.ships():
@@ -803,8 +818,14 @@ func _connect_story() -> void:
 			hud.say("%s has found a page of the journal for both of you. Press J to read it." % mate.called, Hud.GOLD, 6.0)
 			_save())
 	party.tale.touched.connect(_hear_stone)
+	last_watch.set_up(skeletons, player, party, quests, captain, hud, sounds, flotsam, ocean)
+	last_watch.ended.connect(_on_story_ended)
+	party.ghost = last_watch.ship
+	ship.has_bell = captain.ending == Captain.Ending.SAVED
 	skeletons.is_going_on = func(part: StringName) -> bool:
-		return party.tale.is_anyone_in(SharedTale.Part.WIDOW) and not _is_box_about() if part == Quests.WIDOW else false
+		if part == Quests.WIDOW:
+			return party.tale.is_anyone_in(SharedTale.Part.WIDOW) and not _is_box_about()
+		return party.tale.is_anyone_in(SharedTale.Part.LAST)
 	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void:
 		if enemy.patrol.part == Quests.WIDOW and party.runs_the_sea():
 			var box := Prize.make(Wares.STRONGBOX)
@@ -826,7 +847,11 @@ func _connect_story() -> void:
 		quests.track(job)
 		sounds.play("click", 0.6, 1.2)
 		_save())
-	journal.closed.connect(func() -> void: player.frozen = false)
+	journal.closed.connect(func() -> void:
+		player.frozen = false
+		if _epilogue == Epilogue.READING:
+			_epilogue = Epilogue.NONE
+			_say_the_end())
 
 
 static func _is_strongbox(prize: Prize) -> bool:
@@ -863,6 +888,51 @@ func _hear_stone(stone: int, _by: Mate = null) -> void:
 			if stones.is_open() and state == State.PLAYING:
 				sounds.play("rumble", 0.8)
 				hud.say(Tale.line("stones.open"), Hud.GOLD, 4.0)
+
+
+## It's over, one way or the other. What comes next waits until you've got a moment.
+func _on_story_ended(ending: Captain.Ending) -> void:
+	_epilogue_in = 9.0
+	if ending == Captain.Ending.SUNK:
+		_epilogue = Epilogue.WAITING
+		hud.say(Tale.line("last.sunk"), Hud.PLAIN, 8.0)
+		if BELLS_CUTLASS not in captain.gear:
+			captain.gear.append(BELLS_CUTLASS)
+			hud.explain("Captain Bell's cutlass is floating where she went down. You fish it out. Hold Q to choose it.", 12.0)
+	else:
+		_epilogue = Epilogue.MEETING
+		ship.has_bell = true
+		ship.first_mate.hide()
+		hud.explain("Swim back to your ship.", 10.0)
+	_save()
+
+
+## Captain Bell has a look at your ship, you read the last page, and that's the end.
+func _finish_the_story(delta: float) -> void:
+	for vessel in captains_ships():
+		if vessel.first_mate and vessel.distance_to(player.global_position) < 40.0:
+			vessel.first_mate.update(player, delta)
+	match _epilogue:
+		Epilogue.MEETING:
+			_epilogue_in -= delta
+			if ship.first_mate.visible or is_on(ship) or _epilogue_in < -12.0: # she needs a moment to swim across
+				ship.first_mate.show()
+			if is_on(ship) and player.mode != Player.Mode.CLIMB and _epilogue_in < 0.0:
+				ship.first_mate.tell(Tale.lines("last.saved"))
+				_epilogue = Epilogue.WAITING
+				_epilogue_in = 7.0
+		Epilogue.WAITING:
+			_epilogue_in -= delta
+			if _epilogue_in <= 0.0 and not player.frozen and player.visible and not player.has_fallen and not dungeon.is_on:
+				_epilogue = Epilogue.READING
+				open_journal(Quests.ENDING)
+
+
+func _say_the_end() -> void:
+	hud.say(Tale.line("last.end"), Hud.GOLD, 6.0)
+	sounds.play("bell", 0.8, 0.8)
+	await get_tree().create_timer(6.5, false).timeout
+	hud.say(Tale.line("last.after"), Hud.PLAIN, 5.0)
 
 
 func _on_page_found(number: int, is_from_friend: bool) -> void:
@@ -1395,7 +1465,7 @@ func _gather(delta: float) -> void:
 func _keep_a_lookout(delta: float) -> void:
 	_lookout_rest -= delta
 	var from := player.ship
-	if _lookout_rest > 0.0 or not player.is_aboard() or from.moored_at or skeletons.hunter(from):
+	if _lookout_rest > 0.0 or not player.is_aboard() or last_watch.is_on_her() or from.moored_at or skeletons.hunter(from):
 		return
 	var item := flotsam.spotted(from.position)
 	if not item:
@@ -1502,6 +1572,9 @@ func _take_key_piece(wreck: SunkenWreck) -> void:
 func _on_ship_rose(enemy: SkeletonShip) -> void:
 	if state != State.PLAYING or dungeon.is_on or enemy.distance_to(player.global_position) > 420.0:
 		return
+	if enemy.is_kittiwake(): # LastWatch says something about it
+		player.shake(0.5)
+		return
 	hud.say("The sea's boiling. Something's coming up!", Hud.BAD, 4.0)
 	player.shake(0.5)
 
@@ -1509,14 +1582,14 @@ func _on_ship_rose(enemy: SkeletonShip) -> void:
 func _on_noticed(enemy: SkeletonShip) -> void:
 	if not is_on(enemy.prey):
 		return
-	hud.say("%s has seen you!" % enemy.patrol.title if enemy.patrol.has_a_name() else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
+	hud.say(Tale.line("last.sees_you") if enemy.is_kittiwake() else "%s has seen you!" % enemy.patrol.title if enemy.patrol.has_a_name() else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
 	if not _knows_cannons:
 		_knows_cannons = true
 		hud.explain("Look out over the left or right side and click to fire your cannons.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
 
 
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
-	if state != State.PLAYING or dungeon.is_on or player.ship.distance_to(enemy.position) > 260.0:
+	if state != State.PLAYING or dungeon.is_on or enemy.is_kittiwake() or player.ship.distance_to(enemy.position) > 260.0:
 		return
 	if enemy.victim and enemy.victim.hull > 0.0 and (ship in enemy.hit_by or player.ship in enemy.hit_by):
 		var thanks := randi_range(30, 50)
@@ -1656,6 +1729,18 @@ func _wheel_action() -> String:
 func _deck_action() -> String:
 	var vessel := player.ship
 	var feet := vessel.to_local(player.global_position)
+	if last_watch.is_on_her():
+		var offer := last_watch.offer(feet)
+		if offer:
+			_action = offer[1]
+			return offer[0]
+		var way_down := _ladder_over_the_side(vessel, feet)
+		if way_down:
+			_action = player.take_hold.bind(way_down, true)
+		return "Climb down the ladder" if way_down else ""
+	if vessel.first_mate and not porter.yours and _is_looking_at(vessel.first_mate, 2.1):
+		_action = vessel.first_mate.ask
+		return "Go on..." if vessel.first_mate.is_telling() else vessel.first_mate.prompt
 	if porter.yours and vessel != ship and _is_by_the_stores(feet):
 		var friend := party.owner_of(vessel)
 		if friend:
@@ -1690,6 +1775,11 @@ func _deck_action() -> String:
 		_action = porter.reach_for.bind(burden)
 		return "Pick up the %s" % burden.prize.describe()
 	return ""
+
+
+func _is_looking_at(somebody: Node3D, reach: float) -> bool:
+	var to := (somebody.global_position - player.global_position) * Vector3(1, 0, 1)
+	return to.length() < reach and to.normalized().dot((player.look_direction() * Vector3(1, 0, 1)).normalized()) > 0.75
 
 
 ## The ladder you're next to on deck, if you're looking out over the side and there isn't a gangplank there.
@@ -1880,7 +1970,7 @@ func _resume_playing() -> void:
 
 func _update_hud() -> void:
 	var on := player.ship
-	hud.show_ship(on, player.is_aboard())
+	hud.show_ship(on, player.is_aboard() and not last_watch.is_on_her())
 	hud.show_mending(on)
 	hud.show_wind(weather.wind, on, weather.tailwind(on))
 	hud.show_captain(captain)

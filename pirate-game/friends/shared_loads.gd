@@ -83,7 +83,7 @@ func _describe(burden: Burden) -> PackedFloat32Array:
 	row[Row.COUNT] = burden.prize.count
 	row[Row.IS_SHARED] = float(burden.prize.is_shared)
 	row[Row.CARRIER] = burden.carrier
-	row[Row.DECK] = _party.seat_of(burden.vessel) + 1 if burden.vessel else 0
+	row[Row.DECK] = _party.deck_of(burden.vessel) + 1 if burden.vessel else 0
 	row[Row.X] = burden.at.origin.x
 	row[Row.Y] = burden.at.origin.y
 	row[Row.Z] = burden.at.origin.z
@@ -117,7 +117,7 @@ func _there_is(number: int, row: PackedFloat32Array) -> void:
 	var good := int(row[Row.GOOD])
 	var carrier := int(row[Row.CARRIER])
 	var deck := int(row[Row.DECK]) - 1
-	var vessel := _party.ship_in(deck) if deck >= 0 else null
+	var vessel := _party.ship_with_deck(deck) if deck >= 0 else null
 	if good < 0 or good >= Wares.ALL.size() or deck >= 0 and not vessel:
 		return
 	var burden := _porter.find(number)

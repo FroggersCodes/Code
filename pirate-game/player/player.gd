@@ -354,6 +354,15 @@ func _leave_ship() -> void:
 	transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), feet)
 
 
+## The ship's going under, and it leaves you floating there.
+func wash_off() -> void:
+	if mode == Mode.CLIMB:
+		_drop_off(Vector3.ZERO)
+	elif is_aboard():
+		_pace = Vector3.ZERO
+		_leave_ship()
+
+
 ## The other way round: your feet have come down on a deck or a rail, at this spot in the ship's own space.
 func _step_aboard(vessel: Ship, where: Vector3) -> void:
 	_let_eyes_glide(0.25)

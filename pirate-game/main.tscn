@@ -66,6 +66,7 @@
 [ext_resource type="Resource" path="res://combat/gear/trident.tres" id="84"]
 [ext_resource type="Resource" path="res://combat/gear/storm_gun.tres" id="85"]
 [ext_resource type="Resource" path="res://combat/gear/harpoon_gun.tres" id="86"]
+[ext_resource type="Resource" path="res://combat/gear/bells_cutlass.tres" id="bells_cutlass"]
 [ext_resource type="Resource" path="res://dungeon/delves/mount_cinder.tres" id="57"]
 [ext_resource type="PackedScene" path="res://ui/ledger.tscn" id="58"]
 [ext_resource type="PackedScene" path="res://ui/journal.tscn" id="ui_journal"]
@@ -145,10 +146,13 @@ script = ExtResource("49")
 
 [node name="Fighter" type="Node3D" parent="."]
 script = ExtResource("44")
-everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42"), ExtResource("53"), ExtResource("54"), ExtResource("55"), ExtResource("80"), ExtResource("81"), ExtResource("82"), ExtResource("83"), ExtResource("84"), ExtResource("85"), ExtResource("86")])
+everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42"), ExtResource("53"), ExtResource("54"), ExtResource("55"), ExtResource("80"), ExtResource("81"), ExtResource("82"), ExtResource("83"), ExtResource("84"), ExtResource("85"), ExtResource("86"), ExtResource("bells_cutlass")])
 
 [node name="Porter" type="Node3D" parent="."]
 script = ExtResource("69")
+
+[node name="LastWatch" type="Node3D" parent="."]
+script = ExtResource("last_watch")
 
 [node name="Quests" type="Node" parent="."]
 script = ExtResource("71")
@@ -228,6 +232,21 @@ carries = ExtResource("57")
 gold_min = 120
 gold_max = 170
 skulls = 2
+
+[node name="TheKittiwake" type="Marker3D" parent="SkeletonFleet"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0, 820)
+script = ExtResource("24")
+title = "The Kittiwake"
+type = ExtResource("32")
+reach = 80.0
+minutes_until_back = 4.0
+hull_level = 2
+bite = 0.8
+rises_at_midnight = true
+part = &"last"
+gold_min = 200
+gold_max = 260
+skulls = 0
 
 [node name="Merchants" type="Node3D" parent="."]
 script = ExtResource("29")
