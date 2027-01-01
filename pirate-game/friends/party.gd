@@ -35,8 +35,6 @@ var seat := 0
 var port := PORT
 ## Where you are, for your friends.
 var place := Mate.Place.AWAY
-## The Kittiwake. It isn't anybody's ship, but you can walk about on it.
-var ghost: Ship
 var delves: Array[Delve] = [] # every dungeon there is, in the same order for everyone
 
 var _player: Player
@@ -331,19 +329,6 @@ func owner_of(ship: Ship) -> Mate:
 	return null
 
 
-func your_ship() -> Ship:
-	return _ship
-
-
-## A number for the deck somebody's on: a captain's seat, or MOST if it's the Kittiwake. -1 isn't either.
-func deck_of(ship: Ship) -> int:
-	return MOST if ghost and ship == ghost else seat_of(ship)
-
-
-func ship_with_deck(number: int) -> Ship:
-	return ghost if number == MOST else ship_in(number)
-
-
 ## The seat of a captain's ship, or -1 if it isn't one.
 func seat_of(ship: Ship) -> int:
 	if ship == _ship:
@@ -416,8 +401,7 @@ func move_ships(ocean: Ocean, delta: float) -> void:
 ## Puts friends where they are, once every ship has moved, and tells them all about you.
 func move_people(delta: float) -> void:
 	for mate in mates:
-		mate.move(ship_with_deck(mate.deck) if mate.deck >= 0 else null, delta)
-		mate.ship.has_bell = mate.lacks & SharedTale.Part.BELL != 0
+		mate.move(ship_in(mate.deck) if mate.deck >= 0 else null, delta)
 		mate.visible = mate.visible and (mate.place == Mate.Place.DUNGEON) == (place == Mate.Place.DUNGEON)
 		_bump_into(mate, delta)
 	fights.update(delta)
@@ -454,7 +438,7 @@ func _describe_you() -> PackedFloat32Array:
 		if not _captain.scroll_to(delves[i]):
 			lacks |= 1 << i
 	lacks |= tale.your_parts()
-	return Mate.describe(place, _player, deck_of(_player.ship), _fighter, lacks)
+	return Mate.describe(place, _player, seat_of(_player.ship), _fighter, lacks)
 
 
 ## True if one of your friends still needs the scroll to a dungeon.

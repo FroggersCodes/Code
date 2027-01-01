@@ -68,20 +68,6 @@ var is_welcoming := false:
 		if is_node_ready():
 			_show_ladders()
 
-## True when Captain Bell's your first mate.
-var has_bell := false:
-	set(value):
-		if value == has_bell:
-			return
-		has_bell = value
-		if first_mate:
-			first_mate.queue_free()
-			first_mate = null
-		if has_bell:
-			first_mate = FirstMate.new(self)
-			add_child(first_mate)
-var first_mate: FirstMate
-
 var hull := 100.0 # health left
 var torn := 0.0 # holes in the sails
 var sails := 0.0 # 0 is rolled up, 1 is full

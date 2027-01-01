@@ -6,13 +6,11 @@ extends Ship
 
 signal noticed_you
 
-enum Mood { PATROL, HUNT, SINK, RISE, DIVE, STOPPED } # only the Kittiwake stops before she sinks
+enum Mood { PATROL, HUNT, SINK, RISE, DIVE }
 
 const GUN_RANGE := 115.0
 const GOOD_RANGE := 58.0 # they like to fight from about this far away
 const ARC := 0.35 # radians either side of straight out
-const LAST_GASP := 45.0 # how much hull she's got left then
-const LOW := 0.8 # metres lower in the water by the end of that
 const HASTE := 0.86 # a little slower than your ship, so you can get away
 
 @export var sight := 230.0
@@ -24,7 +22,6 @@ var mood := Mood.PATROL
 var patrol: SkeletonPatrol
 var prey: Ship # who it's after
 var victim: MerchantShip # the merchant it attacked, even if it's fighting you now
-var is_spared := false # cannonballs don't do anything to her, because of who's aboard
 
 var _goal := Vector3.INF
 var _loading := 0.0
@@ -36,61 +33,18 @@ func _ready() -> void:
 		hull_level = patrol.hull_level
 		gun_level = patrol.gun_level
 		damage *= patrol.bite
-		if is_kittiwake(): # LastWatch looks after everybody on board
-			_busy = true
-			crew = Crew.NONE
-			_busy = false
-			has_helmsman = false
-			sight = 320.0
 	super()
 	if patrol and patrol.is_burning:
 		add_child(Blaze.make(type))
-	if is_kittiwake():
-		_light_her_up()
-
-
-func is_kittiwake() -> bool:
-	return patrol != null and patrol.part == Quests.KITTIWAKE
-
-
-## You can see her windows from a long way off.
-func _light_her_up() -> void:
-	for spot: Vector3 in [Vector3(0.0, 2.6, type.length * 0.5 + 1.2), Vector3(type.beam * 0.5 + 1.0, 1.8, type.length * 0.3), Vector3(type.beam * -0.5 - 1.0, 1.8, type.length * 0.3),
-			Vector3(0.0, type.deck_height + 1.9, model.bell.z - 1.6), Vector3(0.0, type.deck_height + 2.2, type.length * -0.14)]:
-		var glow := OmniLight3D.new()
-		glow.position = spot
-		glow.light_color = Color("ffb648")
-		glow.light_energy = 1.5
-		glow.omni_range = 9.0
-		add_child(glow)
-
-
-func hurt(amount: float, by: Ship = null) -> void:
-	if not (mood == Mood.STOPPED and is_spared):
-		super(amount, by)
-
-
-## The Kittiwake takes her time, so that you can get off.
-func haste_to_sink() -> float:
-	return lerpf(0.17, 0.8, smoothstep(2.5, 7.0, _sunk)) if is_kittiwake() else 1.0
-
-
-## Dead in the water, and slowly filling up.
-func drift(delta: float) -> void:
-	_sunk = move_toward(_sunk, LOW, delta * LOW / 80.0)
-	if not is_copy:
-		steer(-1.0, 0.0, delta)
 
 
 func _style() -> ShipPaint.Style:
-	if is_kittiwake():
-		return ShipPaint.Style.LAMPLIT
 	return ShipPaint.Style.CINDER if patrol and patrol.is_burning else super()
 
 
 ## True while it's sailing about, rather than on its way up or down.
 func is_afloat() -> bool:
-	return visible and mood in [Mood.PATROL, Mood.HUNT, Mood.STOPPED]
+	return visible and (mood == Mood.PATROL or mood == Mood.HUNT)
 
 
 ## Decides what to do and does it. `targets` is everyone it could go after.

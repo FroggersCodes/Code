@@ -5,14 +5,12 @@ extends Node3D
 signal noticed_you(ship: SkeletonShip)
 signal sunk(ship: SkeletonShip)
 signal rose(ship: SkeletonShip) # it's coming up out of the sea
-signal stopped(ship: SkeletonShip) # she can't fight any more, but she hasn't sunk yet
 signal went_under(ship: SkeletonShip) # it's going back down by itself
 
 const SAFE_WATER := 230.0 # they don't dare come this close to a village
 const OUT_OF_SIGHT := 400.0 # how far away you have to be for a new ship to turn up
 const RISES_AWAY := 170.0 # a ship from the deep likes to come up about this far from you
 const DAWN := 5.6
-const KEEP_AWAY := 420.0
 
 @export var ship_scene: PackedScene
 @export var chest_scene: PackedScene
@@ -76,7 +74,6 @@ func hunter(prey: Ship) -> SkeletonShip:
 ## `targets` is every ship they're allowed to go after, and `eyes` is where everyone's looking from.
 func update(targets: Array[Ship], eyes: PackedVector3Array, world: World, ocean: Ocean, battle: Battle, flotsam: Flotsam, delta: float) -> void:
 	targets = targets.filter(_is_out_at_sea)
-	var left_alone := targets.filter(_is_far_from_the_kittiwake)
 	for ship in _ships:
 		if not ship.visible:
 			_waiting[ship.patrol] = _waiting.get(ship.patrol, 0.0) - delta
@@ -92,38 +89,27 @@ func update(targets: Array[Ship], eyes: PackedVector3Array, world: World, ocean:
 					_become(ship, SkeletonShip.Mood.PATROL, flotsam)
 			SkeletonShip.Mood.DIVE, SkeletonShip.Mood.SINK:
 				var is_diving := ship.mood == SkeletonShip.Mood.DIVE
-				ship.sink(delta * (1.8 if is_diving else ship.haste_to_sink()))
+				ship.sink(delta * (1.8 if is_diving else 1.0))
 				if ship.is_under_water():
 					ship.hide()
 					_waiting[ship.patrol] = 0.0 if is_diving else ship.patrol.minutes_until_back * 60.0
-			SkeletonShip.Mood.STOPPED:
-				ship.drift(delta)
-				if ship.hull <= 0.0 and not ship.is_copy:
-					_become(ship, SkeletonShip.Mood.SINK, flotsam)
 			_:
 				if ship.is_copy:
 					ship.rise(delta) # in case the host's got there first
 				elif ship.mood == SkeletonShip.Mood.PATROL and not _is_time_for(ship.patrol):
 					_become(ship, SkeletonShip.Mood.DIVE, flotsam)
 				elif ship.hull <= 0.0:
-					_become(ship, SkeletonShip.Mood.STOPPED if ship.is_kittiwake() else SkeletonShip.Mood.SINK, flotsam)
+					_become(ship, SkeletonShip.Mood.SINK, flotsam)
 				else:
 					ship.wind_help = SkeletonShip.HASTE * _weather.push(ship)
-					ship.think(targets if ship.is_kittiwake() else left_alone, world, battle, delta)
+					ship.think(targets, world, battle, delta)
 		ship.float_on(ocean, delta)
 
 
 ## Everything that happens when a ship starts coming up, going down or sinking.
 func _become(ship: SkeletonShip, mood: SkeletonShip.Mood, flotsam: Flotsam) -> void:
 	ship.mood = mood
-	ship.is_welcoming = mood == SkeletonShip.Mood.STOPPED
 	match mood:
-		SkeletonShip.Mood.STOPPED:
-			ship.show()
-			ship.hull = SkeletonShip.LAST_GASP
-			ship.anchored = true
-			ship.prey = null
-			stopped.emit(ship)
 		SkeletonShip.Mood.RISE:
 			ship.start_deep()
 			ship.show()
@@ -131,16 +117,10 @@ func _become(ship: SkeletonShip, mood: SkeletonShip.Mood, flotsam: Flotsam) -> v
 		SkeletonShip.Mood.DIVE:
 			went_under.emit(ship)
 		SkeletonShip.Mood.SINK:
-			ship.hull = 0.0
 			_spill(ship, flotsam)
 			sunk.emit(ship)
 		_:
 			ship.show()
-
-
-## She's had long enough.
-func let_sink(ship: SkeletonShip, flotsam: Flotsam) -> void:
-	_become(ship, SkeletonShip.Mood.SINK, flotsam)
 
 
 ## Does what the host says a ship is doing, or -1 when it isn't there. `is_news` is true the first time
@@ -192,11 +172,6 @@ func _raise(ship: SkeletonShip, eyes: PackedVector3Array, world: World, flotsam:
 	var on := ship.patrol.next_spot(best, world) - best
 	ship.place(best, atan2(-on.x, -on.z))
 	_become(ship, SkeletonShip.Mood.RISE, flotsam)
-
-
-## The other ships keep well away from her, so it's only you and Captain Bell.
-func _is_far_from_the_kittiwake(ship: Ship) -> bool:
-	return _ships.all(func(other: SkeletonShip) -> bool: return not (other.is_kittiwake() and other.visible) or World.flat_distance(other.position, ship.position) > KEEP_AWAY)
 
 
 func _is_out_at_sea(ship: Ship) -> bool:
