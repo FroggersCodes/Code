@@ -17,6 +17,8 @@ const GRAVITY := 15.0
 const EYES := 1.65
 const FLOAT_DEPTH := 1.4 # how deep your feet hang when you swim
 const BODY := 0.35
+const ELBOWS := 0.8 # metres between two captains
+const SHOVE := 3.0 # metres a second. It's slower than walking, so you can still squeeze past each other.
 const FOV := 72.0
 const AIMING_FOV := 58.0
 
@@ -122,6 +124,18 @@ func push_from(point: Vector3, force: float) -> void:
 	var away := (position - point) * Vector3(1.0, 0.0, 1.0)
 	var way := away.normalized() if away.length() > 0.05 else -look_direction() * Vector3(1.0, 0.0, 1.0)
 	velocity += way * force + Vector3.UP * force * 0.45
+
+
+## Takes a step to make room for somebody, but not through a wall or over the side.
+func step_aside(step: Vector3) -> void:
+	if mode == Mode.FOOT:
+		var bump := move_and_collide(step)
+		if bump:
+			move_and_collide(bump.get_remainder().slide(bump.get_normal()))
+	elif mode == Mode.DECK:
+		var next := ship.model.keep_on_deck(_deck + ship.global_basis.inverse() * step * Vector3(1.0, 0.0, 1.0), BODY)
+		if absf(ship.model.floor_at(next) - ship.model.floor_at(_deck)) < 0.45:
+			_deck = Vector3(next.x, _deck.y, next.z)
 
 
 func shake(amount: float) -> void:

@@ -274,6 +274,8 @@ func meeting() -> void:
 	_check(mate.visible and mate.place == Mate.Place.WORLD, "you can see them once they've come ashore")
 	_is_close(mate.global_position, await sam.ask("main.player.global_position"), 0.1, "they're standing where they think they are")
 	_is_close(main.player.global_position, await sam.ask("main.party.mates[0].global_position"), 0.1, "and so are you")
+	await sam.run("main.player.go_ashore(main.party.mates[0].global_position + Vector3.UP * 0.05, 0.0)")
+	await _bump(sam, "you don't stand inside each other")
 	_check(mate.ship.moored_at == main.villages()[2] and mate.ship.berth == 1 and main.ship.berth == 0, "each ship has its own berth")
 	_is_close(mate.ship.position, await sam.ask("main.ship.position"), 0.1, "their ship's in it")
 	_check(mate.ship.type == main.ship.type and mate.gangplank.visible, "with a plank to the pier")
@@ -296,6 +298,10 @@ func sailing() -> void:
 	await _pause(8.0)
 	_release_keys()
 	_check(main.moored_at == null and ship.speed > 5.0, "you set sail together")
+	await sam.run("main.player.board(main.party.mates[0].ship.to_local(main.party.mates[0].global_position), main.party.mates[0].ship)")
+	await _pause(0.8)
+	_check(main.player.mode == Player.Mode.WHEEL, "nobody can push you away from the wheel")
+	_check(await sam.ask("World.flat_distance(main.player.global_position, main.party.mates[0].global_position)") > Player.ELBOWS * 0.8, "they make room for you instead")
 	_check(mate.on == ship and await sam.ask("main.player.ship == main.party.mates[0].ship and main.player.is_aboard()"), "they come along")
 	_is_close(ship.to_local(mate.global_position), await sam.ask("main.player.ship.to_local(main.player.global_position)"), 0.15, "they stay in the same place on deck")
 	_is_close(ship.position, await sam.ask("main.player.ship.position"), 4.0, "the ship's in the same place for both of you")
@@ -341,6 +347,15 @@ func sailing() -> void:
 	_check(main.moored_at == home and main.player.mode == Player.Mode.FOOT and home.is_on_pier(main.player.position, 0.0), "she's moored, and you're on the pier")
 	_check(await sam.ask("main.player.mode") == Player.Mode.FOOT, "so are they")
 	_is_close(mate.global_position, await sam.ask("main.player.global_position"), 0.1, "in the same place for both of you")
+
+
+## Puts both of you in the same spot, and checks that you make room for each other.
+func _bump(friend: Friend, what: String) -> void:
+	await _pause(0.9)
+	var gap := World.flat_distance(main.player.global_position, main.party.mates[0].global_position)
+	_check(gap > Player.ELBOWS * 0.8 and gap < 1.6, "%s (%.2f m apart)" % [what, gap])
+	gap = await friend.ask("World.flat_distance(main.player.global_position, main.party.mates[0].global_position)")
+	_check(gap > Player.ELBOWS * 0.8 and gap < 1.6, "your friend thinks so too (%.2f m)" % gap)
 
 
 ## Two ships against the skeletons. Everyone has to agree about who's been hit.
@@ -897,6 +912,21 @@ func puzzling() -> void:
 		main.player.go_ashore(lake.to_global(lake.on_floor(Vector2(0.0, lake.edge + 2.0), 0.2)), 0.0)
 		await _pause(0.5)
 	_check(not stone._is_sinking and stone.position.y > top - 0.05, "it doesn't mind lots of feet, as long as nobody stays")
+	await sam.run("main.fighter.health = 100.0\n" + on_it)
+	main.player.go_ashore(stone.global_position + Vector3.UP * 0.1, 0.0)
+	await _pause(0.5)
+	_check(World.flat_distance(main.player.global_position, stone.global_position) < 0.1 and await sam.ask("World.flat_distance(main.player.global_position, %s.steps[%d].global_position)" % [there, weak]) < 0.1, "nobody gets pushed off it")
+	main.player.go_ashore(lake.to_global(lake.on_floor(Vector2(0.0, lake.edge + 2.0), 0.2)), 0.0)
+	await _pause(0.3)
+	var bank := lake.on_floor(Vector2(0.0, lake.edge + 2.0), 0.2)
+	while lake.can_stand(lake.to_global(bank + Vector3.FORWARD * 0.1)):
+		bank += Vector3.FORWARD * 0.1
+	main.player.go_ashore(lake.to_global(bank), 0.0)
+	await sam.run("main.fighter.health = 100.0\nmain.player.go_ashore(%s.to_global(Vector3%s), 0.0)" % [there, bank + Vector3.BACK * 0.3])
+	await _pause(1.0)
+	_check(lake.can_stand(main.player.global_position) and main.fighter.health > 99.0, "and nobody gets pushed in from the side")
+	await sam.run("main.fighter.health = 100.0\ntest._drop_in(%d, Vector2(0.0, 12.0))" % index)
+	await _until(func() -> bool: return not stone._is_sinking and stone._stood.is_empty() and stone.position.y > top - 0.05, 9.0)
 	await sam.run(on_it + "\nawait test._pause(0.3)\nmain.fighter.powers = Powers.new()\nmain.fighter.burn(500.0, main.player.position)\nawait test._pause(0.6)")
 	_check(await sam.ask("main.player.has_fallen and %s.can_stand(main.player.global_position)" % there), "if you're knocked out over the lava, you're lying where somebody can get to you")
 

@@ -58,6 +58,15 @@ func others_inside() -> Array[int]:
 	return ids
 
 
+## False if a step there could end in the lava. Nobody gets bumped off a stone, or over the edge.
+func is_safe_step(step: Vector3) -> bool:
+	var room := _dungeon.here as Room if _dungeon.is_on else null
+	if not room or not room.plan.has_lava():
+		return true
+	var feet := _dungeon.player.global_position
+	return room.can_stand(feet) and room.can_stand(feet + step)
+
+
 ## True if the dungeon you've dug out is the one they're in.
 func is_the_same() -> bool:
 	return _dungeon.number == number and _dungeon.fingerprint() == _looks_like

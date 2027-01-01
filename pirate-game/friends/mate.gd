@@ -30,6 +30,7 @@ const TAG_NEAR := 40.0 # metres. Their name fades from here
 const TAG_FAR := 170.0
 const TAG_HEIGHT := 1.98
 const TAG_FAINT := 0.35 # but never all the way
+const TOO_CLOSE := 0.45 # metres. You'd be looking at the inside of their hat.
 const SIDEWAYS := 1.2 # radians their body turns away from where they're looking
 const ON_GUARD := 4.0 # seconds they keep their weapon up after a swing
 const HELP_SECONDS := 2.2 # it takes to get them up
@@ -390,3 +391,5 @@ func _fade_tag() -> void:
 	_tag.modulate = Color(color, lerpf(1.0, TAG_FAINT, smoothstep(TAG_NEAR, TAG_FAR, away)))
 	_tag.outline_modulate.a = 0.85 * _tag.modulate.a
 	_tag.position.y = (0.8 if doing == Doing.LYING else TAG_HEIGHT) + 0.02 * away
+	var beside := to_local(camera.global_position) if camera else Vector3.INF
+	person.visible = doing == Doing.LYING or Vector2(beside.x, beside.z).length() > TOO_CLOSE or absf(beside.y - 1.0) > 1.1

@@ -392,6 +392,7 @@ func move_people(delta: float) -> void:
 	for mate in mates:
 		mate.move(ship_in(mate.deck) if mate.deck >= 0 else null, delta)
 		mate.visible = mate.visible and (mate.place == Mate.Place.DUNGEON) == (place == Mate.Place.DUNGEON)
+		_bump_into(mate, delta)
 	fights.update(delta)
 	_next_beat -= delta
 	if _next_beat > 0.0 or mates.is_empty():
@@ -402,6 +403,22 @@ func move_people(delta: float) -> void:
 	trip.tell_followers()
 	if state == State.HOSTING:
 		sea.tell()
+
+
+## You don't walk right through your friends. They get pushed the other way on their own computer.
+func _bump_into(mate: Mate, delta: float) -> void:
+	if not mate.visible or not mate.is_standing() or _player.frozen or _player.has_fallen:
+		return
+	var apart := _player.global_position - mate.global_position
+	if absf(apart.y) > 1.5:
+		return
+	apart.y = 0.0
+	var gap := Player.ELBOWS - apart.length()
+	if gap > 0.0:
+		var way := apart.normalized() if apart.length() > 0.02 else Vector3.RIGHT if seat < mate.seat else Vector3.LEFT
+		var step := way * minf(gap, Player.SHOVE * delta)
+		if trip.is_safe_step(step):
+			_player.step_aside(step)
 
 
 func _describe_you() -> PackedFloat32Array:
