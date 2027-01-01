@@ -8,7 +8,7 @@ const DOOR_CLEAR := 3.4
 const SEEN_FROM := 46.0
 ## What grows where: clumps of a few, and single ones. Three of each kind get drawn, and then they're used over and over.
 const CLUMPS := 4
-const FOOT := Color("8c8272")
+const FOOT := Color("5f5f50")
 const CLOSE := 3.6 # metres off the floor. Further up they can be simpler.
 const SLICES := 6
 const DEEP_COLORS: Array[Color] = [Color("6d74b8"), Color("8a6cc4"), Color("4f8fae"), Color("b0609c"), Color("58a396")]
@@ -99,7 +99,7 @@ static func _draw_clump(model: MeshMaker, look: Hollow.Look, which: int, is_simp
 		colors = DEEP_COLORS
 		shine = 1.0
 	var wide: float = [0.5, 0.75, 0.6, 0.8][which]
-	model.use(Surface.ROCK, FOOT.darkened(0.45 if shine > 0.0 else 0.0)).ball(Vector3(0.0, 0.02, 0.0), Vector3(wide * 2.1, 0.34, wide * 1.8), 7 if is_simple else 11, 0.22) # it holds on to a lump of old coral
+	model.use(Surface.ROCK, FOOT.darkened(0.6 if shine > 0.0 else 0.0)).ball(Vector3(0.0, -0.02, 0.0), Vector3(wide * 1.35, 0.24, wide * 1.15), 7 if is_simple else 11, 0.22) # it holds on to a lump of old coral
 	Coral.clump(model, Transform3D.IDENTITY, [1.0, 0.8, 0.9, 0.7][which], wide, [2, 3, 2, 4][which], shine, colors, is_simple)
 
 
