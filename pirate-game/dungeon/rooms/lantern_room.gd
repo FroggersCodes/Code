@@ -18,7 +18,7 @@ var done := 0
 var _rings: Array[MeshInstance3D] = []
 var _fish := Node3D.new()
 var _along := 0.0 # metres
-var _asked := -1 # so it doesn't ask twice
+var _asked := -1 # the last one you stood on, which the leader may not have heard about yet
 var _sorry := 0.0 # seconds since you were thrown out
 
 
@@ -145,12 +145,12 @@ func update(delta: float) -> void:
 	if is_solved or dungeon.here != self or not you.is_on_floor() or you.has_fallen:
 		return
 	var plate := plate_under(you.global_position)
-	if plate.x < 0 or path.slice(0, done).has(plate):
+	var next := maxi(done, _asked + 1)
+	if plate.x < 0 or path.slice(0, next).has(plate):
 		return
-	if plate == path[done]:
-		if _asked != done:
-			_asked = done
-			tell(&"light", done)
+	if next < path.size() and plate == path[next]:
+		_asked = next
+		tell(&"light", next)
 	elif _sorry > 1.0:
 		_sorry = 0.0
 		_throw_out(you)

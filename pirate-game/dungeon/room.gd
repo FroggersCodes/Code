@@ -536,6 +536,8 @@ func draft_hoist() -> void:
 func add_hoist(spot: Vector2) -> void:
 	_hoist = Hoist.make(on_floor(spot), plan.is_sea())
 	_hoist.used.connect(func() -> void:
+		if not dungeon.porter.yours:
+			return
 		tell(&"hoisted", Wares.ALL.find(dungeon.porter.yours.prize.good))
 		dungeon.sent_up.emit())
 	add_child(_hoist)

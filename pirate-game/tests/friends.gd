@@ -5,7 +5,7 @@ extends "res://tests/playtest.gd"
 ## Add the name of one test, like "-- meeting", to run only that one.
 
 const PLAYS: Array[String] = ["meeting", "sailing", "skirmish", "parting", "manners", "digging", "helping", "squabbling", "crowding",
-		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters"]
+		"delving", "brawling", "puzzling", "bossing", "chasing", "sharing", "stowing", "wrecking", "diving", "monsters", "latecoming"]
 const FRAMES := 30 # a second
 
 var way := Quests.CINDER # the dungeon that you're going to
@@ -1130,7 +1130,7 @@ func sharing() -> void:
 		var theirs: bool = await sam.ask("main.porter.yours != null")
 		_check(theirs != (main.porter.yours != null), "only one of you gets it")
 		ends.append(chest.carrier)
-		_check(chest.carrier == await sam.ask(ONE + ".carrier"), "and you agree on who")
+		_check(await sam.ask("await test._until(func(): return %s.carrier == %d, 1.5)" % [ONE, chest.carrier]), "and you agree on who")
 		main.porter.put_down()
 		await sam.run("main.porter.put_down()")
 		await _pause(0.3)
@@ -1302,7 +1302,7 @@ func diving() -> void:
 		else:
 			main.player.go_ashore(plates.to_global(plates.on_floor(plates.middle_of(plates.path[i]), 0.1)), 0.0)
 		await _pause(0.4)
-	_check(plates.is_solved and await sam.ask(there + ".is_solved"), "together you get to the other side")
+	_check(await _until(func() -> bool: return plates.is_solved, 1.5) and await sam.ask("await test._until(func(): return %s.is_solved, 1.5)" % there), "together you get to the other side")
 
 	index = _find_room(func(room: Room) -> bool: return room is DriftRoom)
 	there = "main.dungeon.rooms[%d]" % index
@@ -1323,8 +1323,8 @@ func diving() -> void:
 	down.unearth(Prize.chest(330), Transform3D(Basis.IDENTITY, main.player.global_position))
 	await _pause(0.5)
 	_check(await sam.ask("main.porter.burdens.size()") == 1, "you both see a chest that's down there")
-	await sam.run("main.porter.reach_for(%s)\nawait test._pause(0.4)" % ONE)
-	_check(mate.carrying != null, "they pick it up")
+	await sam.run("main.porter.reach_for(%s)\nawait test._until(func(): return main.porter.yours != null, 2.0)\nawait test._pause(0.2)" % ONE)
+	_check(await _until(func() -> bool: return mate.carrying != null, 2.0), "they pick it up")
 	await sam.run("main.dungeon.rooms[%d]._hoist.used.emit()" % index)
 	await _pause(0.6)
 	var sent: Burden = main.porter.burdens[0]
@@ -1343,6 +1343,56 @@ func diving() -> void:
 	await _pause(1.2)
 	_check(await sam.ask("not main.dungeon.is_on and not main.player.is_sunk"), "and so do they")
 	_check(main.porter.burdens.size() == 1 and await sam.ask("main.porter.burdens.size()") == 1, "what you sent up is still there, and what you left behind isn't")
+
+
+## Somebody joins while you're fighting the kraken, with things left half done behind you.
+func latecoming() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _pause(0.3)
+	way = Quests.DROWNED
+	var down: Dungeon = main.dungeon
+	await _knock_with(3)
+	await _walk_in()
+	await _pause(0.6)
+	var lights := _find_room(func(room: Room) -> bool: return room is LanternRoom)
+	var plates: LanternRoom = down.rooms[lights]
+	_drop_in(lights)
+	for i in 3:
+		main.player.go_ashore(plates.to_global(plates.on_floor(plates.middle_of(plates.path[i]), 0.1)), 0.0)
+		await _pause(0.3)
+	_check(plates.done == 3, "you light some of the plates")
+	down.unearth(Prize.chest(120), Transform3D(Basis.IDENTITY, main.player.global_position))
+	var arena := _find_room(func(room: Room) -> bool: return room is KrakenRoom)
+	var kraken: KrakenRoom = down.rooms[arena]
+	_drop_in(arena, Vector2(0.0, 11.0))
+	process_frame.connect(_stay_healthy)
+	_check(await _until(func() -> bool: return kraken.stage == FightRoom.Stage.FIGHTING and kraken.sum_up() > 0, 8.0), "the kraken's awake")
+	var sam := await _invite("Sam")
+	await sam.run("test.way = Quests.DROWNED\nmain.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.3)\ntest._stand_at_gate()")
+	_check(await sam.ask("await test._until(func(): return test._gate().is_open, 3.0)"), "the well opens for them")
+	await sam.run("await test._walk_in()\nawait test._pause(0.8)", 40.0)
+	var there := "main.dungeon.rooms[%d]" % arena
+	_check(await sam.ask("main.dungeon.is_on and %s.stage == 1" % there), "they find you in the middle of a fight")
+	_check(await sam.ask(there + ".sum_up()") == kraken.sum_up(), "with the same arms")
+	_check(await sam.ask("main.dungeon.rooms[%d].done" % lights) == 3, "the plates are as you left them")
+	_check(await sam.ask("main.porter.burdens.size()") == main.porter.burdens.size() and await sam.ask("main.porter.burdens.any(func(one): return one.prize.worth == 120)"), "and so is the chest")
+	await sam.run("test.process_frame.connect(test._stay_healthy)\ntest._drop_by(%d)\nawait test._pause(0.3)\ntest._hold(\"use\", true)\nawait test._pause(1.1)\ntest._release_keys()\nawait test._pause(0.8)" % arena)
+	_check(await sam.ask("main.dungeon.here == " + there), "they can join in")
+	_check(await _until(func() -> bool: return kraken.beast.crowd == 2 and kraken.beast.most_health > 1000.0, 2.0), "and now it takes two of you")
+	_check(await _until(func() -> bool:
+		for arm in kraken.arms:
+			if arm.is_there():
+				arm.hurt(30.0, arm.global_position)
+		return kraken.is_down, 12.0), "you cut its arms off")
+	_check(await sam.ask("await test._until(func(): return %s.is_down, 1.5)" % there), "they see its head go down")
+	var before := kraken.beast.health
+	await sam.run("%s.beast.hurt(50.0, Vector3.ZERO)" % there)
+	_check(await _until(func() -> bool: return kraken.beast.health < before - 45.0, 1.5), "and they can hurt it")
+	process_frame.disconnect(_stay_healthy)
+
+
+func _stay_healthy() -> void:
+	main.fighter.health = Fighter.FULL_HEALTH
 
 
 ## The three who can be at the bottom of the Drowned Court.
