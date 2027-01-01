@@ -106,11 +106,11 @@ func update(delta: float) -> void:
 
 
 ## Where everybody's standing, if they aren't in the middle of a jump.
-func _feet() -> PackedVector3Array:
-	var feet := PackedVector3Array()
+func _feet() -> Dictionary[int, Vector3]:
+	var feet: Dictionary[int, Vector3] = {}
 	for who in dungeon.everyone():
 		if dungeon.player.is_on_floor() if who is Player else (who as Mate).doing != Mate.Doing.LEAPING:
-			feet.append(who.global_position)
+			feet[who.get_instance_id()] = who.global_position
 	return feet
 
 

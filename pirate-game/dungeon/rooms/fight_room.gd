@@ -1,11 +1,12 @@
 class_name FightRoom
 extends Room
-## A room that shuts its gates behind you, and only opens them again when you've won. If a friend's still
-## outside by then, there's just enough space between the bars.
+## A room that shuts its gates behind you, and only opens them again when you've won. It waits a moment for
+## friends who are right behind you. After that there's just enough space between the bars.
 
 enum Stage { QUIET, FIGHTING, WON }
 
 const INSIDE := 4.2 # metres away from every door before it starts
+const WAITS := 4.0 # seconds for friends who are on their way in
 const PAUSE := 2.6 # seconds between waves
 const MORE := 0.5 # how much bigger a wave gets for every friend who's in it with you
 const CHAMPION := preload("res://combat/foes/champion.tres")
@@ -20,6 +21,7 @@ var prize_spot := Vector2.ZERO
 var struggle := ""
 var boss_left := -1.0
 
+var _waited := 0.0
 var _coming: Array[Foe] = []
 var _next_one := 0.0
 var _champion: Foe # somebody with a name, who calls for help
@@ -59,8 +61,11 @@ func update(delta: float) -> void:
 		return
 	match stage:
 		Stage.QUIET:
-			if dungeon.people_by(self, true).any(_is_well_in):
-				tell(&"begin")
+			var close := dungeon.people_by(self, true)
+			if close.any(_is_well_in):
+				_waited += delta
+				if _waited > WAITS or close.all(_is_well_in):
+					tell(&"begin")
 		Stage.FIGHTING:
 			_send_them_in(delta)
 			_fight_on(delta)
@@ -113,7 +118,7 @@ func on_told(what: StringName, value: int) -> void:
 				shut_gates(dungeon.is_catching_up)
 				_begin()
 		&"called":
-			call_in(_helpers)
+			call_in(enough(_helpers))
 			made_noise.emit("toll", ears(), 0.8)
 			say("%s whistles for help." % _champion.title, Hud.BAD)
 		&"won":

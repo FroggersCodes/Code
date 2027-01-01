@@ -43,6 +43,55 @@ If it runs slowly, turn the graphics down in the pause menu.
 - If your ship sinks you lose the cargo in it. If skeletons knock you out you lose a tenth of
   your gold, and never more than 50.
 
+## Play with friends
+
+Up to four captains can sail the same sea, and each of you has a ship of your own. You all need the
+same version of the game.
+
+1. One of you clicks Play with friends on the first screen or in the pause menu, then Start a game
+   for friends. That's the host.
+2. On the same Wi-Fi, the others open that page too, and your game shows up on it. Click Join. If it
+   isn't there, type in the four words that the host can see, like "anchor pearl otter raven".
+3. If you live in different homes, the host clicks Ask my router, and sends the others the second
+   set of words it gives them.
+
+Your friends don't need Godot. To make them a Windows version of the game:
+
+1. In Godot, click Project, then Export.
+2. The first time, click Manage Export Templates at the bottom, then Download and Install. It's big,
+   but you only have to do it once.
+3. Pick Windows, click Export Project, give it a name and save it.
+4. Send them that one file. Windows will warn them about it, because it doesn't know who made it. They
+   click More info, then Run anyway.
+
+Make a new one whenever you change the game, so that you all have the same version.
+
+If nobody can join:
+
+- Windows asks if Godot, or the game, may use your network the first time you host. Say yes. If you
+  said no, search for "Allow an app through Windows Firewall" and tick it there.
+- Some routers don't let games in from outside. A free app like Tailscale gets around that: you all
+  install it and join the same network, and then Ask my router gives the host a code that works for
+  everyone on it.
+- Only send the words to people you know. They're your address on the internet, written in a way
+  that's easier to read out.
+
+How it works:
+
+- The sea is shared: skeleton ships, merchants, storms and the time of day are the same for everyone.
+  It all runs on the host's computer. If the host leaves, you sail on alone.
+- Your gold, gear, cargo, scrolls and save are your own. Treasure and floating loot pay each of you,
+  so there's nothing to fight over.
+- You can walk onto a friend's ship, steer her, fire her cannons and mend her.
+- Skeletons come in bigger groups and are harder to beat when there are more of you.
+- If you're knocked out, a friend can help you up. They stand next to you and hold E.
+- In the dungeon, whoever knocks on the iron door leads the way, and the others can follow them in.
+  If you're late you can squeeze through the bars into a fight. When the leader comes out, so does
+  everyone else, with everything you've found.
+
+To try it by yourself, open the game twice. In Godot, click Debug, then Customize Run Instances, turn
+on Enable Multiple Instances and set the number to 2. The second window keeps its own save.
+
 ## The dungeon in Mount Cinder
 
 The big volcano has a dungeon in it, and it's a different one every time you go in: the map, the
@@ -106,6 +155,8 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `ship/` builds, steers, floats and mends every ship, and thinks for the skeletons
 - `sea/` has the waves, floating loot, skeleton patrols and merchants
 - `combat/` has the cannons, your weapons, and the skeletons that climb out when you dig
+- `friends/` has everything to do with playing together. `party.gd` looks after who's here, and the
+  `shared_` files keep the sea, the fights, the digging and the dungeon the same for everyone
 - `dungeon/` has the dungeon. `plan/` draws a new map from a random number, `cave.gd` carves it out
   of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps
 - `loot/` has everything you can pick up, buy or sell
@@ -128,6 +179,12 @@ godot --headless --path . --fixed-fps 30 --script tests/playtest.gd
 
 Add `-- voyage`, or the name of any other test in that file, to run just one. It has its own
 save file, so yours is safe.
+
+This one opens the game two or three times and has the copies play together:
+
+```
+godot --headless --path . --script tests/friends.gd
+```
 
 Another bot plays whole dungeons, to see how hard they are. `seeds` picks the maps, and `skill`
 goes from 0 to 1:

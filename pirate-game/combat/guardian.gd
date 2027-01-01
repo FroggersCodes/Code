@@ -43,7 +43,8 @@ const STEADY_SECONDS := 1.6 # after it staggers it can't be staggered again for 
 const CHARGE := 1.5 # how much faster they come when it's their turn, so you can't just walk backwards
 const THROW_SECONDS := 0.75 # drawing its arm back with a bomb
 const TOUGHER := 0.2 # how much more health they have for every friend who's there
-const TOUGHER_BOSS := 0.75
+const TOUGHER_BOSS := 0.8
+const BUSIER := 0.25 # and how much less a boss rests, because it has more people to go round
 
 var foe: Foe
 var id := 0 # what every computer calls it
@@ -56,6 +57,7 @@ var last_blow := Vector3.ZERO # which way it was pushed when it fell to pieces
 var health := 1.0
 var most_health := 1.0
 var crowd := 1 # how many of you that's for
+var against := 1 # how many of them are still on their feet
 var mood := Mood.RISE
 var has_turn := false
 var is_gone := false # it has sunk into the ground, so the Ambush can delete it
@@ -141,6 +143,11 @@ func fit_for(how_many: int) -> void:
 	most_health *= times
 
 
+## Seconds between one attack and the next, more or less.
+func _breather() -> float:
+	return foe.rest / (1.0 + BUSIER * (against - 1)) if foe.is_boss else foe.rest
+
+
 ## The island or the room it belongs to.
 func ground() -> Footing:
 	return _ground
@@ -209,7 +216,7 @@ func take(amount: float, push: Vector3, burns: bool, by := Skirmish.YOU) -> void
 		return
 	hurt_by = by
 	health -= amount
-	_shaken += amount
+	_shaken += amount / against if foe.is_boss else amount # or a crowd would never let it get a swing in
 	_shove = push
 	if burns:
 		_catch_fire()
@@ -505,7 +512,7 @@ func _recover(others: Array[Guardian], delta: float) -> void:
 		_start(Mood.WIND_UP)
 	elif _time > 0.55:
 		has_turn = false
-		_rest = foe.rest * randf_range(0.7, 1.4)
+		_rest = _breather() * randf_range(0.7, 1.4)
 		_start(Mood.CHASE)
 
 
@@ -524,7 +531,7 @@ func _aim(you: Vector3, others: Array[Guardian], delta: float) -> void:
 		person.kick = 1.0
 		fired.emit(self)
 	if _time > AIM_SECONDS + 0.45:
-		_rest = foe.rest * randf_range(0.6, 1.6)
+		_rest = _breather() * randf_range(0.6, 1.6)
 		_start(Mood.RELOAD)
 
 
@@ -541,7 +548,7 @@ func _throw(you: Vector3, others: Array[Guardian], delta: float) -> void:
 		fired.emit(self)
 	if person.progress >= 2.0:
 		_loaded = true
-		_rest = foe.rest * randf_range(0.8, 1.5)
+		_rest = _breather() * randf_range(0.8, 1.5)
 		_start(Mood.CHASE)
 
 

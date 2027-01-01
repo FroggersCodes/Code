@@ -18,7 +18,9 @@ class Alarm:
 	extends Logger
 	var errors := 0
 
-	func _log_error(_function: String, _file: String, _line: int, _code: String, _why: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+	func _log_error(_function: String, _file: String, _line: int, _code: String, why: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if why.begins_with("Unable to send packet on channel"):
+			return # Godot was passing something on to a friend at the very moment they left
 		if type != ERROR_TYPE_WARNING:
 			errors += 1
 

@@ -441,8 +441,8 @@ func digging() -> void:
 	var one := fight.standing()[0]
 	var before: float = await sam.ask("main.ambush.find(%d).health" % one.id)
 	one.hurt(5.0, Vector3.FORWARD)
-	await _pause(0.4)
-	_check(absf(await sam.ask("main.ambush.find(%d).health" % one.id) - before + 5.0) < 0.1 and absf(one.health - before + 5.0) < 0.1, "you can hurt them (%.0f, %.0f)" % [before, one.health])
+	_check(await sam.ask("await test._until(func(): return absf(main.ambush.find(%d).health - %f) < 0.1, 2.0)" % [one.id, before - 5.0]), "you can hurt them")
+	_check(await _until(func() -> bool: return absf(one.health - before + 5.0) < 0.1, 2.0), "you both know how much health they've got left (%.0f, %.0f)" % [before, one.health])
 	var gold: int = main.captain.gold
 	var their_gold: int = await sam.ask("main.captain.gold")
 	_check(await _until(func() -> bool: return main.fighter.health < 100.0, 20.0), "their skeletons can hurt you")
@@ -888,6 +888,33 @@ func puzzling() -> void:
 	await sam.run("main.fighter.health = 100.0\nmain.player.go_ashore(%s.to_global(%s.on_floor(Vector2(0.0, -%s.edge - 2.0), 0.2)), 0.0)" % [there, there, there])
 	await _pause(0.8)
 	_check(lake._are_up and await sam.ask("main.dungeon.fight.standing().size()") == lake.standing().size() and not lake.standing().is_empty(), "somebody's waiting for them on the far side")
+	await _until(func() -> bool: return not stone._is_sinking and stone.position.y > top - 0.05, 9.0)
+	var on_it := "main.player.go_ashore(%s.steps[%d].global_position + Vector3.UP * 0.1, 0.0)" % [there, weak]
+	for i in 3: # one after the other, but nobody for long
+		await sam.run("main.fighter.health = 100.0\n" + on_it + "\nawait test._pause(0.45)\ntest._drop_in(%d, Vector2(0.0, 12.0))" % index)
+		main.player.go_ashore(stone.global_position + Vector3.UP * 0.1, 0.0)
+		await _pause(0.45)
+		main.player.go_ashore(lake.to_global(lake.on_floor(Vector2(0.0, lake.edge + 2.0), 0.2)), 0.0)
+		await _pause(0.5)
+	_check(not stone._is_sinking and stone.position.y > top - 0.05, "it doesn't mind lots of feet, as long as nobody stays")
+	await sam.run(on_it + "\nawait test._pause(0.3)\nmain.fighter.powers = Powers.new()\nmain.fighter.burn(500.0, main.player.position)\nawait test._pause(0.6)")
+	_check(await sam.ask("main.player.has_fallen and %s.can_stand(main.player.global_position)" % there), "if you're knocked out over the lava, you're lying where somebody can get to you")
+
+
+## What the host says to a copy of the game with another version.
+func _say_version(version: int) -> String:
+	var answers: Array[String] = []
+	var line := ENetMultiplayerPeer.new()
+	line.create_client("127.0.0.1", main.party.port)
+	var net := SceneMultiplayer.new()
+	net.auth_callback = func(_id: int, said: PackedByteArray) -> void: answers.append(said.get_string_from_utf8())
+	net.peer_authenticating.connect(func(id: int) -> void: net.send_auth(id, ("PIRATES|%d|Old Joe" % version).to_utf8_buffer()))
+	net.multiplayer_peer = line
+	await _until(func() -> bool:
+		net.poll()
+		return not answers.is_empty(), 5.0)
+	line.close()
+	return answers[0] if answers else ""
 
 
 ## Leaves, and goes into another one together.
@@ -984,7 +1011,7 @@ func chasing() -> void:
 	main.fighter.health = 100000.0
 	var sam := await _invite("Sam")
 	await _pause(0.5)
-	_check(await sam.ask("main.party.trip.is_inside and main.party.trip.leader == main.party.mates[0]"), "somebody who's just joined knows you're in there")
+	_check(await sam.ask("await test._until(func(): return main.party.trip.is_inside and main.party.trip.leader == main.party.mates[0], 2.0)"), "somebody who's just joined knows you're in there")
 	await sam.run("main.spawn_menu.spawned.emit(main.spawn_menu.village)\nawait test._pause(0.3)\ntest._stand_at_gate()")
 	_check(await sam.ask("await test._until(func(): return test._gate().is_open, 3.0)"), "the door opens for them")
 	await sam.run("await test._walk_in()\nawait test._pause(0.8)", 40.0)
@@ -1074,6 +1101,11 @@ func manners() -> void:
 	_check(main.party.mates.map(func(mate: Mate) -> int: return mate.seat) == [1, 2, 3], "everyone gets a seat of their own")
 	for friend in friends:
 		_check(await friend.ask("main.party.mates.size()") == 3, "%s can see everyone" % friend.called)
+	var answer: String = await _say_version(Party.VERSION - 1)
+	_check(answer.begins_with("SORRY|Your copy of the game is older"), "somebody with an older copy of the game is told so")
+	answer = await _say_version(Party.VERSION + 1)
+	_check(answer.begins_with("SORRY|Their copy of the game is older"), "and so is somebody with a newer one")
+	_check(main.party.mates.size() == 3, "and they don't get in")
 	var late: Friend = await _call_friend("Lee")
 	await late.run("main.party.turned_away.connect(func(why): main.set_meta(\"why\", why))\nmain.party.join(\"127.0.0.1\", %d)" % main.party.port)
 	await _pause(1.5)

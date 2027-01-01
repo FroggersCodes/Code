@@ -458,9 +458,15 @@ func _mind_the_lava() -> void:
 		player.velocity = Vector3.ZERO
 		player.global_position = _last_safe + Vector3.UP * 0.1
 		return
-	if not room or player.has_fallen:
+	if not room:
+		if player.is_on_floor():
+			_last_safe = you
 		return
-	if room.burns_at(you):
+	if player.has_fallen: # no friend could get to you out in the lava
+		if room.burns_at(you) or room is CrossingRoom and player.is_on_floor() and not room.can_stand(you):
+			player.velocity = Vector3.ZERO
+			player.global_position = _last_safe + Vector3.UP * 0.05
+	elif room.burns_at(you):
 		made_noise.emit("sizzle", you, 0.6)
 		Burst.geyser(fight, you, 1.6)
 		fighter.burn(LAVA_DAMAGE, you)

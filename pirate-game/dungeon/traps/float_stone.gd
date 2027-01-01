@@ -1,6 +1,7 @@
 class_name FloatStone
 extends AnimatableBody3D
-## The top of a basalt column in the lava. Some of them sink when you stand on them, so keep moving.
+## The top of a basalt column in the lava. Some of them sink if you stay on them, so keep moving. It doesn't matter how
+## many of you cross, as long as nobody hangs about.
 
 signal made_noise(title: String, where: Vector3, pitch: float)
 
@@ -13,7 +14,7 @@ var radius := 1.2
 var sinks := true
 
 var _top := 0.0
-var _stood := 0.0 # seconds somebody's been on it
+var _stood: Dictionary[int, float] = {} # how many seconds each of you has been on it
 var _gone := 0.0
 var _is_sinking := false
 var _model := Node3D.new()
@@ -50,24 +51,29 @@ func is_under(feet: Vector3) -> bool:
 	return Vector2(to.x, to.z).length() < radius + 0.2 and absf(to.y) < 0.25
 
 
-## `feet` is where everybody's standing.
-func update(feet: PackedVector3Array, delta: float) -> void:
+## `feet` is where everybody's standing, by their instance ids.
+func update(feet: Dictionary[int, Vector3], delta: float) -> void:
 	if not sinks:
 		return
-	var is_loaded := false
-	for foot in feet:
-		is_loaded = is_loaded or is_under(foot)
-	if not _is_sinking and is_loaded:
-		if _stood == 0.0:
-			made_noise.emit("crumble", global_position, 1.5)
-		_stood += delta
-		if _stood > HOLDS:
+	var longest := 0.0
+	if not _is_sinking:
+		for who: int in _stood.keys():
+			if not feet.has(who) or not is_under(feet[who]):
+				_stood[who] -= delta * 0.5
+				if _stood[who] <= 0.0:
+					_stood.erase(who)
+		for who in feet:
+			if is_under(feet[who]):
+				if _stood.is_empty():
+					made_noise.emit("crumble", global_position, 1.5)
+				_stood[who] = _stood.get(who, 0.0) + delta
+		for who in _stood:
+			longest = maxf(longest, _stood[who])
+		if longest > HOLDS:
 			_is_sinking = true
 			_gone = 0.0
 			made_noise.emit("grind", global_position, 1.2)
-	elif not _is_sinking:
-		_stood = maxf(_stood - delta * 0.5, 0.0)
-	var shudder := 0.035 * smoothstep(0.0, HOLDS, _stood) * sin(_stood * 60.0) if not _is_sinking else 0.0
+	var shudder := 0.035 * smoothstep(0.0, HOLDS, longest) * sin(longest * 60.0) if not _is_sinking else 0.0
 	_model.position = Vector3(shudder, 0.0, shudder * 0.7)
 	if _is_sinking:
 		if position.y > _top - DEEP:
@@ -76,6 +82,6 @@ func update(feet: PackedVector3Array, delta: float) -> void:
 			_gone += delta
 			if _gone > UNDER:
 				_is_sinking = false
-				_stood = 0.0
+				_stood.clear()
 	elif position.y < _top:
 		position.y = minf(position.y + SINKS * 1.6 * delta, _top)

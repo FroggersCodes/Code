@@ -36,8 +36,8 @@ func _choose_prey(guardian: Guardian, fighting: Array[Node3D]) -> void:
 	super(guardian, fighting if close.is_empty() else close)
 
 
-func _how_many_at(ground: Footing) -> int:
-	return dungeon.people_by(ground).size()
+func _how_many_at(ground: Footing, is_up := false) -> int:
+	return dungeon.people_by(ground, is_up).size()
 
 
 func _break_ground(guardian: Guardian) -> void:

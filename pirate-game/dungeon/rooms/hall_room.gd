@@ -5,7 +5,7 @@ extends FightRoom
 enum Goal { WAVES, TOTEMS, CHAMPION }
 
 const AT_ONCE := 4 # skeletons that can be up while the totems stand
-const MORE_AT_ONCE := 2 # for every friend who's in here with you
+const MORE_AT_ONCE := 3 # for every friend who's in here with you
 const NAMES: Array[String] = ["Old Grist", "Bonesaw Meg", "The Drowned Smith", "Red Tobias", "The Quartermaster", "Mother Marrow", "Iron Pell", "Nine-Finger Knox"]
 
 var goal := Goal.WAVES

@@ -154,6 +154,7 @@ func act(delta: float) -> void:
 		celebrate()
 	for guardian in guardians:
 		_choose_prey(guardian, fighting)
+		guardian.against = maxi(_how_many_at(guardian.ground(), true), 1)
 		guardian.update(guardians, delta)
 		guardian.make_room(_player.global_position)
 		for who in everyone:
@@ -226,8 +227,8 @@ func copy(id: int, foe: Foe, look: int, ground: Footing, where: Vector3, health:
 
 
 ## How many of you there are to fight somebody who's coming up here.
-func _how_many_at(_ground: Footing) -> int:
-	return crowd().size()
+func _how_many_at(_ground: Footing, is_up := false) -> int:
+	return people().size() if is_up else crowd().size()
 
 
 ## What it looks like when somebody starts to climb out.
