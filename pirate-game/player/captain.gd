@@ -5,8 +5,6 @@ extends Resource
 const SCROLL_PRICE := 15
 const SCROLL_REFUND := 5
 const MAX_SCROLLS := 3
-## How the story ended: Captain Bell got off her ship, or went down with it.
-enum Ending { NONE, SAVED, SUNK }
 const EASY := 2 # threat levels up to this are easy
 const UPGRADE_PRICES: Array[int] = [75, 160, 300] # one for each level
 const HOLD_PER_LEVEL := 4
@@ -36,7 +34,11 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 ## The jobs you've been given, from Quests.Job.
 @export var asked: Array[int] = []
 @export var tracking := -1 # the one you've picked in the journal
-@export var ending := Ending.NONE
+## Who you've beaten at the bottom of each dungeon: 1 for the first one in RoomShapes.Boss, 2 for the next and 4 for the
+## last, added together.
+@export var beaten: Dictionary[Delve, int] = {}
+## The totems on your ship. They don't go down with her.
+@export var totems: Array[Good] = []
 
 @export_group("Ship")
 @export var ship: ShipType
@@ -89,10 +91,13 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 		if good.kind != Good.Kind.CARGO:
 			captain.shelve(Prize.make(good, -1, captain.cargo[good]), true)
 			captain.cargo.erase(good)
+	for delve: Delve in [Quests.CINDER, Quests.DROWNED]: # or any idea who they'd beaten
+		if delve.first_prize in captain.gear:
+			captain.beat(delve, delve.first_boss)
 	for scroll in captain.dungeon_scrolls: # or a boss they could count on
-		var boss := captain.boss_for(scroll.delve)
-		if boss >= 0 and DungeonPlan.boss_of(scroll.number, scroll.delve.realm) != boss:
-			scroll.move_the_tunnels(boss)
+		var left := captain.still_to_beat(scroll.delve)
+		if left and DungeonPlan.boss_of(scroll.number, scroll.delve.realm) not in left:
+			scroll.move_the_tunnels(left.pick_random())
 	captain.find_room()
 	if captain.nickname == "": # or a name
 		captain.nickname = "%s %s" % [FIRST_NAMES.pick_random(), LAST_NAMES.pick_random()]
@@ -189,13 +194,23 @@ func find_room() -> void:
 	for prize in left_behind:
 		if prize.good.kind == Good.Kind.CARGO:
 			cargo[prize.good] = cargo.get(prize.good, 0) + 1
-		else:
+		elif not set_totem(prize.good):
 			shelve(prize.duplicate() as Prize, true)
 	left_behind.clear()
 
 
+## Puts a totem in its place on your ship. Returns false if it's something else, or if you've got that one already.
+func set_totem(good: Good) -> bool:
+	if not Totems.is_one(good) or good in totems:
+		return false
+	totems.append(good)
+	return true
+
+
 ## Whether there's room for one more.
 func can_take(good: Good) -> bool:
+	if Totems.is_one(good):
+		return good not in totems
 	match good.kind:
 		Good.Kind.CARGO: return not hold_is_full()
 		Good.Kind.TREASURE: return shelf_room() > 0
@@ -294,9 +309,37 @@ func take_scroll_to(delve: Delve) -> void:
 	hear_of(delve)
 
 
-## Who has to be at the bottom of a dungeon, until you've got what they carry. -1 means it could be anybody.
+## Who has to be at the bottom of a dungeon next: somebody you haven't beaten yet. -1 means it could be anybody.
 func boss_for(delve: Delve) -> int:
-	return delve.first_boss if delve.first_prize and delve.first_prize not in gear else -1
+	var left := still_to_beat(delve)
+	return left.pick_random() if left else -1
+
+
+## The first one's always the same, until you've got what they carry.
+func still_to_beat(delve: Delve) -> Array[int]:
+	if delve.first_prize and delve.first_prize not in gear:
+		return [delve.first_boss]
+	var left: Array[int] = []
+	for boss in Totems.FACES:
+		if not has_beaten(delve, boss):
+			left.append(boss)
+	return left
+
+
+func has_beaten(delve: Delve, boss: int) -> bool:
+	return beaten.get(delve, 0) & 1 << boss != 0
+
+
+func count_beaten(delve: Delve) -> int:
+	return range(Totems.FACES).filter(func(boss: int) -> bool: return has_beaten(delve, boss)).size()
+
+
+## Returns false if you'd beaten them before.
+func beat(delve: Delve, boss: int) -> bool:
+	if boss < 0 or has_beaten(delve, boss):
+		return false
+	beaten[delve] = beaten.get(delve, 0) | 1 << boss
+	return true
 
 
 func hear_of(delve: Delve) -> void:

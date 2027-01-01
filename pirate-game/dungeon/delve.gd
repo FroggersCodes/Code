@@ -24,6 +24,8 @@ enum Realm { MOUNTAIN, SEA }
 ## What happens when you've got what opens it. %s is the scroll's title.
 @export var opens := "%s flares up, and the door starts to roll."
 ## What you find out when you haven't.
+## And what you hear when you come out and it isn't finished with you. %s is the scroll's title again.
+@export var still_works := "%s still glows. Somebody else is waiting down there."
 @export_multiline var locked := ""
 @export var answer := "Something knocks back."
 @export var used_up := "%s has burned away. Somebody out at sea has another."
@@ -38,6 +40,12 @@ enum Realm { MOUNTAIN, SEA }
 ## Who's at the bottom until you've got what they carry. It's a number from RoomShapes.Boss, and -1 is for anybody.
 @export var first_boss := -1
 @export var first_prize: Gear
+
+@export_group("The totem")
+## What's in the hoard, for anybody who's beaten everyone who keeps it.
+@export var totem: Good
+## Who they are, in the order of RoomShapes.Boss, for the middle of a sentence.
+@export var keepers := PackedStringArray()
 
 @export_group("Forging")
 ## What's in its better strongboxes.

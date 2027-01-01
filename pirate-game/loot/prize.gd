@@ -47,4 +47,6 @@ func take(most: int) -> Prize:
 func describe() -> String:
 	if good.kind == Good.Kind.CARGO:
 		return "crate of %s" % good.display_name.to_lower()
+	if not good.is_for_sale(): # there's only one of each
+		return "strongbox" if good.look == Good.Look.STRONGBOX else good.display_name
 	return good.display_name.to_lower() if count == 1 else "%d %s" % [count, good.many.to_lower()]

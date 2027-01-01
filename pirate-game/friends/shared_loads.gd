@@ -207,10 +207,12 @@ func _list_shelves() -> PackedInt32Array:
 	var list := PackedInt32Array()
 	for prize in _captain.shelves:
 		list.append_array([Wares.ALL.find(prize.good), prize.count])
+	for totem in _captain.totems:
+		list.append_array([Wares.ALL.find(totem), 1])
 	return list
 
 
-## Call this when there's something else on your shelves.
+## Call this when there's something else on your shelves, or on the railing.
 func tell_shelves() -> void:
 	var list := _list_shelves()
 	if Party.together and list != _told:
@@ -224,10 +226,16 @@ func _shelves_are(list: PackedInt32Array) -> void:
 	if not mate or list.size() % 2 != 0 or list.size() > MOST_ON_SHELVES * 2:
 		return
 	var prizes: Array[Prize] = []
+	var totems: Array[Good] = []
 	for i in range(0, list.size(), 2):
-		if list[i] >= 0 and list[i] < Wares.ALL.size():
+		if list[i] < 0 or list[i] >= Wares.ALL.size():
+			continue
+		if Totems.is_one(Wares.ALL[list[i]]):
+			totems.append(Wares.ALL[list[i]])
+		else:
 			prizes.append(Prize.make(Wares.ALL[list[i]], -1, clampi(list[i + 1], 1, Prize.IN_A_DISH)))
 	mate.ship.treasure = prizes
+	mate.ship.totems = totems
 
 
 ## Puts what's in your arms on a friend's shelves, or in their hold. It's up to their computer whether it fits.
@@ -260,7 +268,7 @@ func _no_room() -> void:
 	var mate := _sender()
 	if mate and _offered >= 0:
 		_offered = -1
-		_porter.refuse("There's no room for it on %s's ship." % mate.called)
+		_porter.refuse("%s has already got one of those." % mate.called if _porter.yours and Totems.is_one(_porter.yours.prize.good) else "There's no room for it on %s's ship." % mate.called)
 
 
 # --- Sharing the gold -----------------------------------------------------------------

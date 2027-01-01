@@ -7,7 +7,8 @@ extends Node3D
 ## the leader's computer decides what happens in it. When you're on your own, you're the leader.
 
 signal made_noise(title: String, where: Vector3, pitch: float)
-signal page_taken # a page of Captain Bell's journal, which was in the hoard
+signal page_taken # a page of Captain Bell's log, which was in the hoard
+signal boss_fell(boss: int) # you've beaten whoever's at the bottom, from RoomShapes.Boss
 signal leaving # you've asked to go back outside
 signal found # something went in your sack
 signal paid(gold: int) # which is yours already
@@ -23,7 +24,7 @@ signal chipped(room: int, thing: int, amount: float, where: Vector3) # you've da
 
 ## Everything lasting that can happen in a room, in the same order on every computer. The first few are things that
 ## anybody can do. The rest is up to whoever's leading.
-const EVENTS: Array[StringName] = [&"urn", &"keg", &"secret", &"opened", &"scooped", &"lit", &"totem", &"listen", &"ring", &"light",
+const EVENTS: Array[StringName] = [&"urn", &"keg", &"secret", &"opened", &"scooped", &"lit", &"stake", &"listen", &"ring", &"light",
 		&"taken", &"loaded", &"lit_fuse", &"unlocked", &"hoisted", &"out",
 		&"begin", &"guards", &"wave", &"breath", &"flare", &"called", &"worse", &"guns", &"swap", &"solved", &"won"]
 const DEEDS := 16
@@ -57,8 +58,13 @@ const OMENS: Array[Omen] = [
 	preload("res://dungeon/omens/powder.tres"), preload("res://dungeon/omens/haunted.tres"), preload("res://dungeon/omens/greed.tres"),
 ]
 
-## Says whether there's still a page of the journal in here for you.
+## Says whether there's still a page of the log in here for you.
 var wants_page := func() -> bool: return false
+## Says whether the totem's still here as far as you're concerned, and who you've beaten so far: see Captain.beaten.
+var wants_totem := func() -> bool: return false
+var who_is_beaten := func() -> int: return 0
+## Says whether what you opened it with would still work if you left now.
+var is_unfinished := func() -> bool: return false
 ## Rooms and tunnels, in the order you come to them.
 var rooms: Array[Room] = []
 var passages: Array[Passage] = []
@@ -236,7 +242,7 @@ func _name_rooms(random: RandomNumberGenerator) -> void:
 
 ## Every hall in a trip wants something different from you, and the first one has the key.
 func _choose_fights(random: RandomNumberGenerator) -> void:
-	var goals: Array = [HallRoom.Goal.WAVES, HallRoom.Goal.TOTEMS, HallRoom.Goal.CHAMPION]
+	var goals: Array = [HallRoom.Goal.WAVES, HallRoom.Goal.STAKES, HallRoom.Goal.CHAMPION]
 	for i in range(2, 0, -1):
 		var other := random.randi_range(0, i)
 		var swap: int = goals[i]

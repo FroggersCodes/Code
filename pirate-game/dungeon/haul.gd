@@ -14,6 +14,7 @@ var rooms := 0
 var rooms_in_all := 0
 var broken := 0 # skeletons
 var beaten := "" # whoever was at the bottom
+var totem_news := "" # how awake the totem is
 
 
 func is_empty() -> bool:

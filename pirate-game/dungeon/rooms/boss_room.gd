@@ -66,6 +66,7 @@ func _finish() -> void:
 	dungeon.is_beaten = true
 	if not dungeon.is_catching_up:
 		dungeon.haul.beaten = boss.title
+		dungeon.boss_fell.emit(plan.variant)
 	heal(100.0)
 	shake(0.8)
 	made_noise.emit("power", ears(), 0.8)

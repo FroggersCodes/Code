@@ -72,6 +72,8 @@ func update(delta: float) -> void:
 		_way_out.prompt = "Leave, and take everyone with you"
 	elif dungeon.haul.is_empty():
 		_way_out.prompt = "Leave %s" % dungeon.delve.place
+	elif dungeon.is_unfinished.call():
+		_way_out.prompt = "Leave with what you've found"
 	else:
 		_way_out.prompt = "Leave with what you've found (this uses up %s)" % dungeon.delve.scroll_title.replace("The ", "the ") if dungeon.is_led_by_you else "Leave with what you've found"
 

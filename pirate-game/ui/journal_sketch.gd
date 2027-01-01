@@ -1,5 +1,5 @@
 class_name JournalSketch
-## The little drawings at the bottom of Captain Bell's pages.
+## The little drawings in Captain Bell's log.
 
 const INK := Color(0.29, 0.2, 0.125, 0.8)
 
@@ -7,15 +7,14 @@ const INK := Color(0.29, 0.2, 0.125, 0.8)
 static func draw(on: CanvasItem, page: int, at: Vector2) -> void:
 	match page:
 		1: _knot(on, at)
-		2: _crown(on, at)
+		2: rail(on, at + Vector2(-130, 14), 260.0)
 		3: _box(on, at)
 		4: _grin(on, at)
 		5: _stones(on, at)
 		6: _ship(on, at, true)
-		7: _hammer(on, at)
-		8: _footprints(on, at)
+		7: totem(on, at + Vector2(0, 44), [true, true, true], false, 0, 0.85)
+		8: _village(on, at)
 		9: _crown(on, at, true)
-		10: _ship(on, at, false)
 
 
 static func _line(on: CanvasItem, at: Vector2, points: Array, thick := 2.0) -> void:
@@ -101,20 +100,65 @@ static func _ship(on: CanvasItem, at: Vector2, is_burning: bool) -> void:
 	_waves(on, at + Vector2(0, 30), 88.0)
 
 
-static func _hammer(on: CanvasItem, at: Vector2) -> void:
-	_line(on, at, [Vector2(-58, 26), Vector2(18, -18)], 6.0)
-	_line(on, at, [Vector2(4, -44), Vector2(34, 8), Vector2(56, -5), Vector2(26, -57), Vector2(4, -44)], 2.5)
-	for spark: Vector2 in [Vector2(62, 14), Vector2(74, -2), Vector2(50, 24)]:
-		_line(on, at, [spark, spark + (spark - Vector2(40, -6)).normalized() * 12.0], 1.8)
+## Saltwick in her dream: every house where it should be, a moon, and no light in any of the windows.
+static func _village(on: CanvasItem, at: Vector2) -> void:
+	_line(on, at, [Vector2(-120, 26), Vector2(120, 26)], 1.5)
+	for house: Array in [[-92.0, 40.0, 30.0], [-44.0, 34.0, 42.0], [0.0, 46.0, 28.0], [54.0, 36.0, 36.0]]:
+		var x: float = house[0]
+		var wide: float = house[1]
+		var high: float = house[2]
+		_line(on, at, [Vector2(x, 26), Vector2(x, 26 - high), Vector2(x + wide * 0.5, 8 - high), Vector2(x + wide, 26 - high), Vector2(x + wide, 26)], 2.2)
+		on.draw_rect(Rect2(at + Vector2(x + wide * 0.5 - 5, 32 - high), Vector2(10, 11)), INK, true)
+	_curve(on, at + Vector2(106, -32), 1.2, 5.1, Vector2(13, 13), 2.2)
+	_curve(on, at + Vector2(112, -32), 1.6, 4.7, Vector2(9, 11), 1.8)
+	_waves(on, at + Vector2(0, 36), 112.0)
 
 
-## They come out of the water, and they go back into it.
-static func _footprints(on: CanvasItem, at: Vector2) -> void:
-	for i in 7:
-		var step := Vector2(-96 + i * 27, -20 + 9 * (i % 2) + 26 * sin(i * 0.52) * 0.6)
-		var path := PackedVector2Array()
-		for j in 13:
-			path.append(at + step + (Vector2.from_angle(TAU * j / 12.0) * Vector2(8, 4)).rotated(0.25 * cos(i * 0.52)))
-		on.draw_polyline(path, INK, 2.0, true)
-		on.draw_circle(at + step + Vector2(-12, 0).rotated(0.25 * cos(i * 0.52)), 2.6, INK, true, -1.0, true)
-	_waves(on, at + Vector2(0, 30), 110.0)
+## A railing with five places in it, from the side. `at` is its top left corner.
+static func rail(on: CanvasItem, at: Vector2, wide: float) -> void:
+	_line(on, at, [Vector2(0, 0), Vector2(wide, 0), Vector2(wide, 13), Vector2(0, 13), Vector2(0, 0)], 2.0)
+	for i in 5:
+		var middle := wide * (i + 0.5) / 5.0
+		var half := minf(wide * 0.055, 15.0)
+		on.draw_rect(Rect2(at + Vector2(middle - half, -1.5), Vector2(half * 2.0, 5.0)), INK, true)
+		for notch in 3:
+			_line(on, at, [Vector2(middle + (notch - 1) * 5.0, 6.5), Vector2(middle + (notch - 1) * 5.0, 11.0)], 1.2)
+	for i in 12:
+		var x := wide * (i + 0.5) / 12.0
+		_line(on, at, [Vector2(x, 13), Vector2(x, 25 + 3 * sin(i * 2.0))], 1.2)
+
+
+## Where one goes that she hadn't seen yet.
+static func shadow(on: CanvasItem, at: Vector2) -> void:
+	for i in 11:
+		var turn := i / 10.0
+		for side: float in [-1.0, 1.0]:
+			if i % 2 == 0 and i < 10:
+				on.draw_line(at + Vector2(side * 19, -2 - turn * 108), at + Vector2(side * 19, -9 - turn * 108), Color(INK, 0.4), 1.5, true)
+
+
+## `at` is the middle of its foot. `awake` says which of its faces have their eyes open, from the bottom up.
+static func totem(on: CanvasItem, at: Vector2, awake: Array, is_set: bool, which: int, size := 1.0) -> void:
+	var ink := INK if is_set or size != 1.0 else Color(INK, 0.7)
+	for level in 3:
+		var middle := at + Vector2(0, -20 - 36 * level) * size
+		var box := PackedVector2Array()
+		for corner: Vector2 in [Vector2(-17, 16), Vector2(-20, 0), Vector2(-17, -16), Vector2(17, -16), Vector2(20, 0), Vector2(17, 16), Vector2(-17, 16)]:
+			box.append(middle + corner * size)
+		if is_set:
+			on.draw_colored_polygon(box, Color(0.9, 0.5, 0.15, 0.22) if which == 0 else Color(0.1, 0.55, 0.5, 0.22))
+		on.draw_polyline(box, ink, 2.0, true)
+		for side: float in [-1.0, 1.0]:
+			var eye := middle + Vector2(8 * side, -4) * size
+			if awake[level]:
+				on.draw_circle(eye, 4.2 * size, ink, false, 1.6, true)
+				on.draw_circle(eye + Vector2(0, 1.4) * size, 1.8 * size, ink, true, -1.0, true)
+			else:
+				_line(on, eye, [Vector2(-5, 0) * size, Vector2(0, 2.5) * size, Vector2(5, 0) * size], 1.6)
+		_line(on, middle, [Vector2(0, -3) * size, Vector2(-2.5, 4) * size, Vector2(2, 4) * size], 1.3)
+		_line(on, middle, [Vector2(-8, 10) * size, Vector2(0, (8.0 if level % 2 else 11.5)) * size, Vector2(8, 10) * size], 1.5)
+	var top := at + Vector2(0, -108) * size
+	if which == 0: # a hat with three corners
+		_line(on, top, [Vector2(-25, 2) * size, Vector2(-15, -9) * size, Vector2(0, -3) * size, Vector2(15, -9) * size, Vector2(25, 2) * size, Vector2(0, 5) * size, Vector2(-25, 2) * size], 2.0)
+	else:
+		_line(on, top, [Vector2(-17, 0) * size, Vector2(-19, -13) * size, Vector2(-9, -4) * size, Vector2(0, -16) * size, Vector2(9, -4) * size, Vector2(19, -13) * size, Vector2(17, 0) * size], 2.0)

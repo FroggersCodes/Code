@@ -7,7 +7,7 @@ signal friend_finished(mate: Mate, job: int)
 signal touched(stone: int, by: Mate)
 
 ## What you're up to, in the same number as the scrolls you still need.
-enum Part { WIDOW = 1 << 8, LAST = 1 << 9 }
+enum Part { WIDOW = 1 << 8 }
 
 var _party: Party
 var _quests: Quests
@@ -26,8 +26,6 @@ func your_parts() -> int:
 	var parts := 0
 	if _quests and _quests.step(Quests.Job.GANNET) == "hunt":
 		parts |= Part.WIDOW
-	if _quests and _quests.step(Quests.Job.LAST) != "":
-		parts |= Part.LAST
 	return parts
 
 

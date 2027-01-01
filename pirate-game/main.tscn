@@ -70,7 +70,6 @@
 [ext_resource type="PackedScene" path="res://ui/ledger.tscn" id="58"]
 [ext_resource type="PackedScene" path="res://ui/journal.tscn" id="ui_journal"]
 [ext_resource type="Script" path="res://friends/shared_tale.gd" id="shared_tale"]
-[ext_resource type="Script" path="res://quests/last_watch.gd" id="last_watch"]
 [ext_resource type="Script" path="res://ship/gangplank.gd" id="59"]
 [ext_resource type="Script" path="res://sea/murk.gd" id="murk"]
 [ext_resource type="Script" path="res://friends/party.gd" id="60"]

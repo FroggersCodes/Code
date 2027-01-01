@@ -4,19 +4,20 @@ extends Node
 ## it doesn't matter which order you do things in. What everybody says is in story/words.txt.
 
 signal moved_on # there's something new to do
-signal found_page(number: int, is_from_friend: bool) # a page of Captain Bell's journal
+signal found_page(number: int, is_from_friend: bool) # a page of Captain Bell's log
 signal gave_map # the castaway's got a treasure map for you
 signal finished(job: Job) # you've done one of the jobs in the villages
 
 ## Everything there is to do in the story. Each one has a name in NAMES, which is what it's called in words.txt.
-enum Job { SALTWICK, GANNET, HERON, EMBER, COOK, KING, LAST }
+enum Job { SALTWICK, GANNET, HERON, EMBER, COOK, KING, MOUNTAIN, COURT }
 
-const NAMES: Array[String] = ["saltwick", "gannet", "heron", "ember", "cook", "king", "last"]
-## Who you have to talk to for each one.
-const TELLERS: Array[String] = ["pell", "ines", "anselm", "granny", "wick", "granny", "granny"]
-## The pages that were torn out. You get one from everybody, and there's one in each dungeon. The last one's the ending.
+const NAMES: Array[String] = ["saltwick", "gannet", "heron", "ember", "cook", "king", "mountain", "court"]
+## Who you have to talk to for each one. Nobody can help you with the totems.
+const TELLERS: Array[String] = ["pell", "ines", "anselm", "granny", "wick", "granny", "", ""]
+## The pages that were torn out. You get one from everybody, and there's one in each dungeon.
 const TORN: Array[int] = [3, 4, 5, 6, 7, 8, 9]
-const ENDING := 10
+const FIVE := 10 # her drawing of where the totems go
+const YOURS := 11 # the first page that you write yourself
 const IN_THE_MOUNTAIN := 7
 const WITH_THE_KING := 9
 const CINDER: Delve = preload("res://dungeon/delves/mount_cinder.tres")
@@ -30,13 +31,13 @@ const WIDOW := &"widow"
 var tellers: Dictionary[String, Storyteller] = {}
 ## The stones on the Whispering Stones, which have to be woken in the right order.
 var stones: Stones
-## The fight with the Kittiwake.
-var last_watch: LastWatch
 ## Gives you Captain Bell's map.
 var give_map := Callable()
 ## Says whether you've still got Captain Bell's strongbox, and takes it out of your arms.
 var has_box := func() -> bool: return false
 var hand_over_box := func() -> bool: return false
+## Says whether you've got a totem that isn't in its place yet.
+var has_totem := func(_totem: Good) -> bool: return false
 ## Where the Grinning Widow is.
 var widow_at := func() -> Vector3: return Vector3.INF
 
@@ -71,9 +72,9 @@ func has_page(number: int) -> bool:
 	return number < TORN[0] or number in _captain.pages
 
 
-## All of them, apart from the last one.
-func has_every_page() -> bool:
-	return TORN.all(has_page)
+## The dungeon that a job's about, for the two about totems.
+static func delve_of(job: Job) -> Delve:
+	return {Job.MOUNTAIN: CINDER, Job.COURT: DROWNED}.get(job)
 
 
 ## What you're doing for a job, by its name in words.txt. It's empty if there's nothing to do.
@@ -115,10 +116,17 @@ func step(job: Job) -> String:
 			if pieces() >= Smithing.KEY_PIECES:
 				return "key"
 			return "pieces" if _captain.knows_the_king or pieces() > 0 else "ask"
-		Job.LAST:
-			if _captain.ending != Captain.Ending.NONE or not has_every_page():
+		Job.MOUNTAIN, Job.COURT:
+			var delve := delve_of(job)
+			if delve.totem in _captain.totems:
 				return ""
-			return last_watch.step() if last_watch else "wait"
+			if has_totem.call(delve.totem):
+				return "place"
+			if _captain.count_beaten(delve) == 0:
+				return "" # you don't know that it's there
+			if not _captain.scroll_to(delve):
+				return "again"
+			return "take" if _captain.count_beaten(delve) == Totems.FACES else "beat"
 	return ""
 
 
@@ -169,7 +177,10 @@ func title(job: int = tracked()) -> String:
 func words(job: int = tracked()) -> String:
 	if job < 0:
 		return ""
-	return Tale.line("quest.%s.%s" % [NAMES[job], step(job as Job)], {"count": pieces(), "all": Smithing.KEY_PIECES})
+	var numbers := {"count": pieces(), "all": Smithing.KEY_PIECES}
+	if delve_of(job as Job):
+		numbers = {"count": _captain.count_beaten(delve_of(job as Job)), "all": Totems.FACES}
+	return Tale.line("quest.%s.%s" % [NAMES[job], step(job as Job)], numbers)
 
 
 func update() -> void:
@@ -188,7 +199,7 @@ func update() -> void:
 			_sounds.play("chime", 0.8)
 		_shown = showing
 		moved_on.emit()
-	if _hour > 23.0 and _weather.hour < 1.0 and (step(Job.EMBER) in ["riddle", "answer"] or step(Job.LAST) == "wait"):
+	if _hour > 23.0 and _weather.hour < 1.0 and (step(Job.EMBER) in ["riddle", "answer"] or step(Job.MOUNTAIN) == "again"):
 		_strike_twelve()
 	_hour = _weather.hour
 
@@ -203,7 +214,7 @@ func place_of(job: Job) -> Vector3:
 		"stones": return stones.global_position
 		"hunt": return widow_at.call()
 		"answer": return _mountain()
-		"wait", "fight", "choose": return last_watch.place() if last_watch else Vector3.INF
+		"again": return _mountain() if job == Job.MOUNTAIN else Vector3.INF
 	return Vector3.INF
 
 
@@ -219,8 +230,7 @@ func _label_for(job: Job) -> String:
 		"hunt": return "The Grinning Widow"
 		"stones": return "The Whispering Stones"
 		"page": return "The altar" if job == Job.HERON else "Granny Brine"
-		"answer": return "Where the mountain smokes"
-		"wait", "fight", "choose": return "Where the Kittiwake went down"
+		"answer", "again": return "Where the mountain smokes"
 	return {"pell": "Tam Pell", "ines": "Ines Marrow", "anselm": "Brother Anselm", "granny": "Granny Brine", "wick": "Crab Cay"}[TELLERS[job]]
 
 
@@ -246,7 +256,7 @@ func _strike_twelve() -> void:
 
 # --- Pages ----------------------------------------------------------------------------
 
-## A page of the journal is yours.
+## A page of the log is yours.
 func find_page(number: int, is_from_friend := false) -> void:
 	if has_page(number):
 		return
@@ -281,17 +291,15 @@ func _tell(who: String, what: String, then := Callable()) -> void:
 	tellers[who].tell(Tale.lines("%s.%s" % [who, what]), then)
 
 
-## What they say when there's nothing left to do. It depends on how the story ended.
+## What they say when there's nothing left to do. They've all seen what's on your railing.
 func _after(who: String) -> void:
-	match _captain.ending:
-		Captain.Ending.SAVED: _tell(who, "saved")
-		Captain.Ending.SUNK: _tell(who, "sunk")
-		_:
-			if who != "granny":
-				_tell(who, "after")
-				return
-			_times_asked += 1
-			_tell(who, "after.2" if _times_asked % 2 == 0 and Tale.has("granny.after.2") else "after.1")
+	if _captain.totems.size() >= Totems.ALL.size():
+		_tell(who, "totems")
+	elif who != "granny":
+		_tell(who, "after")
+	else:
+		_times_asked += 1
+		_tell(who, "after.2" if _times_asked % 2 == 0 else "after.1")
 
 
 func _take_job(job: Job) -> void:
@@ -366,11 +374,7 @@ func _ask_granny() -> void:
 				_tell("granny", "king", _heard_of_the_king)
 		"key": _tell("granny", "key")
 		"reef": _tell("granny", "reef")
-		_:
-			if step(Job.LAST) != "":
-				_tell("granny", "last")
-			else:
-				_after("granny")
+		_: _after("granny")
 
 
 func _ask_wick() -> void:

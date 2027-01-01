@@ -1,7 +1,8 @@
 class_name Journal
 extends PaperScreen
-## Captain Bell's journal. The first page is a list of what there is to do, and you can pick what goes on your compass.
-## After that it's her own pages, and stubs where the ones you haven't found yet were torn out. A and D turn the pages.
+## Captain Bell's log. The first page is a list of what there is to do, and you can pick what goes on your compass. After
+## that it's her own pages, and stubs where the ones you haven't found yet were torn out. The last two are her drawing of
+## the five totems, and the first page that you write in it yourself. A and D turn the pages.
 
 signal tracked(job: int)
 signal turned
@@ -80,16 +81,11 @@ func _is_wheel(event: InputEvent, button: MouseButton) -> bool:
 	return event is InputEventMouseButton and event.pressed and event.button_index == button
 
 
-## The last page is only there once the story's over.
-func _last_spread() -> int:
-	return LAST_SPREAD if _captain.ending != Captain.Ending.NONE else LAST_SPREAD - 1
-
-
 func _turn(way: int) -> void:
 	if _is_intro:
 		close()
 		return
-	var to := clampi(spread + way, 0, _last_spread())
+	var to := clampi(spread + way, 0, LAST_SPREAD)
 	if to != spread:
 		spread = to
 		turned.emit()
@@ -141,17 +137,17 @@ func _draw_marks() -> void:
 			_draw_list(corner, half)
 		elif number <= 2 or _quests.has_page(number):
 			_draw_entry(number, corner, half)
-		elif number == Quests.ENDING:
-			_draw_entry(number, corner, half)
-		elif number < Quests.ENDING:
-			_draw_stub(number, corner, half)
+		elif number == Quests.FIVE:
+			_draw_the_five(corner, half)
+		elif number == Quests.YOURS:
+			_draw_yours(corner, half)
 		else:
-			_draw_the_end(corner, half)
+			_draw_stub(number, corner, half)
 	if spread > 0:
 		_draw_arrow(Vector2(24.0, _page.size.y * 0.5), 10.0, -90.0)
-	if spread < _last_spread():
+	if spread < LAST_SPREAD:
 		_draw_arrow(Vector2(_page.size.x - 24.0, _page.size.y * 0.5), 10.0, 90.0)
-	_write_middle("A and D turn the pages, J closes the journal", Vector2(half, _page.size.y - 16.0), 14, Color(INK, 0.6))
+	_write_middle("A and D turn the pages, J closes the log", Vector2(half, _page.size.y - 16.0), 14, Color(INK, 0.6))
 
 
 func _draw_intro() -> void:
@@ -159,7 +155,7 @@ func _draw_intro() -> void:
 	_write_middle(Tale.line("intro.title"), Vector2(middle, 150.0), 46)
 	_marks.draw_line(Vector2(middle - 150.0, 176.0), Vector2(middle + 150.0, 176.0), Color(INK, 0.5), 2.0, true)
 	_paragraphs(Tale.page("intro"), Vector2(middle - 330.0, 236.0), 660.0, 24, get_theme_default_font())
-	_write_middle("E to open the journal", Vector2(middle, _page.size.y - 40.0), 18, Color(INK, 0.7))
+	_write_middle("E to open the log", Vector2(middle, _page.size.y - 40.0), 18, Color(INK, 0.7))
 
 
 func _draw_list(corner: Vector2, wide: float) -> void:
@@ -171,7 +167,7 @@ func _draw_list(corner: Vector2, wide: float) -> void:
 	_marks.draw_line(Vector2(left, TOP + 14.0), Vector2(left + room, TOP + 14.0), Color(INK, 0.5), 1.5, true)
 	var y := TOP + 48.0
 	if _jobs.is_empty():
-		_write_lines(Tale.line("journal.nothing"), Vector2(left, y), room, 20)
+		_write_lines(Tale.line("journal.waiting" if _captain.totems.size() >= Totems.ALL.size() else "journal.nothing"), Vector2(left, y), room, 20)
 		return
 	_write(Tale.line("journal.quests"), Vector2(left, y), 20, Color(INK, 0.7))
 	y += 36.0
@@ -190,8 +186,13 @@ func _draw_list(corner: Vector2, wide: float) -> void:
 
 func _draw_entry(number: int, corner: Vector2, wide: float) -> void:
 	var key := "page.%d" % number
-	if number == Quests.ENDING:
-		key += ".saved" if _captain.ending == Captain.Ending.SAVED else ".sunk"
+	var y := _draw_words(key, corner, wide, _page.size.y - TOP - 190.0)
+	JournalSketch.draw(_marks, number, Vector2(corner.x + wide * 0.5, minf(y + 70.0, _page.size.y - 105.0)))
+	_write_middle(str(number), Vector2(corner.x + wide * 0.5, _page.size.y - 38.0), 15, Color(INK, 0.55))
+
+
+## A title and some paragraphs, small enough to fit in `tall`. Returns where the next line would go.
+func _draw_words(key: String, corner: Vector2, wide: float, tall: float) -> float:
 	var left := corner.x + MARGIN
 	var room := wide - MARGIN * 1.75
 	var heading := Tale.line(key + ".title")
@@ -200,13 +201,10 @@ func _draw_entry(number: int, corner: Vector2, wide: float) -> void:
 		size -= 1
 	_marks.draw_string(_hand, Vector2(left, TOP), heading, HORIZONTAL_ALIGNMENT_LEFT, -1, size, RED.darkened(0.25))
 	var text := Tale.page(key)
-	var tall := _page.size.y - TOP - 190.0
 	size = 21
 	while size > 12 and _height_of(text, room, size) > tall:
 		size -= 1
-	var y := _paragraphs(text, Vector2(left, TOP + 42.0), room, size, _hand)
-	JournalSketch.draw(_marks, number, Vector2(corner.x + wide * 0.5, minf(y + 70.0, _page.size.y - 105.0)))
-	_write_middle(str(number), Vector2(corner.x + wide * 0.5, _page.size.y - 38.0), 15, Color(INK, 0.55))
+	return _paragraphs(text, Vector2(left, TOP + 42.0), room, size, _hand)
 
 
 func _height_of(text: String, room: float, size: int) -> float:
@@ -244,6 +242,54 @@ func _draw_stub(number: int, corner: Vector2, wide: float) -> void:
 	_write_middle(Tale.line("page.missing"), Vector2(corner.x + wide * 0.5 + out * 14.0, _page.size.y * 0.5), 22, Color(INK, 0.35))
 
 
-func _draw_the_end(corner: Vector2, wide: float) -> void:
-	_write_middle(Tale.line("last.end"), Vector2(corner.x + wide * 0.5, _page.size.y * 0.44), 44)
-	_write_middle(Tale.line("last.after"), Vector2(corner.x + wide * 0.5, _page.size.y * 0.44 + 46.0), 20, Color(INK, 0.75))
+## All five totems, side by side. A face is inked in when you've beaten whoever it belongs to, and the whole thing is once
+## it's on your ship. Nobody knows what the last three look like.
+func _draw_the_five(corner: Vector2, wide: float) -> void:
+	var left := corner.x + MARGIN
+	var room := wide - MARGIN * 1.75
+	_draw_words("page.%d" % Quests.FIVE, corner, wide, 110.0)
+	var foot := _page.size.y * 0.66
+	JournalSketch.rail(_marks, Vector2(left, foot), room)
+	for i in Totems.PLACES:
+		var middle := Vector2(left + room * (i + 0.5) / Totems.PLACES, foot)
+		if i >= Totems.ALL.size():
+			JournalSketch.shadow(_marks, middle)
+			_write_middle("?", middle + Vector2(0.0, -56.0), 30, Color(INK, 0.4))
+			continue
+		var delve := _delve_with(Totems.ALL[i])
+		var is_set := Totems.ALL[i] in _captain.totems
+		var seen := _captain.count_beaten(delve)
+		if seen == 0 and not is_set:
+			JournalSketch.shadow(_marks, middle)
+			_write_middle("?", middle + Vector2(0.0, -56.0), 30, Color(INK, 0.4))
+		else:
+			var awake := []
+			for level in Totems.FACES:
+				awake.append(is_set or range(Totems.FACES).any(func(boss: int) -> bool: return TotemMaker.level_of(delve.totem.look, boss) == level and _captain.has_beaten(delve, boss)))
+			JournalSketch.totem(_marks, middle, awake, is_set, i)
+	var y := foot + 52.0
+	for i in Totems.ALL.size():
+		var delve := _delve_with(Totems.ALL[i])
+		if _captain.count_beaten(delve) == 0 and delve.totem not in _captain.totems:
+			continue
+		_write(delve.totem.display_name, Vector2(left, y), 18, RED if delve.totem in _captain.totems else INK)
+		var names := PackedStringArray()
+		for boss in Totems.FACES:
+			if delve.totem not in _captain.totems:
+				names.append(delve.keepers[boss].trim_prefix("the ") if _captain.has_beaten(delve, boss) else "?")
+		_write("on your ship" if names.is_empty() else ", ".join(names), Vector2(left + 150.0, y), 15, Color(INK, 0.8))
+		y += 28.0
+	_write_middle(str(Quests.FIVE), Vector2(corner.x + wide * 0.5, _page.size.y - 38.0), 15, Color(INK, 0.55))
+
+
+func _delve_with(totem: Good) -> Delve:
+	return Quests.CINDER if totem == Quests.CINDER.totem else Quests.DROWNED
+
+
+## Nobody's written anything here until you do.
+func _draw_yours(corner: Vector2, wide: float) -> void:
+	if _captain.totems.is_empty():
+		_write_middle(Tale.line("page.empty"), Vector2(corner.x + wide * 0.5, _page.size.y * 0.5), 22, Color(INK, 0.35))
+		return
+	_draw_words("page.%d.%s" % [Quests.YOURS, "one" if _captain.totems.size() == 1 else "two"], corner, wide, _page.size.y - TOP - 120.0)
+	_write_middle(str(Quests.YOURS), Vector2(corner.x + wide * 0.5, _page.size.y - 38.0), 15, Color(INK, 0.55))

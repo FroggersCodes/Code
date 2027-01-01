@@ -245,6 +245,7 @@ func _add_step() -> void:
 			details.use(Surface.WOOD, _paint.wood).lathe(spot, PackedVector2Array([Vector2(0.036, 0.0), Vector2(0.036, 0.08), Vector2(0.02, 0.12), Vector2(0.042, 0.28), Vector2(0.034, 0.42), Vector2(0.018, 0.66), Vector2(0.032, 0.74), Vector2(0.032, 0.9)]), 7)
 
 	if _has_shelves:
+		_add_totem_places(z)
 		return
 	# A door to the cabin, and a window if there's room.
 	var door_high := minf(lift - 0.12, 1.75)
@@ -261,6 +262,28 @@ func _add_step() -> void:
 	solid.place = Transform3D.IDENTITY
 	if lift > 1.0:
 		_window(Transform3D(Basis(Vector3.UP, PI), Vector3(lerpf(inner.x, end, 0.18), low + lift * 0.58, z)), Vector2(0.55, minf(lift * 0.4, 0.7)))
+
+
+## A thicker piece of old wood on top of the railing, with five holes in it.
+func _add_totem_places(z: float) -> void:
+	const OLD := Color("4d3b2c")
+	var left := _shape.totem_place(0)
+	var right := _shape.totem_place(Totems.PLACES - 1)
+	var apart := (right.x - left.x) / (Totems.PLACES - 1)
+	var middle := (left + right) * 0.5
+	solid.along = Vector3.RIGHT
+	solid.use(Surface.WOOD, OLD).box(Vector3(middle.x, middle.y - 0.035, z), Vector3(right.x - left.x + apart * 0.96, 0.09, 0.25), 0.014)
+	solid.along = Vector3.ZERO
+	for i in Totems.PLACES:
+		var place := _shape.totem_place(i)
+		for side: float in [-1.0, 1.0]: # worn brass round every hole
+			solid.use(Surface.POLISHED, Color("9a7a3c"))
+			solid.box(place + Vector3(0.0, 0.014, side * 0.083), Vector3(0.2, 0.014, 0.018), 0.003)
+			solid.box(place + Vector3(side * 0.091, 0.014, 0.0), Vector3(0.018, 0.014, 0.184), 0.003)
+		solid.use(Surface.PLAIN, Color("0e0b09")).box(place + Vector3.UP * 0.0115, Vector3(0.164, 0.003, 0.148), 0.0)
+		for face: float in [-1.0, 1.0]: # and three notches below it
+			for notch in 3:
+				solid.use(Surface.PLAIN, Color("1a130d")).box(place + Vector3((notch - 1) * 0.035, -0.036, face * 0.1255), Vector3(0.012, 0.04, 0.003), 0.0)
 
 
 # --- The stern ------------------------------------------------------------------------

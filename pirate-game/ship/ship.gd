@@ -96,6 +96,12 @@ var treasure: Array[Prize] = []: # what's on the shelves
 		if shelves:
 			shelves.show_things(treasure)
 var shelves: Shelves
+var totems: Array[Good] = []: # what's on the railing above them
+	set(value):
+		totems = value
+		if totem_rail:
+			totem_rail.show_totems(totems)
+var totem_rail: TotemRail
 
 var _course := 0.0 # the way it's really moving, which lags behind heading in a turn
 var _knocked := 0.0
@@ -127,6 +133,9 @@ func _ready() -> void:
 		shelves = Shelves.new()
 		shelves.name = "Shelves"
 		add_child(shelves)
+		totem_rail = TotemRail.new()
+		totem_rail.name = "TotemRail"
+		add_child(totem_rail)
 	_rebuild()
 
 
@@ -440,6 +449,8 @@ func _rebuild() -> void:
 	if shelves:
 		shelves.fit(type)
 		shelves.show_things(treasure)
+		totem_rail.fit(type)
+		totem_rail.show_totems(totems)
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_show_ladders()
 	_add_crew()

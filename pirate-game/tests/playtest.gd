@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
 
 var main: Node
 var failures := 0
@@ -1401,16 +1401,16 @@ func words() -> void:
 					asked_for.append(found.get_string(1))
 	_check(asked_for.size() > 20, "the game asks for lines from it (%d)" % asked_for.size())
 	const STEPS: Dictionary[String, String] = {"saltwick": "ask,dig", "gannet": "ask,hunt,carry", "heron": "ask,stones,page", "ember": "ask,riddle,answer,door,forge,page",
-			"cook": "ask", "king": "ask,pieces,key,reef,page", "last": "wait,fight,choose,bell,journal,jump"}
+			"cook": "ask", "king": "ask,pieces,key,reef,page", "mountain": "beat,again,take,place", "court": "beat,again,take,place"}
 	for job in STEPS:
 		asked_for.append("quest.%s.title" % job)
 		for step in STEPS[job].split(","):
 			asked_for.append("quest.%s.%s" % [job, step])
-	for page in 9:
+	for page in Quests.FIVE:
 		asked_for.append_array(["page.%d" % (page + 1), "page.%d.title" % (page + 1)])
-	const SAID: Dictionary[String, String] = {"pell": "hello,dig,after,saved,sunk", "ines": "hello,hunt,carry,open,after,saved,sunk", "anselm": "hello,stones,after,saved,sunk",
-			"granny": "riddle,hint.1,hint.2,door,hammer,page.7,page.9,king,pieces.1,pieces.2,key,reef,last,after.1,after.2,saved,sunk", "wick": "map,before,ask,after,saved,sunk,tips",
-			"stones": "1,2,3,4", "page.10": "saved,sunk,saved.title,sunk.title"}
+	const SAID: Dictionary[String, String] = {"pell": "hello,dig,after,totems", "ines": "hello,hunt,carry,open,after,totems", "anselm": "hello,stones,after,totems",
+			"granny": "riddle,hint.1,hint.2,door,hammer,page.7,page.9,king,pieces.1,pieces.2,key,reef,after.1,after.2,totems", "wick": "map,before,ask,after,totems,tips",
+			"stones": "1,2,3,4", "page.11": "one,one.title,two,two.title", "totem": "asleep,stuck,wakes,free,set.1,set.2"}
 	for who in SAID:
 		for what in SAID[who].split(","):
 			asked_for.append("%s.%s" % [who, what])
@@ -1444,10 +1444,10 @@ func journal() -> void:
 	for page in 8:
 		_press_key("move_right")
 		await _wait(3)
-	_check(journal.spread == Journal.LAST_SPREAD - 1, "D turns the pages, but not to the last one")
+	_check(journal.spread == Journal.LAST_SPREAD, "D turns the pages, all the way to the back")
 	_press_key("move_left")
 	await _wait(3)
-	_check(journal.spread == Journal.LAST_SPREAD - 2, "A turns them back")
+	_check(journal.spread == Journal.LAST_SPREAD - 1, "A turns them back")
 	_press_key("journal")
 	await _wait(5)
 	_check(not journal.visible and not paused and not main.player.frozen and main.captain.has_journal, "J closes it")
@@ -1583,7 +1583,7 @@ func story() -> void:
 	await _wait(3)
 	captain.pages.append_array([6, 9])
 	await _wait(3)
-	_check(quests.has_every_page() and quests.step(Quests.Job.LAST) == "wait", "once you've got every page, there's one thing left to do")
+	_check(Quests.TORN.all(quests.has_page) and quests.open_jobs() == [Quests.Job.EMBER], "once you've got every page, there's only the smith left")
 	_check_heard(["paper", "chime", "rumble"])
 
 
@@ -1676,6 +1676,7 @@ func quest() -> void:
 	await _wait(3)
 	_check(quests.step(Quests.Job.EMBER) == "door", "the scroll goes to the iron door")
 	captain.gear.append(Smithing.HAMMER)
+	captain.beat(Quests.CINDER, RoomShapes.Boss.FORGEMASTER)
 	captain.dungeon_scrolls.clear()
 	await _wait(3)
 	_check(quests.step(Quests.Job.EMBER) == "page" and quests.step(Quests.Job.COOK) == "", "if you missed the page in the mountain, Granny Brine has it")
@@ -1692,7 +1693,8 @@ func quest() -> void:
 		captain.dungeon_scrolls.clear()
 		captain.take_scroll_to(Quests.CINDER)
 		bosses[DungeonPlan.boss_of(captain.dungeon_scrolls[0].number)] = true
-	_check(bosses.size() == 3, "after that it could be anybody")
+	_check(bosses.size() == 2 and RoomShapes.Boss.FORGEMASTER not in bosses, "after that it's always somebody you haven't met")
+	await _wait(3)
 	captain.gather(Smithing.RECIPES[0].needs)
 	captain.make(Smithing.RECIPES[0])
 	await _wait(3)
@@ -1721,6 +1723,126 @@ func quest() -> void:
 	await _wait(60)
 	await _press_for("Listen to Granny Brine")
 	_check(granny.is_talking(), "she still has something to say")
+
+
+## Beats everybody who keeps the Ember Totem, one trip at a time, and puts it on the ship. Then the other one.
+func totems() -> void:
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(5)
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var down: Dungeon = main.dungeon
+	var gate: ForgeGate = _gate_to(Quests.CINDER)
+	var ember: Good = Quests.CINDER.totem
+	captain.pages.append_array(Quests.TORN)
+	_check(quests.step(Quests.Job.MOUNTAIN) == "", "nobody tells you about the totem")
+	captain.take_scroll_to(Quests.CINDER)
+	for trip in 3:
+		var scroll := captain.scroll_to(Quests.CINDER)
+		_check(scroll != null, "trip %d: the scroll still works" % (trip + 1))
+		var boss := DungeonPlan.boss_of(scroll.number)
+		_check(not captain.has_beaten(Quests.CINDER, boss) and (trip > 0 or boss == RoomShapes.Boss.FORGEMASTER), "there's somebody new at the bottom (%s)" % Quests.CINDER.keepers[boss])
+		await _go_inside(gate)
+		var hoard: HoardRoom = down.rooms.filter(func(room: Room) -> bool: return room is HoardRoom)[0]
+		_check(hoard._totem != null and hoard._totem_spot.prompt.begins_with("Try"), "the totem's there, but it isn't ready")
+		if trip == 0:
+			await _stand_by(hoard, hoard._totem_spot)
+			_check(await _press_for("Try to lift the Ember Totem") and main.porter.yours == null, "it won't move")
+		var arena: BossRoom = down.rooms.filter(func(room: Room) -> bool: return room is BossRoom)[0]
+		arena._finish()
+		_check(captain.count_beaten(Quests.CINDER) == trip + 1, "that's %d of them" % (trip + 1))
+		await _wait(5)
+		if trip == 0:
+			hoard._take()
+		await _stand_by(hoard, hoard._totem_spot)
+		hoard.meet()
+		await _wait(90)
+		var open := range(3).filter(func(level: int) -> bool: return hoard._totem.get_node("Eyes%dOpen" % level).visible)
+		_check(open.size() == trip + 1, "%d of its faces are awake" % open.size())
+		if trip < 2:
+			_check(await _press_for("Try to lift the Ember Totem") and main.porter.yours == null, "it still won't move")
+		else:
+			_check(await _press_for("Take the Ember Totem") and main.porter.yours != null and main.porter.yours.prize.good == ember, "now it's in your arms")
+			_check(not hoard._totem.visible, "and not on its block any more")
+		await _stand_by(hoard, hoard._way_up)
+		_hold("use", true)
+		_check(await _until(func() -> bool: return main.player.frozen, 5.0), "up you go")
+		_hold("use", false)
+		_check(await _until(func() -> bool: return main.trip_report.visible, 6.0), "and you see how it went")
+		_check("%d of 3" % (trip + 1) in down.haul.totem_news, "with the totem in it")
+		_press_key("use")
+		await _wait(5)
+		if trip < 2:
+			_check(quests.step(Quests.Job.MOUNTAIN) == "beat" and "%d of its 3" % (trip + 1) in quests.words(Quests.Job.MOUNTAIN), "the log keeps count")
+	_check(captain.scroll_to(Quests.CINDER) == null, "the scroll's used up, because nobody's left")
+	_check(quests.step(Quests.Job.MOUNTAIN) == "place", "the totem has to go to your ship")
+
+	# Leave it somewhere, and then put it where it belongs.
+	main._save()
+	_check(captain.left_behind.any(func(prize: Prize) -> bool: return prize.good == ember), "it's saved, whatever you do with it")
+	main.porter.send_to(Transform3D(Basis.IDENTITY, main.player.global_position + Vector3.UP * 0.2))
+	await _wait(5)
+	_check(await _press_for("Pick up the Ember Totem"), "you can put it down and pick it up again")
+	main.player.board(main.ship.gangway())
+	await _wait(10)
+	_check(main.ship.totem_rail._shown.is_empty(), "there are five empty places on your railing")
+	_check(await _to_the_shelves(), "you can carry it to your shelves")
+	var shelved := captain.shelves.size()
+	_check(await _press_for("Set the Ember Totem in its place"), "its place is just above them")
+	await _wait(5)
+	_check(captain.totems == [ember] and main.porter.yours == null and captain.shelves.size() == shelved and main.ship.totem_rail._shown.has(ember), "and it fits")
+	_check(quests.step(Quests.Job.MOUNTAIN) == "", "that's one of them")
+	_check(await _until(func() -> bool: return main.journal.visible, 12.0) and main.journal.spread == Journal.LAST_SPREAD, "so you write something in the log")
+	main.journal.close()
+	await _wait(3)
+
+	# It's never lost.
+	main.ship.refit(load("res://ship/galleon.tres"), Color.RED, Color.WHITE)
+	_check(main.ship.totem_rail._shown.has(ember), "it comes along when you get a bigger ship")
+	main._lose_everything()
+	_check(captain.totems == [ember], "it stays with you if your ship goes down")
+	_check(not main.market._would_buy(Prize.make(ember)), "and no trader wants one")
+	main.porter.hand_you(Prize.make(ember))
+	_check(not main.porter.put_away() and captain.totems == [ember], "there's no place for two of the same")
+	main.porter.let_go()
+
+	# The one at the bottom of the sea.
+	var tide: Good = Quests.DROWNED.totem
+	for boss in 3:
+		captain.beat(Quests.DROWNED, boss)
+	_check(quests.step(Quests.Job.COURT) == "again", "without a key you can't go back for the other one")
+	var hoard: HoardRoom = await _go_down(5, RoomPlan.Kind.HOARD)
+	_check(hoard._totem != null and hoard._awake == 7, "but it's waiting, wide awake")
+	main.porter.hand_you(Prize.make(tide))
+	main.dungeon.leave()
+	main._show_world(true)
+	await _wait(3)
+	captain.left_behind = main.porter.belongings()
+	captain.find_room()
+	_check(captain.totems == [ember, tide] and captain.shelves.is_empty(), "if you stop playing with one in your arms, your crew puts it up for you")
+	main.porter.let_go()
+	await _wait(3)
+	_check(quests.step(Quests.Job.COURT) == "" and quests.step(Quests.Job.MOUNTAIN) == "", "two totems, and that's as far as it goes for now")
+	main._save()
+	var again: Captain = Captain.load_or_start(main.save_file, main.first_ship, main.first_gear)
+	_check(again.totems == [ember, tide] and again.count_beaten(Quests.CINDER) == 3, "it remembers them")
+	_check_heard(["power", "rumble"])
+
+
+## Right in front of something in a room.
+func _stand_by(room: Room, spot: Spot) -> void:
+	var middle := room.to_global(Vector3.ZERO)
+	var out := (middle - spot.global_position) * Vector3(1, 0, 1)
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
+		var at := spot.global_position + (out.normalized() if out.length() > 0.5 else Vector3.BACK).rotated(Vector3.UP, turn) * 1.3
+		var here := room.to_local(at)
+		if room.can_stand(at):
+			main.player.go_ashore(Vector3(at.x, room.to_global(room.on_floor(Vector2(here.x, here.z), 0.1)).y, at.z), 0.0)
+			break
+	main.dungeon.go_to(room)
+	await _wait(8)
+	_face(spot.global_position)
+	await _wait(3)
 
 
 ## An old ship comes up next to you. Swims over, climbs aboard, takes what's there and carries it home before she goes down again.

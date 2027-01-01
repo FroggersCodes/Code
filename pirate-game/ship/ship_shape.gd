@@ -9,6 +9,7 @@ const RAIL_HEIGHT := 0.95
 const RAIL_WIDTH := 0.16
 const STERN_DECK := 0.32 # share of the ship's length taken up by the raised back deck
 const RACK_DEEP := 0.5
+const TOTEM_RAIL := 1.0 # how high the totems stand above the back deck
 const GATE := 0.55 # from the middle of the opening in the rail to either side of it
 
 var type: ShipType
@@ -135,6 +136,12 @@ func rack() -> Rect2:
 func rack_places() -> Vector2i:
 	return Vector2i(int(rack().size.x / 0.74), 2 if type.stern_deck_height < 1.0 else 3)
 
+
+## Where a totem stands: in one of five holes in the railing above the shelves. 0 is the one on the left.
+func totem_place(i: int) -> Vector3:
+	var left := stairs().end.x + 0.06
+	var right := half_width(STERN_DECK) - 0.19
+	return Vector3(lerpf(left, right, (i + 0.5) / Totems.PLACES), deck_y(STERN_DECK) + type.stern_deck_height + TOTEM_RAIL, z(STERN_DECK, 0.0))
 
 
 ## A spot on the main deck. `across` goes from -1 at the left-hand rail to 1 at the right.

@@ -4,11 +4,8 @@ extends PaperScreen
 
 const LEFT := 48.0
 
-var _knows_last := false # there's a new line about the Kittiwake
 
-
-func open(knows_last := false) -> void:
-	_knows_last = knows_last
+func open() -> void:
 	_unfold()
 
 
@@ -34,7 +31,7 @@ func _draw_marks() -> void:
 		y += _write_lines(text, Vector2(LEFT + 44.0, y), right - LEFT - 44.0, 18) + 11.0
 	_rule(y - 6.0)
 	_write("14", Vector2(LEFT, y + 28.0), 18, Color(INK, 0.75))
-	_write_lines(Tale.line("ledger.14") if _knows_last else Tale.line("ledger.14.before"), Vector2(LEFT + 44.0, y + 28.0), right - LEFT - 44.0, 16, RED if _knows_last else Color(INK, 0.85))
+	_write_lines(Tale.line("ledger.14"), Vector2(LEFT + 44.0, y + 28.0), right - LEFT - 44.0, 16, Color(INK, 0.85))
 	_write_middle("E to close", Vector2(_page.size.x * 0.5, _page.size.y - 14.0), 14, Color(INK, 0.6))
 
 

@@ -87,9 +87,9 @@ func _ready() -> void:
 		_trade_done())
 
 
-## Nobody wants Captain Bell to find out that they've bought her strongbox.
+## Nobody wants Captain Bell to find out that they've bought her strongbox. And nobody wants a totem looking at them.
 func _would_buy(prize: Prize) -> bool:
-	return prize.good != Wares.STRONGBOX
+	return prize.good.is_for_sale()
 
 
 func _price(prize: Prize) -> int:

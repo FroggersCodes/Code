@@ -1,4 +1,4 @@
-class_name Totem
+class_name SkullStake
 extends Breakable
 ## Skulls on a stake that keep calling skeletons out of the ground. Smash it to make it stop. Under the sea it's a
 ## great shell that never stops singing.
@@ -13,12 +13,12 @@ var _time := 0.0
 var _shudder := 0.0
 
 
-static func make(where: Vector3, turned: float, is_shell := false) -> Totem:
-	var totem := Totem.new()
-	totem._is_shell = is_shell
-	totem.position = where
-	totem.rotation.y = turned
-	return totem
+static func make(where: Vector3, turned: float, is_shell := false) -> SkullStake:
+	var stake := SkullStake.new()
+	stake._is_shell = is_shell
+	stake.position = where
+	stake.rotation.y = turned
+	return stake
 
 
 func _init() -> void:
@@ -30,7 +30,7 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	add_box(Vector3(0.7, 2.6, 0.7))
-	_model.add_child(Kit.part(&"siren", DrownedProps.siren) if _is_shell else Kit.part(&"totem", Props.totem))
+	_model.add_child(Kit.part(&"siren", DrownedProps.siren) if _is_shell else Kit.part(&"skull_stake", Props.skull_stake))
 	add_child(_model)
 	if _is_shell:
 		_color = Color("57ffc4")

@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://forge/stuffs/black_coral.tres" id="2"]
 [ext_resource type="Resource" path="res://forge/stuffs/moonpearl.tres" id="3"]
 [ext_resource type="Texture2D" path="res://textures/items/drowned_key.webp" id="4"]
+[ext_resource type="Resource" path="res://loot/goods/tide_totem.tres" id="totem"]
 
 [resource]
 script = ExtResource("1")
@@ -28,3 +29,6 @@ saved = "Not yet, says the sea. You get back up."
 ink = Color(0.09, 0.4, 0.43, 1)
 steel = ExtResource("2")
 heart = ExtResource("3")
+totem = ExtResource("totem")
+keepers = PackedStringArray("the Drowned King", "the Kraken", "Old Lantern-Jaw")
+still_works = "%s is still humming. Somebody else is waiting down there."

@@ -806,7 +806,7 @@ func brawling() -> void:
 	_check(down.has_key == await sam.ask("main.dungeon.has_key"), "you both know about the key")
 	_check(await sam.ask("main.dungeon.fight.standing().is_empty()"), "and nobody's left standing on their side")
 
-	index = _find_room(func(room: Room) -> bool: return room is HallRoom and room.goal == HallRoom.Goal.TOTEMS)
+	index = _find_room(func(room: Room) -> bool: return room is HallRoom and room.goal == HallRoom.Goal.STAKES)
 	hall = down.rooms[index]
 	there = "main.dungeon.rooms[%d]" % index
 	_drop_in(index)
@@ -815,18 +815,18 @@ func brawling() -> void:
 	sam.run("await test._until(func():\n\t\t%s\n\t\treturn %s.stage == 2, 40.0)" % [TOUGH, there], 50.0)
 	await _pause(2.5)
 	main.fighter.health = 100.0
-	_check(hall.standing().size() > 0, "the totems call skeletons")
-	before = hall._totems[0].health
-	hall._totems[0].hurt(10.0, hall._totems[0].heart())
-	await sam.run(there + "._totems[0].hurt(10.0, Vector3.ZERO)")
+	_check(hall.standing().size() > 0, "the skull stakes call skeletons")
+	before = hall._stakes[0].health
+	hall._stakes[0].hurt(10.0, hall._stakes[0].heart())
+	await sam.run(there + "._stakes[0].hurt(10.0, Vector3.ZERO)")
 	await _pause(0.3)
-	_check(is_equal_approx(hall._totems[0].health, before - 20.0) and is_equal_approx(await sam.ask(there + "._totems[0].health"), before - 20.0), "you can smash one together")
-	hall._totems[0].hurt(500.0, hall._totems[0].heart())
-	hall._totems[1].hurt(500.0, hall._totems[1].heart())
+	_check(is_equal_approx(hall._stakes[0].health, before - 20.0) and is_equal_approx(await sam.ask(there + "._stakes[0].health"), before - 20.0), "you can smash one together")
+	hall._stakes[0].hurt(500.0, hall._stakes[0].heart())
+	hall._stakes[1].hurt(500.0, hall._stakes[1].heart())
 	await _pause(0.4)
-	_check(await sam.ask(there + "._totems.filter(func(totem): return totem.is_broken).size()") == 2, "they can see that two are gone")
+	_check(await sam.ask(there + "._stakes.filter(func(stake): return stake.is_broken).size()") == 2, "they can see that two are gone")
 	main.fighter.health = 100.0
-	await sam.run(there + "._totems[2].hurt(500.0, Vector3.ZERO)")
+	await sam.run(there + "._stakes[2].hurt(500.0, Vector3.ZERO)")
 	await _pause(0.6)
 	_check(hall.stage == FightRoom.Stage.WON and await sam.ask(there + ".stage") == 2, "that's the end of it")
 

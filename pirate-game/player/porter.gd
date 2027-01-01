@@ -8,7 +8,7 @@ signal asked(burden: Burden) # you want it, but a friend could be reaching for i
 signal lifted(burden: Burden) # it's in your arms now
 signal set_down(burden: Burden) # out of your arms
 signal gone(burden: Burden) # it's been put away or sold
-signal stowed(prize: Prize) # on your shelves, in your hold or in your satchel
+signal stowed(prize: Prize) # on your shelves, on the railing, in your hold or in your satchel
 signal changed # what's yours isn't the same as it was
 
 const MOST := 48 # things lying about before the oldest ones disappear
@@ -166,7 +166,7 @@ func wash_off(ship: Ship) -> void:
 
 ## Too many things lying about would slow the game down.
 func _tidy_up() -> void:
-	var lying := burdens.filter(func(burden: Burden) -> bool: return burden.carrier == Burden.NOBODY)
+	var lying := burdens.filter(func(burden: Burden) -> bool: return burden.carrier == Burden.NOBODY and burden.prize.good.is_for_sale())
 	for i in lying.size() - MOST:
 		gone.emit(lying[i])
 		remove(lying[i])
@@ -220,7 +220,7 @@ func lift(burden: Burden) -> void:
 		return
 	if not _knows_how:
 		_knows_how = true
-		_hud.explain("Carry it to your ship and put it on the shelves below the back deck. Villages buy what's there.\nYou can't run or fight like this. E puts it down, and a click drops it and gets your weapon out.", 14.0)
+		_hud.explain(("Carry it to your ship. There's a place for it on the railing, above the shelves." if Totems.is_one(burden.prize.good) else "Carry it to your ship and put it on the shelves below the back deck. Villages buy what's there.") + "\nYou can't run or fight like this. E puts it down, and a click drops it and gets your weapon out.", 14.0)
 
 
 ## Puts down what you're carrying, just in front of you.
@@ -329,11 +329,12 @@ func on_deck() -> Burden:
 	return best
 
 
-## Puts what you're carrying on your shelves, or in your hold if it's a crate. Returns false if there's no room.
+## Puts what you're carrying on your shelves, in your hold if it's a crate, or on the railing if it's a totem. Returns
+## false if there's no room.
 func put_away() -> bool:
 	var prize := yours.prize
 	if not store(prize):
-		_hud.say("Your hold is full. Sell some of your cargo first." if prize.good.kind == Good.Kind.CARGO else "Your shelves are full. Sell something first.", Hud.BAD, 3.0)
+		_hud.say("You've already got this one." if Totems.is_one(prize.good) else "Your hold is full. Sell some of your cargo first." if prize.good.kind == Good.Kind.CARGO else "Your shelves are full. Sell something first.", Hud.BAD, 3.0)
 		return false
 	let_go()
 	stowed.emit(prize)
@@ -347,6 +348,8 @@ func store(prize: Prize) -> bool:
 		return false
 	if prize.good.kind == Good.Kind.CARGO:
 		return _captain.stow(prize.good)
+	if Totems.is_one(prize.good):
+		return _captain.set_totem(prize.good)
 	return _captain.shelve(prize.duplicate() as Prize)
 
 

@@ -1149,11 +1149,11 @@ func _fight_a_frame(room: Room) -> void:
 	var keys: Array[String] = []
 	if _should_jump():
 		keys.append("jump")
-	# Totems have to be smashed, whoever's coming.
-	if room is HallRoom and room.goal == HallRoom.Goal.TOTEMS and threat.is_empty() and (target.is_empty() or best > 3.4):
-		var totem := _next_totem(room)
-		if totem:
-			await _hit_totem(room, totem, keys)
+	# Skull stakes have to be smashed, whoever's coming.
+	if room is HallRoom and room.goal == HallRoom.Goal.STAKES and threat.is_empty() and (target.is_empty() or best > 3.4):
+		var stake := _next_stake(room)
+		if stake:
+			await _hit_stake(room, stake, keys)
 			return
 	if target.is_empty():
 		_choose_gun(99.0)
@@ -1317,23 +1317,23 @@ func _is_loaded(gun: Gear) -> bool:
 	return (player.hands._put_away.get(gun.item, Vector2.ZERO) as Vector2).x == 0.0
 
 
-func _next_totem(room: HallRoom) -> Totem:
-	var best: Totem = null
-	for totem in room._totems:
-		if not totem.is_broken and (not best or World.flat_distance(totem.global_position, _you()) < World.flat_distance(best.global_position, _you())):
-			best = totem
+func _next_stake(room: HallRoom) -> SkullStake:
+	var best: SkullStake = null
+	for stake in room._stakes:
+		if not stake.is_broken and (not best or World.flat_distance(stake.global_position, _you()) < World.flat_distance(best.global_position, _you())):
+			best = stake
 	return best
 
 
-func _hit_totem(room: Room, totem: Totem, keys: Array[String]) -> void:
+func _hit_stake(room: Room, stake: SkullStake, keys: Array[String]) -> void:
 	hold(kit[0])
-	var away := World.flat_distance(totem.global_position, _you())
-	_look_at(totem.heart(), 330.0)
+	var away := World.flat_distance(stake.global_position, _you())
+	_look_at(stake.heart(), 330.0)
 	if away < kit[0].reach - 0.3:
 		keys.append("fire")
 		await _frame(_steer(room, Vector3.ZERO), false, keys)
 	else:
-		await _frame(_steer(room, ((room.next_step(_you(), totem.global_position) - _you()) * FLAT).normalized()), away > 5.0, keys)
+		await _frame(_steer(room, ((room.next_step(_you(), stake.global_position) - _you()) * FLAT).normalized()), away > 5.0, keys)
 
 
 ## Everything on the floor that's about to go up: where, how wide, and how long it's got.

@@ -51,7 +51,7 @@ static func powder_barrel(model: MeshMaker) -> void:
 
 
 ## A stack of skulls on a stake, with something burning in it. It wakes the dead.
-static func totem(model: MeshMaker) -> void:
+static func skull_stake(model: MeshMaker) -> void:
 	model.use(Surface.ROCK, HeartProps.BLACK.lightened(0.05))
 	for i in 6:
 		var out := Vector3(cos(TAU * i / 6.0), 0.0, sin(TAU * i / 6.0))

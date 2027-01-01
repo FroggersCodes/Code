@@ -28,6 +28,10 @@ var _ride := ""
 var _hoist_spot := Vector2.ZERO
 var _is_laid_out := false
 var _page_spot := Vector2.ZERO
+var _plinth := Transform3D.IDENTITY # where the totem is
+var _totem: Node3D
+var _totem_spot: Spot
+var _awake := 0 # which of its faces are, in the same way as Captain.beaten
 
 
 func _design() -> void:
@@ -49,7 +53,7 @@ func _design() -> void:
 	take(_lift, 2.0, false)
 	_hoist_spot = clearest_spot(_lift + side * 3.4, 1.1)
 	take(_hoist_spot, 1.1, false)
-	_page_spot = clearest_spot(_lift - side * 2.9, 0.7)
+	_page_spot = clearest_spot(_lift - side * 3.7, 0.7)
 	take(_page_spot, 0.7, false)
 	model.place = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(door.at + ahead * 7.4))
 	_stand = model.place
@@ -57,7 +61,18 @@ func _design() -> void:
 		DrownedProps.pedestal(model)
 	else:
 		Props.pedestal(model)
+	var beside := clearest_spot(door.at + ahead * 9.4 - side * 1.8, 0.8)
+	_plinth = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.y)), on_floor(beside))
+	model.place = _plinth
+	_draw_plinth()
 	model.place = Transform3D.IDENTITY
+	add_post(_plinth.origin, 0.42, 1.0)
+	take(beside, 0.8)
+	var look := dungeon.delve.totem.look
+	Kit.draft(_totem_part("stone"), TotemMaker.carve.bind(look))
+	for level in Totems.FACES:
+		for is_awake: bool in [false, true]:
+			Kit.draft(_totem_part("eyes", level, is_awake), TotemMaker.eyes.bind(look, level, is_awake))
 	add_post(_stand.origin, 0.5, 1.1)
 	take(door.at + ahead * 7.4, 0.9)
 	for away: float in [-1.0, 1.0]:
@@ -84,6 +99,8 @@ func _fill() -> void:
 	add_hoist(_hoist_spot)
 	if dungeon.wants_page.call():
 		_pin_up_page()
+	if dungeon.wants_totem.call():
+		_put_up_totem()
 	for i in _heaps.size():
 		add_pile(on_floor(_heaps[i]), 1 + i % 3)
 	_shown = Node3D.new()
@@ -138,6 +155,99 @@ func _pin_up_page() -> void:
 	add_child(stand)
 
 
+# --- The totem ------------------------------------------------------------------------
+
+func _totem_part(what: String, level := 0, is_awake := false) -> StringName:
+	return StringName("totem_%d_%s_%d_%s" % [dungeon.delve.totem.look, what, level, is_awake])
+
+
+## A block that somebody chained it to, a long time ago.
+func _draw_plinth() -> void:
+	var is_sea := plan.is_sea()
+	var stone := PalaceProps.MARBLE.darkened(0.25) if is_sea else Color("4a4341")
+	model.use(Surface.ROCK, stone)
+	model.box(Vector3(0.0, 0.1, 0.0), Vector3(0.86, 0.2, 0.8), 0.03)
+	model.box(Vector3(0.0, 0.52, 0.0), Vector3(0.6, 0.66, 0.54), 0.03)
+	model.box(Vector3(0.0, 0.9, 0.0), Vector3(0.74, 0.12, 0.68), 0.025)
+	var metal := PalaceProps.BRONZE.darkened(0.2) if is_sea else Fittings.IRON
+	for side: float in [-1.0, 1.0]: # the chains have rusted through
+		Fittings.chain(model, Vector3(side * 0.31, 0.84, 0.29), Vector3(side * 0.52, 0.03, 0.62), 0.07, 0.1, metal)
+		model.use(Surface.IRON, metal).ball(Vector3(side * 0.31, 0.84, 0.28), Vector3.ONE * 0.075, 8)
+	for i in Totems.FACES: # three notches, like the ones on your railing
+		model.use(Surface.PLAIN, Color("120d0b")).box(Vector3((i - 1) * 0.11, 0.55, 0.271), Vector3(0.036, 0.24, 0.006), 0.0)
+
+
+## Its faces wake up one at a time, when you've beaten everybody who keeps it. Everybody gets their own.
+func _put_up_totem() -> void:
+	_awake = dungeon.who_is_beaten.call()
+	_totem = Node3D.new()
+	_totem.transform = _plinth * Transform3D(Basis.from_scale(Vector3.ONE * 1.12), Vector3.UP * 0.945)
+	_totem.add_child(Kit.part(_totem_part("stone"), Callable()))
+	for level in Totems.FACES:
+		for is_awake: bool in [false, true]:
+			var pair := Kit.part(_totem_part("eyes", level, is_awake), Callable())
+			pair.name = "Eyes%d%s" % [level, "Open" if is_awake else "Shut"]
+			_totem.add_child(pair)
+	var light := OmniLight3D.new()
+	light.name = "Light"
+	light.light_color = TotemMaker.color_of(dungeon.delve.totem.look)
+	light.omni_range = 3.4
+	light.position = Vector3(0.0, 0.45, 0.75)
+	_totem.add_child(light)
+	add_child(_totem)
+	_totem_spot = Spot.make("", _plinth * Vector3(0.0, 1.25, 0.3), _take_totem, 2.3)
+	add_child(_totem_spot)
+	_show_faces()
+
+
+func _show_faces() -> void:
+	var count := 0
+	for boss in Totems.FACES:
+		var level := TotemMaker.level_of(dungeon.delve.totem.look, boss)
+		var is_awake := _awake & 1 << boss != 0
+		count += int(is_awake)
+		_totem.get_node("Eyes%dOpen" % level).visible = is_awake
+		_totem.get_node("Eyes%dShut" % level).visible = not is_awake
+	_totem.get_node("Light").light_energy = 0.08 + 0.14 * count
+	_totem_spot.prompt = ("Take the %s" if count == Totems.FACES else "Try to lift the %s") % dungeon.delve.totem.display_name
+
+
+## Somebody you've just beaten had one of its faces.
+func _wake_totem() -> void:
+	var now: int = dungeon.who_is_beaten.call()
+	if not _totem or now == _awake:
+		return
+	var woken := now & ~_awake
+	await get_tree().create_timer(2.6, false).timeout
+	_awake = now
+	_show_faces()
+	var look := dungeon.delve.totem.look
+	for boss in Totems.FACES:
+		if woken & 1 << boss:
+			var where := _plinth * Vector3(0.0, 0.945 + 1.12 * (TotemMaker.FIRST + TotemMaker.LEVEL * TotemMaker.level_of(look, boss)), 0.2)
+			Burst.glitter(self, where, TotemMaker.color_of(look), 1.1)
+			say(Tale.line("totem.wakes", {"who": dungeon.delve.keepers[boss], "totem": dungeon.delve.totem.display_name}), Hud.GOLD, 6.0)
+	made_noise.emit("power", to_global(_plinth.origin), 0.55)
+	made_noise.emit("rumble", to_global(_plinth.origin), 1.3)
+	shake(0.25)
+
+
+func _take_totem() -> void:
+	var count := 0
+	for boss in Totems.FACES:
+		count += int(_awake & 1 << boss != 0)
+	if count < Totems.FACES:
+		made_noise.emit("thud", to_global(_plinth.origin), 0.6)
+		say(Tale.line("totem.asleep" if count == 0 else "totem.stuck", {"count": count, "all": Totems.FACES}), Hud.PLAIN, 4.5)
+	elif dungeon.porter.hand_you(Prize.make(dungeon.delve.totem)):
+		_totem.hide()
+		_totem_spot.enabled = false
+		Burst.glitter(self, _plinth * Vector3(0.0, 1.3, 0.1), TotemMaker.color_of(dungeon.delve.totem.look), 1.5)
+		made_noise.emit("power", to_global(_plinth.origin), 0.8)
+		shake(0.3)
+		say(Tale.line("totem.free", {"totem": dungeon.delve.totem.display_name}), Hud.GOLD, 5.0)
+
+
 func _prize_title() -> StringName:
 	return StringName("weapon%d" % weapon.item) if weapon else StringName("relic%d" % relic.look)
 
@@ -150,6 +260,7 @@ func _draw_prize(part: MeshMaker) -> void:
 
 
 func meet() -> void:
+	_wake_totem()
 	made_noise.emit("treasure", dungeon.player.global_position, 0.8)
 	if plan.is_sea():
 		dungeon.explain("Take everything you can carry. The barrels float treasure up to the reef,\nand the diving bell goes straight back up to daylight.", 9.0)

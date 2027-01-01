@@ -7,7 +7,7 @@ extends Resource
 ## Cargo goes in your hold. Treasure takes both your arms, and a place on your shelves. Trinkets are small enough for
 ## your satchel, and a few of them share a dish on the shelves.
 enum Kind { CARGO, TREASURE, TRINKET }
-enum Look { HEAP, BOTTLES, ROLLS, CHEST, IDOL, SKULL, GEM, PEARL, DROWNED, STRONGBOX }
+enum Look { HEAP, BOTTLES, ROLLS, CHEST, IDOL, SKULL, GEM, PEARL, DROWNED, STRONGBOX, EMBER_TOTEM, TIDE_TOTEM }
 
 @export var display_name := "Good"
 ## When there's more than one.
@@ -21,6 +21,11 @@ enum Look { HEAP, BOTTLES, ROLLS, CHEST, IDOL, SKULL, GEM, PEARL, DROWNED, STRON
 @export var look := Look.HEAP
 ## How fancy a chest is.
 @export_range(1, 5) var rank := 1
+
+
+## No trader would dare touch Captain Bell's strongbox, or a totem.
+func is_for_sale() -> bool:
+	return look < Look.STRONGBOX
 
 
 func is_chest() -> bool:

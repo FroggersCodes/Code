@@ -46,7 +46,8 @@ var _knows_swords := false
 var _knows_the_plank := false
 var _knows_mending := false
 var _knows_shelves := false
-var _page_to_read := -1 # of the journal, as soon as you've got a moment
+var _page_to_read := -1 # of the log, as soon as you've got a moment
+var _has_woken_one := false # one of the totem's faces, on this trip
 var _read_in := 0.0 # seconds
 var _lookout_rest := 8.0 # seconds until your crew calls out again
 var _action := Callable() # what pressing E does right now
@@ -369,6 +370,7 @@ func _count_windows() -> int:
 
 func _save() -> void:
 	ship.treasure = captain.shelves
+	ship.totems = captain.totems
 	party.loads.tell_shelves()
 	captain.left_behind = porter.belongings()
 	captain.save(save_file)
@@ -381,6 +383,7 @@ func _refit() -> void:
 	ship.gun_level = captain.upgrades.guns
 	ship.refit(captain.ship, captain.paint, captain.cloth)
 	ship.treasure = captain.shelves
+	ship.totems = captain.totems
 	if moored_at:
 		ship.moor(moored_at, ship.berth)
 	party.introduce() # friends need to see it too
@@ -560,6 +563,8 @@ func _is_solid_ground(where: Vector3) -> bool:
 func _on_stowed(prize: Prize) -> void:
 	if prize.is_small():
 		hud.say("+%s in your satchel" % prize.describe(), Hud.GOOD)
+	elif Totems.is_one(prize.good):
+		_set_totem(prize.good)
 	elif prize.good.kind == Good.Kind.CARGO:
 		hud.say("+1 %s in your hold" % prize.good.display_name.to_lower(), Hud.GOOD)
 	else:
@@ -567,6 +572,21 @@ func _on_stowed(prize: Prize) -> void:
 		if not _knows_shelves:
 			_knows_shelves = true
 			hud.explain("Traders in every village buy what's on your shelves while your ship's tied up at their pier.\nA bigger ship has room for more.", 10.0)
+
+
+## It's in its place on your railing, and for a moment the whole ship notices.
+func _set_totem(totem: Good) -> void:
+	ship.totems = captain.totems
+	Burst.glitter(ship, ship.totem_rail.spot_of(totem) + Vector3.UP * 0.35, TotemMaker.color_of(totem.look), 1.6)
+	sounds.play("power", 1.0, 0.6)
+	sounds.play("rumble", 0.9, 0.8)
+	sounds.play("bell", 0.8, 0.7)
+	if is_on(ship):
+		player.shake(0.45)
+	hud.say(Tale.line("totem.set.%d" % mini(captain.totems.size(), 2), {"totem": totem.display_name, "left": Totems.PLACES - captain.totems.size()}), Hud.GOLD, 6.0)
+	_save()
+	_page_to_read = Quests.FIVE
+	_read_in = 6.5
 
 
 ## Sailors step aside for whoever's on deck.
@@ -647,7 +667,7 @@ func spawn_at(village: Village) -> void:
 	if not captain.has_journal:
 		_page_to_read = 0
 		_read_in = 0.5
-	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map, J for the journal.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nYour ship's at the end of the gangplank. The map seller in the village knows where treasure is buried.", 16.0)
+	hud.explain("WASD to walk, Shift to run, Space to jump, E to use things, M for your map, J for the captain's log.\nHold Q to choose your sword, torch or shovel. Left click swings it, right click blocks.\nYour ship's at the end of the gangplank. The map seller in the village knows where treasure is buried.", 16.0)
 
 
 ## Straight onto a friend's ship. Yours waits for you in its berth.
@@ -748,6 +768,9 @@ func _connect_friends() -> void:
 		hud.say("%s sold %s, and you get %d gold for it too." % [mate.called, what, gold], Hud.GOLD, 5.0)
 		_save())
 	party.loads.handed_over.connect(func(mate: Mate, prize: Prize) -> void:
+		if Totems.is_one(prize.good):
+			_set_totem(prize.good)
+			return
 		hud.say("%s put the %s %s." % [mate.called, prize.describe(), "in your hold" if prize.good.kind == Good.Kind.CARGO else "on your shelves"], Hud.GOLD, 4.0)
 		sounds.play_at("chop", ship.to_global(ship.model.hatch), 0.8, 0.6))
 	party.loads.moved.connect(func(burden: Burden) -> void:
@@ -800,7 +823,7 @@ func _connect_story() -> void:
 		var before := captain.pages.size()
 		quests.friend_finished(job as Quests.Job)
 		if captain.pages.size() > before:
-			hud.say("%s has found a page of the journal for both of you. Press J to read it." % mate.called, Hud.GOLD, 6.0)
+			hud.say("%s has found a page of the log for both of you. Press J to read it." % mate.called, Hud.GOLD, 6.0)
 			_save())
 	party.tale.touched.connect(_hear_stone)
 	skeletons.is_going_on = func(part: StringName) -> bool:
@@ -820,6 +843,14 @@ func _connect_story() -> void:
 		quests.find_page(5))
 	dungeon.wants_page = func() -> bool: return not quests.has_page(_page_in_here())
 	dungeon.page_taken.connect(func() -> void: quests.find_page(_page_in_here()))
+	dungeon.wants_totem = func() -> bool: return dungeon.delve.totem not in captain.totems
+	dungeon.who_is_beaten = func() -> int: return captain.beaten.get(dungeon.delve, 0)
+	dungeon.is_unfinished = func() -> bool: return _has_woken_one and (not captain.still_to_beat(dungeon.delve).is_empty() or not _has_totem(dungeon.delve.totem))
+	dungeon.boss_fell.connect(func(boss: int) -> void:
+		if captain.beat(dungeon.delve, boss):
+			_has_woken_one = true
+			_save())
+	quests.has_totem = _has_totem
 	discoveries.found_bells_box.connect(quests.find_page.bind(3))
 	journal.turned.connect(func() -> void: sounds.play("paper", 0.8, 1.15))
 	journal.tracked.connect(func(job: int) -> void:
@@ -839,7 +870,13 @@ func _is_box_about() -> bool:
 			or party.mates.any(func(mate: Mate) -> bool: return mate.ship.treasure.any(_is_strongbox))
 
 
-## The page of the journal that's in the dungeon you're in.
+## You've got a totem, but it isn't on your ship yet. It could be on a beach somewhere.
+func _has_totem(totem: Good) -> bool:
+	return totem in captain.totems or porter.burdens.any(func(burden: Burden) -> bool:
+		return burden.prize.good == totem and (burden == porter.yours or burden.carrier == Burden.NOBODY and burden.global_position.y < Porter.BELOW))
+
+
+## The page of the log that's in the dungeon you're in.
 func _page_in_here() -> int:
 	return Quests.WITH_THE_KING if dungeon.delve == Quests.DROWNED else Quests.IN_THE_MOUNTAIN
 
@@ -874,7 +911,7 @@ func _on_page_found(number: int, is_from_friend: bool) -> void:
 		sounds.play("paper")
 
 
-## Opens the journal as soon as nothing else is going on.
+## Opens the log as soon as nothing else is going on.
 func _turn_to_the_page(delta: float) -> void:
 	if _page_to_read < 0 or player.frozen or not player.visible or player.has_fallen:
 		return
@@ -1155,7 +1192,7 @@ func _read_ledger() -> void:
 		if gate is ForgeGate:
 			captain.hear_of(gate.delve)
 	_save()
-	ledger.open(quests.step(Quests.Job.LAST) != "")
+	ledger.open()
 
 
 ## Goes in. The dungeon has to have been prepared.
@@ -1180,6 +1217,7 @@ func enter_dungeon() -> void:
 		hud.hush()
 		hud.show_fight(null)
 		_show_world(false)
+		_has_woken_one = false
 		dungeon.enter(leader == null)
 		trip.go_in()
 		hud.show_trip(dungeon))
@@ -1232,6 +1270,7 @@ func _leave_dungeon(reason := "") -> void:
 	var haul := dungeon.haul
 	var delve := dungeon.delve
 	var scroll := captain.scroll_to(delve)
+	var is_unfinished: bool = scroll != null and dungeon.is_unfinished.call()
 	if haul.is_empty() and not porter.yours:
 		_behind_curtain(func() -> void:
 			_come_out()
@@ -1244,8 +1283,13 @@ func _leave_dungeon(reason := "") -> void:
 			captain.gear.append(gear)
 	captain.gather(haul.stuff)
 	captain.trips += 1
+	if haul.beaten != "" and delve.totem not in captain.totems:
+		haul.totem_news = "%s|%d of %d faces awake" % [delve.totem.display_name, captain.count_beaten(delve), Totems.FACES]
 	if scroll:
-		captain.dungeon_scrolls.erase(scroll)
+		if is_unfinished: # there's somebody down there you haven't met
+			scroll.times_robbed = 0
+		else:
+			captain.dungeon_scrolls.erase(scroll)
 		if delve not in captain.been_to:
 			captain.been_to.append(delve)
 	_behind_curtain(func() -> void:
@@ -1255,7 +1299,7 @@ func _leave_dungeon(reason := "") -> void:
 		_save(), func() -> void:
 		pause_menu.allowed = false
 		sounds.play("treasure")
-		trip_report.open(haul, delve.used_up % delve.scroll_title if scroll else delve.win_one))
+		trip_report.open(haul, delve.still_works % delve.scroll_title if is_unfinished else delve.used_up % delve.scroll_title if scroll else delve.win_one))
 
 
 ## "The Ember Scroll" is "the Ember Scroll" when it isn't at the start.
@@ -1656,12 +1700,17 @@ func _wheel_action() -> String:
 func _deck_action() -> String:
 	var vessel := player.ship
 	var feet := vessel.to_local(player.global_position)
-	if porter.yours and vessel != ship and _is_by_the_stores(feet):
+	if porter.yours and Totems.is_one(porter.yours.prize.good) and vessel.totem_rail and vessel.totem_rail.distance_to(feet) < 1.6:
+		var whose := party.owner_of(vessel)
+		if vessel == ship or whose:
+			_action = porter.put_away if vessel == ship else party.loads.offer.bind(whose)
+			return "Set the %s in its place" % porter.yours.prize.describe() + ("" if vessel == ship else " on %s's ship" % whose.called)
+	elif porter.yours and vessel != ship and _is_by_the_stores(feet):
 		var friend := party.owner_of(vessel)
 		if friend:
 			_action = party.loads.offer.bind(friend)
 			return "Put the %s %s" % [porter.yours.prize.describe(), ("in %s's hold" if porter.yours.prize.good.kind == Good.Kind.CARGO else "on %s's shelves") % friend.called]
-	if porter.yours and vessel == ship and _is_by_the_stores(feet):
+	elif porter.yours and vessel == ship and _is_by_the_stores(feet):
 		_action = porter.put_away
 		if porter.yours.prize.good.kind == Good.Kind.CARGO:
 			return "Stow the %s in the hold" % porter.yours.prize.describe()

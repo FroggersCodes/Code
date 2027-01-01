@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://forge/stuffs/cinder_steel.tres" id="2"]
 [ext_resource type="Resource" path="res://forge/stuffs/heartfire.tres" id="3"]
 [ext_resource type="Resource" path="res://combat/gear/forge_hammer.tres" id="4"]
+[ext_resource type="Resource" path="res://loot/goods/ember_totem.tres" id="totem"]
 
 [resource]
 script = ExtResource("1")
@@ -18,3 +19,6 @@ first_boss = 0
 first_prize = ExtResource("4")
 steel = ExtResource("2")
 heart = ExtResource("3")
+totem = ExtResource("totem")
+keepers = PackedStringArray("the Forgemaster", "the Twins", "Captain Ashbeard")
+still_works = "%s still glows. Somebody else is waiting down there."

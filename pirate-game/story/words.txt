@@ -5,19 +5,25 @@
 #   - A line that starts with # is a note. The game doesn't read it.
 #   - [names in brackets] say where the words go. Leave those as they are.
 #   - When somebody's talking, every line is one speech bubble. Add lines or take them away, as you like.
-#   - Blank lines don't matter, except in the journal, where they start a new paragraph.
+#   - Blank lines don't matter, except in the log, where they start a new paragraph.
 #   - " / " starts a new line inside a bubble.
 #   - {words in curly brackets} are filled in by the game. Leave them in, or take them out, but don't change them.
 #
+# The story so far, in order:
+#   Captain Bell wanted to get five totems onto one ship. She was sure it mattered, and she never found out why.
+#   One evening, ten months ago, her ship was there, and then it wasn't. That was at six minutes past seven.
+#   You were on board. You don't remember any of it. You've got her log, and a ship with five empty places.
+#   This version of the game ends when you've got the first two. Nobody in it knows what they do.
+#
 # Who's who:
 #   You .................. the Kittiwake's newest deckhand. Nobody ever says your name.
-#   Josephine Bell ....... captain of the Kittiwake. Missing. Her journal was in your coat.
+#   Josephine Bell ....... captain of the Kittiwake. Missing. Her log was in your coat.
 #   Tam Pell ............. Saltwick. Used to be her bosun, until he lost a leg.
 #   Ines Marrow .......... Gannet Cove. Counts the fishing boats out, and counts them back in.
 #   Brother Anselm ....... Heron's Rest. Keeps a lantern lit for everybody who's lost at sea.
 #   Granny Brine ......... Port Ember. Tells stories.
 #   Wick ................. the castaway on Crab Cay. Used to be the Kittiwake's cook.
-#   The Drowned King ..... married the sea. Everybody who drowns works for him.
+#   The Drowned King ..... married the sea. He's one of the three who keep the Tide Totem.
 
 
 # ======================================================================================
@@ -30,13 +36,13 @@ The Missing Captain
 [intro]
 Three weeks ago, some fishermen found you drifting in a rowing boat without any oars. You don't remember getting into it.
 
-Your ship was the Kittiwake. Your captain was Josephine Bell. Nobody's seen either of them since.
+Your ship was the Kittiwake. Your captain was Josephine Bell. Nobody's seen either of them for ten months.
 
-Her journal was buttoned up inside your coat. Most of the pages are torn out.
+Her log was buttoned up inside your coat. Most of the pages are torn out.
 
 
 # ======================================================================================
-#  THE JOURNAL
+#  THE CAPTAIN'S LOG
 #  The title of each page is above its words. The first two are there from the start.
 # ======================================================================================
 
@@ -49,12 +55,14 @@ Took on a new deckhand in the last port. Can't cook, can't sew, and ties a knot 
 The crew say they're lucky, because the boom has missed their head four times. I don't believe in luck. I believe in ducking.
 
 [page.2.title]
-Late summer. No wind at all.
+Late spring. No wind at all.
 
 [page.2]
-There's a story about a king who married the sea. I used to think it was only a story. But the dead are building ships on Mount Cinder, and somebody must be telling them to.
+Fished a piece of somebody's railing out of the sea today. It's older than any ship I know of. There are five holes cut in it, side by side, worn smooth, as if something used to stand in them.
 
-I'm going to find him. I've torn out the pages that say how, and left them with four people I trust. If you're reading this and you aren't me: don't.
+I can't stop looking at it. I've had Pell cut five just like them in ours.
+
+I think I know what goes there. I've torn out the pages that say so, and I'm leaving them with four people I trust. If you're reading this and you aren't me: don't.
 
 Tam Pell, in Saltwick.
 Ines Marrow, in Gannet Cove.
@@ -67,19 +75,23 @@ What's in the box
 [page.3]
 Buried the box today. It's got everything in it that I won't need where I'm going: my good boots, my bad poems, and this page.
 
-The king can only take people that the sea has already had a bite of. She's had Pell's leg, and I'm not letting her have the rest of him. So I've left him on the beach, and he hates me for it.
+They're called totems. There are five of them, as long as my arm, and each one's got three faces, one above the other, fast asleep.
 
-Good. He's alive to do it.
+They're all at the bottom of somewhere you'd never want to go, and the dead sit on them like hens. I don't think the dead know what they are. I think somebody told them not to let go.
+
+Pell's lost a leg already. I've left him on the beach, and he hates me for it. Good. He's alive to do it.
 
 [page.4.title]
-What the Widow wants
+What the Widow's looking for
 
 [page.4]
-Ines says the skeleton ships come every month and go home with one of her fishermen. They don't kill them. They hire them.
+Ines says that the skeleton ships come past every month. They don't always shoot. Some nights they only sail in close, have a good look at every boat's railing, and go away again.
 
-So that's where he gets his crews. Everybody who drowns works for the king, and they don't remember that they were ever anybody else.
+They're counting.
 
-But I shouted a name at one of them today, somebody I used to know. He stopped, and he put his sword down, and he looked at me. Only for a moment. I'll remember that.
+Somebody wants to know if anyone's got five.
+
+So the dead are worried about something. I didn't know they could be. I've never wanted anything in my life as much as I want to know what it is.
 
 [page.5.title]
 What the stones said
@@ -87,9 +99,11 @@ What the stones said
 [page.5]
 There were three captains before me. I asked them about it. You can, if you go at night and you're polite.
 
-The first one fought him. The second one robbed him. The third one ran.
+The first one had one totem. The second one had three. The last one had four, and thought that four would do.
 
-None of them thought of asking him what he'd take in trade.
+Four won't do. They wouldn't tell me what happened. They all went quiet, and then one of them started to cry, which isn't something you expect from a stone.
+
+So it's five, on one ship. I asked how I'd know when it was time. They said I wouldn't have to.
 
 [page.6.title]
 Granny Brine's riddle, word for word
@@ -97,82 +111,99 @@ Granny Brine's riddle, word for word
 [page.6]
 "When the day belongs to nobody, not the old one and not the new one, up she comes, burning, where the mountain smokes. Send her down again and she'll leave you a key."
 
-It's the key to a smith who never sleeps. He made the king's crown, and his hammer's the only one that could mend the king's own key.
+It's the key to a smith who never sleeps. There are three of them down there, and they keep the first totem between them.
 
-He doesn't have to like me. I only want to borrow it.
+Three faces, three keepers. Beat one, and a face opens its eyes. You only ever meet them one at a time, so you have to keep going back. When all three are awake, it'll let you pick it up.
+
+I don't know what happens if you try before that. Yes I do. I tried it with a crowbar. I haven't got a crowbar any more.
 
 [page.7.title]
 Inside the mountain
 
 [page.7]
-Got in. Got as far as his anvil. He won't sell the hammer and I couldn't take it off him, so I did the next best thing, and asked him questions while I ran.
+There it is. It's smaller than I thought, and it's warm.
 
-The king's door only opens from the outside. That's why nobody comes back.
+It doesn't do anything. I've talked to it, I've knocked on it, and I've held it up to the light. But whichever way round I turn it, all three faces are looking at the floor. I think they're looking at something underneath it.
 
-I'd have been the fourth, if my deckhand hadn't carried me down the mountain. In the dark. Singing.
+My deckhand carried it back down the mountain. In the dark. Singing.
 
-I've put Wick ashore on Crab Cay with a pot and a flag. Somebody should be left to remember us.
+Tomorrow I'm putting Wick ashore on Crab Cay, with a pot and a flag. Somebody should be left to remember us.
 
 [page.8.title]
 For Wick to keep dry
 
 [page.8]
-I met him tonight. We didn't need the door. He came up to us.
+One on the railing, and I'm sleeping badly. It's always the same dream.
 
-He said I could have my ship back. I said keep it.
+I'm tied up at Saltwick. Every house is where it should be, and every boat, and Pell's nets. But there's nobody there, and it's night, and somehow I know that it's been night for years.
 
-He said I could have my life back. I said keep that as well.
+Wick says it's the cheese.
 
-Then I asked him how much for the deckhand.
+The deckhand says it hums, if you put your ear on it just after the sun goes down. I told them not to be silly. Then I put my ear on it.
 
 [page.9.title]
-In the king's own hand
+From the king's own house
 
 [page.9]
-ONE CAPTAIN, for one deckhand. She will take the wheel of the Kittiwake, and sail her where I say, every midnight, until somebody takes it from her.
+That's two.
 
-She asked for nothing else. She laughed when she signed it. I don't know why.
+I asked the king what they're for. He laughed until his crown fell off. "You've been sending dead men to the bottom all year," he said. "Where do you think they go?"
 
-(And under that, very small:)
+Down, I said.
 
-Because you'll come looking for me, you idiot. And he doesn't know you. - J.B.
+"And then?" he said.
 
-# The last page. This one's if you saved her. It's in her writing.
-[page.10.saved.title]
-Early spring. Wind from the west.
+I know where the other three are, and I'm not writing it here. The last captain who did that had visitors. But it has to be all five. I've never been so sure of anything, and I couldn't tell you why.
 
-[page.10.saved]
-The Kittiwake's gone, and I don't miss her. She always pulled to the left.
+My watch has stopped. Six minutes past seven.
 
-My deckhand's got a ship of their own now. I've had a good look round it. The knots are terrible.
+# Her drawing of the railing. The game draws the totems under it, and fills them in when you find them.
+[page.10.title]
+Five places
 
-I asked if they needed a first mate. They said I could stay, as long as I've learnt how to duck.
+[page.10]
+The same way round as they were on the old wood. I've only drawn what I've seen.
 
-# And this one's if you sank her ship. It's in yours.
-[page.10.sunk.title]
-Early spring. Wind from the west.
+# The next page is yours. It's empty until your first totem's on the ship.
+[page.empty]
+(The rest of the log is empty.)
 
-[page.10.sunk]
-She went down with a light in every window, and she was laughing.
+[page.11.one.title]
+My handwriting's worse than hers
 
-I've kept the journal. There's plenty of room at the back.
+[page.11.one]
+It fits. I let go of it, and all three faces looked straight down at the water. They haven't looked at anything else since.
 
-I've got a ship of my own now. I can't cook, I can't sew, and my knots still fall open if you look at them. But I never complain, and I've learnt when to duck.
+I don't know what it's for. But the other four places look a lot emptier than they did yesterday.
 
-I think she'd have kept me.
+[page.11.two.title]
+Two aboard
+
+[page.11.two]
+They hum to each other. It's only for a moment, in the evening, when the sun's just gone. I can feel it in the deck.
+
+Everybody says that the Kittiwake sank. But there wasn't any wreck, and there wasn't any storm, and I think she had five.
+
+So that's what I'm going to do. I don't know what happens then. I only know that it has to happen, and that she's at the other end of it.
+
+Three more. Somebody must know where they are.
 
 [page.missing]
 Torn out
 
-# What it says on the first page, next to your quests.
+# What it says on the first page, with your quests.
 [journal.title]
-Captain Bell's journal
+Captain Bell's log
 
 [journal.quests]
 Things to do
 
 [journal.nothing]
 Nothing at all. Go and find some treasure.
+
+# Once you've got both of the totems that are in the game so far.
+[journal.waiting]
+Two totems on your railing, and three empty places. Nobody you've met knows where the others are. Keep your ship ready.
 
 [journal.help]
 Click something to put it on your compass.
@@ -261,26 +292,62 @@ Take the Key of the Drowned to the middle of Crown Reef, far out west.
 [quest.king.page]
 You came back from the king with something in your hand. Show it to Granny Brine.
 
-[quest.last.title]
-The last watch of the Kittiwake
+# The two totems. {count} is how many of their keepers you've beaten.
+[quest.mountain.title]
+The Ember Totem
 
-[quest.last.wait]
-Be where the Kittiwake went down, between Crab Cay and the Whispering Stones, at midnight.
+[quest.mountain.beat]
+{count} of its {all} faces are awake. The Ember Scroll still glows, so go back into Mount Cinder and beat whoever's next.
 
-[quest.last.fight]
-Stop the Kittiwake. Captain Bell's at the wheel, and she doesn't know you.
+[quest.mountain.again]
+{count} of its {all} faces are awake. You need another Ember Scroll to go back in. The burning ship's still out there at midnight.
 
-[quest.last.choose]
-Sink the Kittiwake and it's over. Or climb aboard, and remind them who they were.
+[quest.mountain.take]
+All three faces are awake. Go back into Mount Cinder and bring the totem out.
 
-[quest.last.bell]
-Ring the ship's bell.
+[quest.mountain.place]
+Carry the Ember Totem to your ship. There's a place for it on the railing, above your shelves.
 
-[quest.last.journal]
-Give Captain Bell her journal.
+[quest.court.title]
+The Tide Totem
 
-[quest.last.jump]
-She's going down. Jump!
+[quest.court.beat]
+{count} of its {all} faces are awake. The key's still humming, so go back down under Crown Reef and beat whoever's next.
+
+[quest.court.again]
+{count} of its {all} faces are awake. You need another Key of the Drowned to go back down. Keep an eye out for sunken treasure.
+
+[quest.court.take]
+All three faces are awake. Go back down under Crown Reef and bring the totem out.
+
+[quest.court.place]
+Carry the Tide Totem to your ship. There's a place for it on the railing, above your shelves.
+
+
+# ======================================================================================
+#  THE TOTEMS
+# ======================================================================================
+
+# When you try to lift one before it's ready.
+[totem.asleep]
+It won't move. All three of its faces are fast asleep.
+
+[totem.stuck]
+It won't move. Only {count} of its {all} faces are awake.
+
+# When you've beaten one of its keepers and you walk into the hoard.
+[totem.wakes]
+The {totem} opens a pair of eyes. That face looks just like {who}.
+
+[totem.free]
+The {totem} comes away as if it had been waiting for you.
+
+# When you put them on your ship: the first one, and then the second.
+[totem.set.1]
+It fits. All three faces look down at the water.
+
+[totem.set.2]
+It fits. For a moment, they both hum the same note.
 
 
 # ======================================================================================
@@ -291,6 +358,7 @@ She's going down. Jump!
 Can't stop, these nets won't mend themsel... Hang on. That coat.
 That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
 I was her bosun, eleven years. Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
+See the five holes in your railing? I cut those. / I cut five just like them in the Kittiwake. She'd never say what for.
 She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
 I never swore you wouldn't. Here. She drew the map herself.
 Take a shovel, and a sword. / She never buried anything without asking somebody to sit on it.
@@ -302,11 +370,10 @@ X marks the spot. It's not complicated, deckhand.
 [pell.after]
 Her good boots? She left me her good boots? / ...I've only got the one foot, Jo.
 
-[pell.saved]
-She came by. Walked right up the beach and called me a miserable old barnacle. / Best day of my life.
-
-[pell.sunk]
-So that's that, then. I lit a candle. / I put one of the boots next to it. I'm using the other one.
+# Everybody has something to say when both totems are on your ship.
+[pell.totems]
+Two of them! It took Jo a whole year to get that far.
+They fit, then. I measured those holes twice. / ...Do they have to look like that?
 
 
 # ======================================================================================
@@ -315,7 +382,9 @@ So that's that, then. I lit a candle. / I put one of the boots next to it. I'm u
 
 [ines.hello]
 I count the boats out, and I count them back in. That's the whole job. / I used to like it.
-You're off the Kittiwake. I counted her out. / I've still got the line open in my book, waiting to count her in.
+You're off the Kittiwake. I counted her out, ten months ago. / Flat calm. Six minutes past seven in the evening.
+I looked down to write it in my book. / When I looked up, there wasn't any ship.
+I've still got the line open, waiting to count her in.
 Jo left a strongbox with me. "Give it to whoever comes asking," / she said, "as long as they look like they can swim."
 But the Grinning Widow's got it. Skeleton sloop, comes by every month. / She took the box, and she took a boat with two of my boys in it.
 Sink her, and bring me that box. Don't try to open it. I've got the only key.
@@ -334,11 +403,9 @@ Take this, too. We'd been saving up, / in case somebody ever sank that ship.
 [ines.after]
 Nine boats out this morning. Nine boats back. / I might get to like this job again.
 
-[ines.saved]
-I counted her in. Ten months late, soaking wet, and rude. / But I counted her in.
-
-[ines.sunk]
-I closed the line in my book. Somebody had to. / Nine out. Nine back.
+[ines.totems]
+I can see them from my window, you know. / Four little lights on your railing... No. Six. Twelve?
+I've counted them three times and I get a different number. / Stay where I can see you, will you?
 
 
 # ======================================================================================
@@ -349,7 +416,7 @@ I closed the line in my book. Somebody had to. / Nine out. Nine back.
 There's a lantern here for everybody the sea has kept. / Three hundred and twelve of them.
 That one's yours. I'm delighted to say that I'll have to blow it out.
 I lit three when the Kittiwake didn't come home: / one for the cook, one for you, and one for Captain Bell.
-Yours goes out by itself every night. Hers won't go out at all. / I stopped filling it months ago.
+Yours went out every night, however much oil I gave it. / Hers won't go out at all. I stopped filling it months ago.
 She came here to ask me about the dead. I told her to ask them. / The Whispering Stones, east of here. After dark.
 You have to wake them in the right order. Listen.
 "Wake the one who fell. / Then the one with a hole through the heart."
@@ -364,24 +431,22 @@ After dark, mind. They sleep all day. I'm jealous.
 [anselm.after]
 You've talked to them. You've got that look, / as if somebody's told you the end of a joke.
 
-[anselm.saved]
-Her lantern went out this morning. / I've never been so pleased to lose a light.
-
-[anselm.sunk]
-Her lantern went out at midnight, all by itself. / I think it was only waiting for you.
+[anselm.totems]
+Hers is still burning. I thought you'd want to know.
+It leans, lately. There's no draught in here, but the flame leans over, / as if somebody was pulling it towards the sea.
 
 # What the stones say when you touch them in the right order.
 [stones.1]
-"I fought him. I had forty men and a good sword. He had the sea."
+"I had one. I kept it on a shelf. I thought it was pretty."
 
 [stones.2]
-"I robbed him. I got as far as his door. It only opens from the one side."
+"I had three, until my ship burned. They went home without me."
 
 [stones.3]
-"I ran from him. I'm still running. I've forgotten what from."
+"I had four. Nobody tell them about the four."
 
 [stones.4]
-"There was a fourth. We don't talk about her. She laughed at him."
+"There was another captain. She said please. / I hope she found the last one. I hope she didn't."
 
 [stones.wrong]
 The stones go quiet. You've offended somebody.
@@ -405,6 +470,7 @@ When the day belongs to nobody, / not the old one and not the new one,
 up she comes, burning, where the mountain smokes.
 Send her down again and she'll leave you a key. / It fits a door that hasn't got a keyhole.
 Behind it there's a smith who never sleeps. / With his hammer, you could make anything.
+And behind him there's something he's been told to look after. / He's never asked what it is.
 Your captain left this with me, when she'd finished writing. / "Somebody will come for it," she said.
 
 # If you don't understand the riddle, you can ask her again. Twice.
@@ -424,8 +490,8 @@ Mind the smith. He won't want to share.
 
 [granny.hammer]
 Is that... You've got his hammer. You've actually got it!
-Any smith will lend you their anvil now.
-Bring them iron and brass, and whatever you found inside the mountain.
+Any smith will lend you their anvil now. / Bring them iron and brass, and whatever you found inside the mountain.
+He wasn't on his own, dear. My gran always held up three fingers, / and drew a face on every one.
 
 [granny.page.7]
 You've got something sticking out of your pocket, dear. / That's her writing, isn't it?
@@ -438,6 +504,7 @@ There's another one. I don't tell it on windy nights.
 There was a king who loved the sea so much / that he married her.
 So she took him home, / and his whole city with him.
 He locked the door from the inside and broke the key in three, / so that nobody would ever knock.
+And he kept one thing in there that wasn't his. / My gran held up three fingers again when she got to that part.
 Three captains drowned with a piece in their hand. / They're still holding on.
 But the sea can't leave her treasure alone. Now and then / she lifts an old ship up to look at it, and puts it back.
 So keep sailing, and watch for the water boiling. / And hang on to that hammer. You'll need it to mend the key.
@@ -458,23 +525,15 @@ It hums. Can you hear it?
 Crown Reef's out west. There's a hole in the middle where the water goes black.
 He's been on his own for a very long time. Be polite. Then run.
 
-# When you've read all the pages, but you haven't been to the Kittiwake yet.
-[granny.last]
-So that's what she did. Oh, Josephine.
-Every midnight, he said. South of here, / where the Kittiwake went down.
-She won't know you, dear. None of them know anybody. / You'll have to remind her.
-
 [granny.after.1]
-Gran's story never had an ending. It's got one now.
+My gran's story never had an ending. I've started to think that you're in it.
 
 [granny.after.2]
 She still comes up, you know. Every midnight. I can see her from here.
 
-[granny.saved]
-A captain who got out of a bargain with the sea. / My gran would never have believed that one.
-
-[granny.sunk]
-Sometimes that's how a story ends, dear. / She'd have said it was a good one.
+[granny.totems]
+Two of them, dear. My gran used to hold up her whole hand.
+I asked her once what happened after five. / She closed her hand, like this, and she blew out the candle.
 
 
 # ======================================================================================
@@ -487,25 +546,23 @@ A visitor! Take this map. I've got no ship to use it.
 
 # If you meet him before you know who he is.
 [wick.before]
-You look like somebody I used to cook for. / You can't be, though. They drowned.
+You look like somebody I used to cook for. / You can't be, though. They're gone.
 
 [wick.ask]
-Hey! Over h... / No. No, no, no. I watched you drown.
+Hey! Over h... / No. No, no, no. I watched you go.
 I was standing right here, boiling a crab. / The Kittiwake came round the point with all her lamps lit.
-Then the sea stood up. I don't know how else to say it. / It stood up, and it was wearing a crown.
-She went over like a toy. I saw you go under. / I counted to a thousand. You didn't come up.
-Just before it got light, the captain walked out of the water. / Soaked through. Smiling a bit.
-She sat where you're standing, and wrote this, and told me to keep it dry. / Then she walked back in.
-I've read it every night since. / Go on. I think it's about you.
+There wasn't any wind. She was moving anyway.
+I looked down to turn the crab over. / When I looked up, there wasn't a ship.
+No wreck. No planks. No noise. / Only a ring on the water, getting bigger.
+Is she with you? Is the captain with you? / ...No. No, I suppose she isn't.
+She gave me this when she put me ashore, and told me to keep it dry. / I've read it every night since.
+It wasn't the cheese.
 
 [wick.after]
 Do you want some crab? / There's a lot of crab.
 
-[wick.saved]
-She came to fetch me! I said no. / I've finally got the fire how I like it.
-
-[wick.sunk]
-I saw her lamps go out. All of them at once, / like somebody going to bed.
+[wick.totems]
+Are they looking at me? / They're not looking at me. What are they looking at?
 
 # The other things he says. He goes through them one at a time.
 [wick.tips]
@@ -516,78 +573,6 @@ I don't sleep much. Middle of every night, / there's a ship on fire off Mount Ci
 Mount Cinder has rubies in its crater. And lava. Mostly lava.
 The Whispering Stones like to be listened to. Good for the wind, they say.
 A trader pays best for what his village can't get. Ask around.
-
-
-# ======================================================================================
-#  THE KITTIWAKE
-# ======================================================================================
-
-[last.rises]
-She's got a light in every window. It's the Kittiwake.
-
-[last.sees_you]
-Captain Bell doesn't know you.
-
-# What she shouts while you're fighting, as her ship gets weaker.
-[last.shout.1]
-"Strange ship! Run out the guns!"
-
-[last.shout.2]
-"I know somebody who steers like that. ...No. I don't know anybody."
-
-[last.shout.3]
-"Who taught you to tie that knot? Who are you?"
-
-[last.stops]
-Her guns have stopped. She's filling with water.
-
-[last.choice]
-Sink her, and it's over. Or find her ladder, climb aboard and remind them who they were. / You haven't got long.
-
-# When you ring the ship's bell, her crew remember.
-[last.crew]
-"...Tobias. I was called Tobias."
-"I had a daughter. She'd be nine now."
-"Is it my watch already?"
-"I can hear home from here."
-
-[last.crew_gone]
-One by one, they put down what they're holding, and let go.
-
-# When you give her the journal.
-[last.bell]
-This is my... That's my handwriting.
-You came. I told him you'd come. He laughed at me.
-You sailed a ship at me. You sailed your own ship, at me! / I've never been so proud of anybody in my life.
-She's going down, deckhand. Over the side. That's an order!
-
-# When she's back on your ship.
-[last.saved]
-So. This is your ship. / Who tied that?
-
-# When you sink her.
-[last.sunk]
-Every lamp goes out but one. She takes off her hat. / "Good shooting, deckhand."
-
-# If you wait too long.
-[last.late]
-The Kittiwake goes down before you can reach her. She'll be back at midnight.
-
-[last.end]
-The End
-
-[last.after]
-The sea's still out there, captain.
-
-# What Captain Bell says on your ship after that, if you saved her.
-[bell.tips]
-Mind your head.
-I've retied that. And that. And all of those.
-I used to have a hat. It was a very good hat.
-Ten months at the wheel, and he never let me turn left.
-Steady as she goes. I've always wanted somebody else to worry about that.
-I'll keep the guns loaded. You keep the boom away from my head.
-I sleep with the window open now. I like to hear it being somewhere else.
 
 
 # ======================================================================================
@@ -612,11 +597,8 @@ Caught fire on the slipway and won't go out. Won't burn down either.
 The sun doesn't agree with her. She comes up at midnight, sails round the mountain till it gets light, then goes back under.
 Gave her the Ember Scroll to look after. The iron door won't open without it, and nobody will ever get it off her.
 
-[ledger.14.before]
-Not finished. Need more ribs.
-
 [ledger.14]
-Galleon. The Kittiwake. He brought her captain along too. She won't stop humming.
+Not finished. Need more ribs. They keep asking for more ships. They won't say who's asking.
 
 
 # ======================================================================================
@@ -656,6 +638,8 @@ You can't buy a pistol for any money. Somebody has to forge it, and nobody here 
 Take a torch if you're going out after dark. I tripped over a chicken last night.
 Jo Bell owes me for a barrel of apples. I'd let her off, if she came back.
 The Kittiwake was the prettiest ship that ever tied up here. Captain Bell was the loudest person on her.
+A black ship came past last week. Didn't shoot. Just looked at our railings, one after another.
+What are those five holes in your railing for? You could stand a candle in each of them.
 Brother Anselm says there are more lanterns in Heron's Rest every year. He's running out of string.
 My brother drowned two winters ago. I saw him last week, at the wheel of a black ship. He didn't wave back.
 

@@ -1,6 +1,6 @@
 @tool
 class_name Wares
-## Everything you can sell, and what it looks like when it's lying about, in your arms or on a shelf.
+## Everything you can carry, and what it looks like when it's lying about, in your arms or on a shelf.
 
 ## Friends' games have the same list, so they can go by number. New ones go at the end.
 const ALL: Array[Good] = [
@@ -8,6 +8,7 @@ const ALL: Array[Good] = [
 	preload("res://loot/goods/pearl.tres"), preload("res://loot/goods/ruby.tres"), preload("res://loot/goods/skull.tres"), preload("res://loot/goods/idol.tres"),
 	preload("res://loot/goods/chest_1.tres"), preload("res://loot/goods/chest_2.tres"), preload("res://loot/goods/chest_3.tres"), preload("res://loot/goods/chest_4.tres"), preload("res://loot/goods/chest_5.tres"),
 	preload("res://loot/goods/drowned_chest.tres"), preload("res://loot/goods/strongbox.tres"),
+	preload("res://loot/goods/ember_totem.tres"), preload("res://loot/goods/tide_totem.tres"),
 ]
 ## From plain wood to solid gold.
 const CHESTS: Array[Good] = [
@@ -42,6 +43,7 @@ static func size_of(good: Good) -> Vector3:
 		Good.Look.CHEST, Good.Look.DROWNED: return Vector3(Riches.WIDE + 0.05, 0.82, Riches.DEEP + 0.05) * CHEST_SIZE
 		Good.Look.IDOL: return Vector3(0.4, 0.9, 0.34) * IDOL_SIZE
 		Good.Look.STRONGBOX: return Vector3(0.68, 0.5, 0.48)
+		Good.Look.EMBER_TOTEM, Good.Look.TIDE_TOTEM: return Vector3(0.3, TotemMaker.HIGH, 0.26)
 	return CRATE + Vector3(0.02, 0.1, 0.02)
 
 
@@ -69,6 +71,8 @@ static func draw(model: MeshMaker, good: Good) -> void:
 			_drowned_chest(model)
 		Good.Look.STRONGBOX:
 			_strongbox(model)
+		Good.Look.EMBER_TOTEM, Good.Look.TIDE_TOTEM:
+			TotemMaker.draw(model, good.look)
 		Good.Look.IDOL:
 			model.place = before * Transform3D(Basis.from_scale(Vector3.ONE * IDOL_SIZE), Vector3.ZERO)
 			Riches.idol(model)

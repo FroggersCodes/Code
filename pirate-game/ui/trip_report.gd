@@ -23,7 +23,9 @@ func _draw_marks() -> void:
 	_write_middle("%s is beaten!" % _haul.beaten if _haul.beaten != "" else "Out with your life", Vector2(middle, 66), 32, RED if _haul.beaten != "" else INK)
 	_marks.draw_line(Vector2(LEFT, 88), Vector2(right, 88), Color(INK, 0.5), 1.5, true)
 	var y := 122.0
-	for line: Array in [["Time down there", "%d:%02d" % [int(_haul.seconds) / 60, int(_haul.seconds) % 60]], ["Rooms found", "%d of %d" % [_haul.rooms, _haul.rooms_in_all]], ["Skeletons broken", str(_haul.broken)]]:
+	for line: Array in [["Time down there", "%d:%02d" % [int(_haul.seconds) / 60, int(_haul.seconds) % 60]], ["Rooms found", "%d of %d" % [_haul.rooms, _haul.rooms_in_all]], ["Skeletons broken", str(_haul.broken)], [_haul.totem_news.get_slice("|", 0), _haul.totem_news.get_slice("|", 1)]]:
+		if line[0] == "":
+			continue
 		_write(line[0], Vector2(LEFT, y), 18, Color(INK, 0.85))
 		_write_right(line[1], Vector2(right, y), 18)
 		y += LINE
