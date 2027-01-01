@@ -1293,8 +1293,13 @@ func diving() -> void:
 	await _pause(0.5)
 	_check(plates.done == 0 and await sam.ask(there + ".done") == 0 and await sam.ask("main.fighter.health < 100.0"), "if they step on a wrong one, it stings them and all the lights go out")
 	_check(plates.standing().size() == await sam.ask("main.dungeon.fight.standing().size()"), "and you both see who heard it (%d)" % plates.standing().size())
-	for guardian in plates.standing():
-		guardian.hurt(900.0, Vector3.FORWARD)
+	_check(await _until(func() -> bool: # the plates stay dark until they're gone
+		for guardian in plates.standing():
+			guardian.hurt(900.0, Vector3.FORWARD)
+		return plates.standing().is_empty(), 8.0), "you can beat them")
+	_check(await sam.ask("await test._until(func(): return %s.standing().is_empty(), 3.0)" % there), "they're gone for your friend as well")
+	await _pause(1.5)
+	_check(plates.standing().is_empty() and main.fighter.health > 99.0, "standing where the lights went out isn't another mistake")
 	for i in plates.path.size():
 		main.fighter.health = 100.0
 		if i % 2 == 0:

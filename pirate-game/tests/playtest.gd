@@ -1659,6 +1659,18 @@ func drifting() -> void:
 		for guardian in floor_room.standing():
 			guardian.hurt(1000.0, guardian.position + Vector3.UP)
 		await _wait(10)
+	you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(floor_room.path[0]), 0.1)), 0.0)
+	await _wait(8)
+	_check(floor_room.done == 1, "you can start again")
+	await _wait(40)
+	you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(wrong), 0.1)), 0.0)
+	await _wait(8)
+	_check(floor_room.done == 0, "and they sting again")
+	await _until(func() -> bool: return not floor_room.standing().is_empty(), 6.0)
+	for i in 20:
+		for guardian in floor_room.standing():
+			guardian.hurt(1000.0, guardian.position + Vector3.UP)
+		await _wait(10)
 	for plate in floor_room.path:
 		you.go_ashore(floor_room.to_global(floor_room.on_floor(floor_room.middle_of(plate), 0.1)), 0.0)
 		await _wait(8)
