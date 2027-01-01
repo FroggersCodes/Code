@@ -395,7 +395,7 @@ func _process(delta: float) -> void:
 			_lose_the_ship()
 	party.move_people(delta)
 	if state == State.CHOOSING and not _is_near_friends and _friend_to_follow():
-		_offer_village("You're in! %s isn't far from here." % _friend_to_follow().called)
+		_offer_village(("%s isn't far from here." if party.state == Party.State.HOSTING else "You're in! %s isn't far from here.") % _friend_to_follow().called)
 	if map_screen.visible:
 		map_screen.move_to(player.global_position, _bearing(), ship.position, is_on(ship))
 	if dungeon_map.visible and dungeon.is_on:
