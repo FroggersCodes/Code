@@ -5,7 +5,9 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "gunning", "patching", "crew", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts"]
+
+const CREW: Array[String] = ["mags", "cobb", "tobias", "sal", "edda"] # most tests don't start with an empty ship
 
 var main: Node
 var failures := 0
@@ -62,6 +64,9 @@ func _start(test: String, keep_save := false) -> void:
 	await process_frame
 	main.graphics.has_warned = true # tests don't run at normal speed
 	main.captain.has_journal = true # it would stop the game at the start of every test
+	if not keep_save:
+		main.captain.crew.assign(CREW)
+		main._refit()
 	heard.clear()
 	main.sounds.child_entered_tree.connect(func(sound: Node) -> void:
 		var title: String = sound.stream.resource_path.get_file().get_basename()
@@ -629,12 +634,10 @@ func supplies() -> void:
 	_check(main.hud.get_node("%Mend").visible, "the screen says you can mend it")
 	await _tap("repair")
 	await _wait(5)
-	_check(main.carpenter.is_busy and ship.people[0].pose == Person.Pose.HAMMER, "R gets somebody hammering")
-	ship.loading[0] = 5.0
-	await _wait(30)
-	_check(is_equal_approx(ship.loading[0], 4.5), "the cannons load half as fast while they do")
+	_check(main.carpenter.is_busy and await _until(func() -> bool: return ship.people[1].pose == Person.Pose.NAIL, 3.0), "R gets somebody hammering")
+	_check(ship.crewed(-1.0).size() == 1, "which leaves one cannon with nobody behind it")
 	_check(await _until(func() -> bool: return not main.carpenter.is_busy, 12.0), "they finish")
-	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.people[0].pose == Person.Pose.STAND, "the ship is good as new")
+	_check(ship.hull == ship.max_hull() and ship.torn == 0.0 and ship.breached == 0 and await _until(func() -> bool: return ship.people[1].pose == Person.Pose.STAND, 5.0), "the ship is good as new")
 	_check(has.call() == [0, 3, 2], "it took 3 wood and 2 sailcloth (%s)" % [has.call()])
 	captain.supplies[Captain.WOOD] = 1
 	ship.hurt(40.0, main.skeletons._ships[0])
@@ -670,7 +673,7 @@ func supplies() -> void:
 		main.flotsam.drop(planks, ship.position + ship.forward() * 40.0)
 		await _sail_to(planks.position, 4.0, 20.0)
 		await _wait(20)
-		_check((is_instance_valid(planks) and planks in main.flotsam.loot) == full and captain.supplies[Captain.WOOD] == (6 if full else 2), "you can %s floating wood" % ("only leave" if full else "pick up"))
+		_check((is_instance_valid(planks) and planks in main.flotsam.loot) == full and captain.supplies[Captain.WOOD] == (6 if full else 3), "you can %s floating wood" % ("only leave" if full else "pick up"))
 	for supply in Captain.SUPPLIES:
 		captain.supplies[supply] = 0
 	main._tie_up(town)
@@ -1135,6 +1138,214 @@ func battle() -> void:
 	await _wait(5)
 	_check_heard(["horn", "cannon", "wood", "splash", "reload", "sinking", "pickup"])
 	_check(enemy.visible and enemy.hull == enemy.max_hull() and enemy.mood != SkeletonShip.Mood.SINK, "another one turns up later")
+
+
+## Sails without a crew, fires a cannon by hand and hits what the ring says it'll hit.
+func gunning() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var ship: Ship = main.ship
+	var player: Player = main.player
+	captain.crew.clear()
+	main._refit()
+	_check(ship.people.is_empty(), "you can sail with nobody else aboard")
+	ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)
+	ship.anchored = true
+	player.yaw = -90.0
+	await _wait(3)
+	await _tap("fire")
+	await _wait(20)
+	_check(captain.supplies[Captain.CANNONBALLS] == 16, "nothing fires from the wheel when you're alone")
+	await _tap("use")
+	player.board(Vector3.ZERO, ship)
+	var cannons := ship.model.cannons
+	var gun := cannons.find(1.0, 0)
+	_check(await _walk_to_moving(func() -> Vector3: return ship.to_global(cannons.stand(gun)), 15.0, 0.5), "you can walk to a cannon")
+	_face(ship.to_global(cannons.muzzle(gun)))
+	await _wait(3)
+	_check(_prompt() == "Take the cannon", "there's a cannon to take (%s)" % _prompt())
+	await _tap("use")
+	await _wait(5)
+	_check(player.mode == Player.Mode.GUN and player.gun == gun, "you're behind it")
+	player.yaw = 40.0
+	player.pitch = 60.0
+	await _wait(3)
+	_check(is_equal_approx(player.yaw, -90.0 + Cannons.WIDEST) and is_equal_approx(player.pitch, Cannons.HIGHEST), "it only turns so far")
+
+	# An empty bit of sea, to see that the ball lands where the ring is.
+	player.yaw = -98.0
+	player.pitch = 2.0
+	await _wait(3)
+	var landed: Array[Vector3] = []
+	main.battle.splashed.connect(func(where: Vector3) -> void: landed.append(where))
+	var ring: Vector3 = main.gunner._line._ring.global_position
+	_check(main.gunner._line.visible and World.flat_distance(ring, ship.position) > 40.0, "a ring shows where it'll land (%d m away)" % World.flat_distance(ring, ship.position))
+	await _tap("fire")
+	_check(captain.supplies[Captain.CANNONBALLS] == 15 and gun.loading > 0.0, "it fires one ball")
+	await _tap("fire")
+	_check(captain.supplies[Captain.CANNONBALLS] == 15, "and then it has to load")
+	_check(await _until(func() -> bool: return not landed.is_empty(), 8.0) and World.flat_distance(landed[0], ring) < 9.0, "it lands on the next wave or two from where the ring was (%.1f m off)" % World.flat_distance(landed[0] if landed else Vector3.ZERO, ring))
+	var left := gun.loading
+	await _until(func() -> bool: return gun.loading <= 0.0, 5.0)
+	_check(left < Gunner.BY_HAND and gun.loading == 0.0, "it loads while you stand there")
+
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	enemy.place(ship.to_global(Vector3(85.0, 0.0, 10.0)), 0.0)
+	enemy.set_process(false)
+	var hull := enemy.hull
+	var spot := enemy.position + Vector3.UP * 1.5
+	_face(spot)
+	for i in 40: # the way you'd do it: up or down until it turns gold
+		player.pitch = -4.0 + i * 0.4
+		await process_frame
+		if main.hud.reticle._on_target:
+			break
+	await _wait(1)
+	_check(main.hud.reticle._on_target, "the ring turns gold when you're pointing at a ship (%.1f degrees up)" % player.pitch)
+	await _tap("fire")
+	_check(await _until(func() -> bool: return enemy.hull < hull, 5.0) and is_equal_approx(enemy.hull, hull - Gunner.HAND_DAMAGE), "and it hits (%d off her hull)" % (hull - enemy.hull))
+	enemy.set_process(true)
+	enemy.place(enemy.patrol.position, 0.0)
+	await _tap("move_back")
+	await _wait(3)
+	_check(player.mode == Player.Mode.DECK and ship.held.is_empty(), "S steps away from it")
+	_check_heard(["cannon", "splash", "reload"])
+
+
+## Mends a ship with a hammer.
+func patching() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var ship: Ship = main.ship
+	captain.crew.clear()
+	main._refit()
+	ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)
+	ship.anchored = true
+	await _tap("use")
+	for type: ShipType in main.shipyard.ships:
+		captain.ship = type
+		main._refit()
+		await _wait(2)
+		var fine := 0
+		for i in Breaches.PLACES:
+			var spot := ship.breaches.place_of(i)
+			fine += int(ship.model.is_clear(spot, 0.15) and absf(spot.y - ship.model.floor_at(spot)) < 0.05)
+			for j in i:
+				fine -= int(ship.breaches.place_of(j).distance_to(spot) < 1.0)
+		_check(fine == Breaches.PLACES, "the %s has %d good places for a hole" % [type.display_name, fine])
+	captain.ship = main.shipyard.ships[0]
+	main._refit()
+	main.player.board(Vector3.ZERO, ship)
+	captain.supplies[Captain.WOOD] = 2
+	captain.supplies[Captain.SAILCLOTH] = 1
+	ship.hull = ship.max_hull() - 30.0
+	ship.torn = 2.0
+	await _wait(3)
+	_check(Breaches.count(ship.breached) == 3, "30 damage makes 3 holes (%d)" % Breaches.count(ship.breached))
+	_check(not main.hud.get_node("%Mend").visible, "nobody's going to do it for you")
+	for i in 3:
+		var place := 0
+		while ship.breached & 1 << place == 0:
+			place += 1
+		_check(await _walk_on_deck(ship.breaches.place_of(place), 1.2), "you can get to it")
+		_look_down_at(ship.to_global(ship.breaches.place_of(place)))
+		await _wait(3)
+		_check(_prompt() == "Nail a plank over it", "you can mend it (%s)" % _prompt())
+		_hold("use", true)
+		await _wait(20)
+		_check(main.player.nailing == (i < 2), "you get your hammer out" if i < 2 else "not without wood")
+		await _wait(50)
+		_hold("use", false)
+		await _wait(2)
+	_check(captain.supplies[Captain.WOOD] == 0 and is_equal_approx(ship.hull, ship.max_hull() - 6.0) and Breaches.count(ship.breached) == 1, "2 planks mend 24 of it")
+	var foot := ship.breaches.sail_spot
+	await _walk_on_deck(foot.position, 1.3)
+	_look_down_at(foot.global_position)
+	await _wait(3)
+	_check(_prompt() == "Sew up the sail", "and sew up the sail (%s)" % _prompt())
+	_hold("use", true)
+	await _wait(110)
+	_hold("use", false)
+	await _wait(2)
+	_check(ship.torn == 1.0 and captain.supplies[Captain.SAILCLOTH] == 0, "one piece of cloth closes one hole")
+	_check_heard(["hammer"])
+	ship.place(ship.position, 0.0)
+	await _wait(3)
+	_check(ship.breached == 0 and not ship.breaches._boards.any(func(board: MeshInstance3D) -> bool: return board.visible), "she's as good as new when you start again")
+
+
+## Everybody in your crew has a place on the ship, and a cannon.
+func crew() -> void:
+	await _set_sail()
+	var captain: Captain = main.captain
+	var ship: Ship = main.ship
+	captain.crew.clear()
+	captain.take_on(Shipmate.of("mags"))
+	captain.take_on(Shipmate.of("mags"))
+	main._refit()
+	_check(captain.crew.size() == 1 and captain.has_free_berth() and ship.people.size() == 1, "the first one joins")
+	_check(ship.crewed(1.0) == ([0] as Array[int]) and ship.crewed(-1.0) == ([0] as Array[int]), "and can fire one cannon")
+	for id: String in ["cobb", "sal", "tobias", "edda"]:
+		captain.take_on(Shipmate.of(id))
+	main._refit()
+	_check(not captain.has_free_berth() and ship.mates.size() == 2, "a sloop only has room for two")
+	captain.take_on(Shipmate.of(Shipmate.DOORMAN))
+	_check(captain.aboard().size() == 3, "but some people don't take up any")
+	captain.crew.pop_back()
+	var shots := [0]
+	main.battle.fired.connect(func(where: Vector3) -> void: shots[0] += int(where.distance_to(ship.position) < 25.0))
+	for want: Array in [[0, 2], [1, 3], [2, 4]]:
+		captain.ship = main.shipyard.ships[want[0]]
+		main._refit()
+		captain.supplies[Captain.CANNONBALLS] = 20
+		ship.place(Vector3(-950.0, 0.0, 950.0), 0.0)
+		main.player.yaw = -90.0
+		ship.loading.fill(0.0)
+		shots[0] = 0
+		await _wait(3)
+		await _tap("fire")
+		await _wait(60)
+		_check(shots[0] == want[1] and ship.people.size() == captain.ship.berths, "a %s with %d crew fires %d cannons" % [captain.ship.display_name, ship.people.size(), shots[0]])
+	captain.upgrades.guns = 3
+	main._refit()
+	_check(ship.crewed(1.0).size() == 5 and ship.guns() == 7, "more cannons don't help without more people")
+
+	# They go to the side where there's trouble.
+	var enemy: SkeletonShip = main.skeletons._ships[0]
+	enemy.place(ship.to_global(Vector3(120.0, 0.0, -20.0)), 0.0)
+	main.player.yaw = 0.0
+	_check(await _until(func() -> bool: return ship.people.all(func(who: Person) -> bool: return who.pose == Person.Pose.GUN), 14.0), "they all go to the cannons (%s)" % ", ".join(ship.people.map(func(who: Person) -> String: return "%d at %s, %s" % [who.pose, who.position.snappedf(0.1), (ship.model.cannons.stand(ship.model.cannons.find(1.0, ship.people.find(who))) - who.position).snappedf(0.01)])))
+	_check(ship.people.all(func(who: Person) -> bool: return who.position.x * ship.stations > 0.0), "on the side where the skeletons are")
+	enemy.place(enemy.patrol.position, 0.0)
+	_check(await _until(func() -> bool: return ship.people.all(func(who: Person) -> bool: return who.pose == Person.Pose.STAND), 14.0), "and go back when it's over")
+	# Wherever they are on a ship, they can get to wherever they're wanted.
+	for type: ShipType in main.shipyard.ships:
+		captain.ship = type
+		main._refit()
+		var model := ship.model
+		var spots: Array[Vector3] = []
+		spots.assign(model.crew_spots)
+		spots.append_array(ship.breaches.spots.map(func(spot: Spot) -> Vector3: return model.keep_on_deck(spot.position, 0.25)))
+		var lost := 0
+		for from in spots:
+			for to in spots:
+				var at := from
+				for step in 300:
+					if World.flat_distance(at, to) < 0.3:
+						break
+					var way := (model.way_to(at, to) - at) * Vector3(1, 0, 1)
+					at = model.keep_on_deck(at + way.limit_length(0.1), 0.25)
+				if World.flat_distance(at, to) > 0.7:
+					lost += 1
+					if lost < 4:
+						print("  stuck at %s from %s to %s" % [at.snappedf(0.1), from.snappedf(0.1), to.snappedf(0.1)])
+		_check(lost == 0, "nobody gets stuck on a %s (%d of %d)" % [type.display_name, lost, spots.size() * spots.size()])
+	_check(ship.has_knack(Shipmate.Knack.NETS) and not ship.has_knack(Shipmate.Knack.NIGHTS), "and each of them is good at something")
+
+	main._save()
+	main.free()
+	await _start("crew", true)
+	_check(main.captain.crew.size() == 5 and main.ship.mates.size() == 5, "they're still there when you come back")
 
 
 ## Lets the skeletons win, and checks you only lose your cargo. Then runs away from one.
@@ -2501,6 +2712,33 @@ func _go_to(town: Village, spot: Vector3) -> bool:
 func _face(goal: Vector3) -> void:
 	var to: Vector3 = goal - main.player.global_position
 	main.player.yaw = rad_to_deg(atan2(-to.x, -to.z)) - (rad_to_deg(main.player.ship.heading) if main.player.is_aboard() else 0.0)
+
+
+## Goes round the masts and up the stairs to somewhere on a ship.
+func _walk_on_deck(spot: Vector3, close: float) -> bool:
+	var vessel: Ship = main.player.ship
+	_hold("move_forward", true)
+	for i in 30 * 20:
+		var at: Vector3 = vessel.to_local(main.player.global_position)
+		if World.flat_distance(at, spot) < close:
+			_hold("move_forward", false)
+			return true
+		_face(vessel.to_global(vessel.model.way_to(at, spot)))
+		await process_frame
+	_hold("move_forward", false)
+	print("  stuck at %s on the way to %s" % [vessel.to_local(main.player.global_position), spot])
+	return false
+
+
+func _look_down_at(goal: Vector3) -> void:
+	_face(goal)
+	var to: Vector3 = goal - main.player.camera.global_position
+	main.player.pitch = rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
+
+
+## What you'd do if you pressed E.
+func _prompt() -> String:
+	return main.hud.get_node("%OfferText").text if main.hud.get_node("%OfferText").is_visible_in_tree() else ""
 
 
 ## Looks right at the middle of a skeleton, up or down the hill.

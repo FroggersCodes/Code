@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## You, in first person. You're at the wheel, walking about on deck, climbing a ladder, or on foot, which
-## covers land and swimming. The position of this node is where your feet are.
+## You, in first person. You're at the wheel, walking about on deck, behind a cannon, climbing a ladder, or on
+## foot, which covers land and swimming. The position of this node is where your feet are.
 ##
 ## Nothing here puts you straight somewhere else, apart from board() and go_ashore(), and those are for when the
 ## screen's dark. You walk over a gangplank, climb a ladder, or jump.
@@ -11,7 +11,7 @@ signal footstep
 signal dug # your shovel went in
 signal bounced # you've pushed off from the bottom of the sea
 
-enum Mode { WHEEL, DECK, FOOT, CLIMB }
+enum Mode { WHEEL, DECK, FOOT, CLIMB, GUN }
 
 const WALK := 4.6
 const RUN := 7.8
@@ -23,6 +23,7 @@ const SEA_RUN := 6.6
 const SEA_JUMP := 5.6
 const SEA_GRAVITY := 8.0
 const EYES := 1.65
+const GUN_EYES := 1.36 # you crouch to look along a cannon
 const FLOAT_DEPTH := 1.4 # how deep your feet hang when you swim
 const CLIMB := 2.1 # metres a second, up or down a ladder
 const CLIMB_OVER := 0.55 # seconds it takes to get over the top
@@ -46,6 +47,7 @@ var frozen := false: # true while a menu is open
 var is_reading := false
 var is_forging := false # you're busy at an anvil
 var digging := false # true while you're holding E to dig
+var nailing := false # or to mend a hole in the ship
 var is_laden := false # you've got something heavy in your arms
 ## What brands do to your legs.
 var powers := Powers.new()
@@ -56,6 +58,9 @@ var drift := Vector3.ZERO # a current that carries you along, in metres a second
 var ship: Ship
 ## The ladder you're on.
 var ladder: Ladder
+## The cannon you're behind.
+var at_gun_for := 0.0 # seconds
+var gun: Cannons.Gun
 ## Every ship you could climb onto or bump into.
 var vessels: Array[Ship] = []
 var arrivals := 0 # how many times you've gone straight to somewhere else
@@ -103,7 +108,7 @@ func set_up(your_ship: Ship, ocean: Ocean) -> void:
 
 
 func is_aboard() -> bool:
-	return mode == Mode.WHEEL or mode == Mode.DECK or mode == Mode.CLIMB and _hangs_from_ship
+	return mode in [Mode.WHEEL, Mode.DECK, Mode.GUN] or mode == Mode.CLIMB and _hangs_from_ship
 
 
 func take_wheel() -> void:
@@ -119,6 +124,25 @@ func leave_wheel() -> void:
 	_pace = Vector3.ZERO
 	_deck = ship.model.eye + Vector3(-0.5, 0.0, 0.3)
 	_deck.y = ship.model.floor_at(_deck)
+
+
+## Puts you behind one of the cannons.
+func man_gun(which: Cannons.Gun) -> void:
+	_let_eyes_glide(0.35)
+	mode = Mode.GUN
+	gun = which
+	at_gun_for = 0.0
+	_pace = Vector3.ZERO
+	velocity = Vector3.ZERO
+
+
+func leave_gun() -> void:
+	_let_eyes_glide(0.3)
+	mode = Mode.DECK
+	_pace = Vector3.ZERO
+	_deck = ship.model.keep_on_deck(ship.model.cannons.stand(gun), BODY)
+	_deck.y = ship.model.floor_at(_deck)
+	gun = null
 
 
 ## Puts you on the deck of a ship, at a spot measured in its own space.
@@ -145,12 +169,14 @@ func _stand_on(vessel: Ship, new_mode: Mode) -> void:
 	_is_fresh = true
 	if new_mode != Mode.CLIMB:
 		ladder = null
+	gun = null
 
 
 ## Puts you on land (or in the sea) facing a direction in degrees. 0 is -Z.
 func go_ashore(where: Vector3, new_yaw: float) -> void:
 	mode = Mode.FOOT
 	ladder = null
+	gun = null
 	arrivals += 1
 	swimming = false
 	velocity = Vector3.ZERO
@@ -225,18 +251,21 @@ func update(delta: float) -> void:
 		Mode.DECK: _walk_deck(delta)
 		Mode.FOOT: _walk(delta)
 		Mode.CLIMB: _climb(delta)
+		Mode.GUN: _work_gun()
 	_shake = move_toward(_shake, 0.0, delta * 1.6)
 	var jolt := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake * 1.6
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * delta))
 	_down = move_toward(_down, 1.0, delta * 1.7) if has_fallen else 0.0
 	camera.rotation_degrees = Vector3(pitch + _kick, 0.0, 0.0) + jolt + Vector3(12.0, 0.0, 74.0) * ease(_down, 2.2)
-	camera.position = Vector3(0.0, lerpf(EYES + 0.045 * sin(_stride * TAU), 0.3, ease(_down, 2.2)), 0.0)
+	camera.position = Vector3(0.0, lerpf((GUN_EYES if mode == Mode.GUN else EYES) + 0.045 * sin(_stride * TAU), 0.3, ease(_down, 2.2)), 0.0)
 	_move_eyes(delta)
 	camera.fov = lerpf(camera.fov, AIMING_FOV if hands.is_aiming else FOV, 1.0 - exp(-12.0 * delta))
 	hands.is_digging = digging
+	hands.is_nailing = nailing
+	hands.is_gunning = mode == Mode.GUN
 	hands.is_swimming = swimming
 	hands.climb(ladder if mode == Mode.CLIMB else null, _height, _over)
-	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode in [Mode.DECK, Mode.FOOT] and not swimming and (not frozen or is_forging), delta)
+	hands.update(Vector2(yaw, pitch), _stride * 2.0, _speed_now, mode in [Mode.DECK, Mode.FOOT, Mode.GUN] and not swimming and (not frozen or is_forging), delta)
 
 
 ## Your eyes start from where they are now, and take this many seconds to catch up with you.
@@ -289,6 +318,23 @@ func _speed() -> float:
 ## Sticks you to the ship, so you rock with it.
 func _ride(feet: Vector3) -> void:
 	global_transform = ship.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), feet)
+
+
+## The cannon points wherever you look, as far as the gunport lets it. S takes you away from it.
+func _work_gun() -> void:
+	if not gun in ship.model.cannons.guns: # she's been rebuilt
+		gun = ship.model.cannons.nearest(ship.to_local(global_position))
+	var straight := -90.0 * gun.side
+	yaw = straight + clampf(wrapf(yaw - straight, -180.0, 180.0), -Cannons.WIDEST, Cannons.WIDEST)
+	pitch = clampf(pitch, Cannons.LOWEST, Cannons.HIGHEST)
+	ship.model.cannons.point(gun, deg_to_rad(wrapf(yaw - straight, -180.0, 180.0)), deg_to_rad(pitch), true)
+	var feet := ship.model.cannons.stand(gun)
+	feet.y = ship.model.floor_at(feet)
+	_ride(feet)
+	at_gun_for += get_process_delta_time()
+	_speed_now = 0.0
+	if not frozen and (Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("jump")):
+		leave_gun()
 
 
 ## You can jump up onto the rail from anywhere on deck, and off it into the sea. With a gangplank out, you can walk

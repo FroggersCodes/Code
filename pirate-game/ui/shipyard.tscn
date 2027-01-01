@@ -131,6 +131,22 @@ max_value = 1.0
 step = 0.001
 show_percentage = false
 
+[node name="CrewLabel" type="Label" parent="Panel/Rows/Stats"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Crew"
+
+[node name="Crew" type="ProgressBar" parent="Panel/Rows/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 11)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
 [node name="HoldLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16

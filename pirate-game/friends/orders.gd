@@ -4,7 +4,10 @@ extends Node
 ## computer that does it.
 
 signal told_to_fire(side: float, target: Ship, spot: Vector3)
+signal told_to_fire_one(gun: Cannons.Gun, velocity: Vector3) # they've aimed it themselves
 signal told_to_mend
+signal has_nailed(place: int) # they've mended something on your ship
+signal has_sewn
 signal told_to_moor(village: Village)
 signal is_mooring(ship: Ship, village: Village, berth: int) # a friend's ship is about to tie up
 signal heard(text: String) # the crew of the ship you're on said something
@@ -26,6 +29,18 @@ func fire(ship: Ship, side: float, target: Ship, spot: Vector3) -> void:
 	_fire.rpc_id(_party.owner_of(ship).id, side, _party.sea.number_of(target), spot)
 
 
+func fire_one(ship: Ship, gun: Cannons.Gun, velocity: Vector3) -> void:
+	_fire_one.rpc_id(_party.owner_of(ship).id, gun.side, gun.number, velocity)
+
+
+func nail(ship: Ship, place: int) -> void:
+	_nail.rpc_id(_party.owner_of(ship).id, place)
+
+
+func sew(ship: Ship) -> void:
+	_sew.rpc_id(_party.owner_of(ship).id)
+
+
 func mend(ship: Ship) -> void:
 	_mend.rpc_id(_party.owner_of(ship).id)
 
@@ -38,6 +53,25 @@ func moor(ship: Ship, village: Village) -> void:
 func _fire(side: float, target: int, spot: Vector3) -> void:
 	if _is_on_your_ship() and is_finite(side) and spot.is_finite():
 		told_to_fire.emit(-1.0 if side < 0.0 else 1.0, _party.sea.ship_of(target), spot)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _fire_one(side: float, number: int, velocity: Vector3) -> void:
+	var gun := _ship.model.cannons.find(side, number) if is_finite(side) else null
+	if _is_on_your_ship() and gun and velocity.is_finite():
+		told_to_fire_one.emit(gun, velocity.limit_length(Battle.SPEED))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _nail(place: int) -> void:
+	if _is_on_your_ship():
+		has_nailed.emit(place)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _sew() -> void:
+	if _is_on_your_ship():
+		has_sewn.emit()
 
 
 @rpc("any_peer", "call_remote", "reliable")

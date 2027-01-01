@@ -17,4 +17,5 @@ stern_deck_height = 1.9
 mast_height = 16.5
 masts = 3
 guns = 4
+berths = 5
 hold = 24

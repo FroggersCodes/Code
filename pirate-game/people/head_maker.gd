@@ -4,12 +4,15 @@ class_name HeadMaker
 ## at the brush and faces -Z. So shrink the brush to the size of head you want.
 
 const PALE := Color("ded9cd")
+const LIPS := 19 # the row of a sculpture that runs along the mouth, where it comes apart
+const TEETH := Color("e4dcc4")
 
 ## A sculpted face, kept so that everyone with the same one can share it.
 class Sculpture:
 	var rows: Array[PackedVector3Array]
 	var ups: PackedFloat32Array
 	var face: MeshMaker # white, so it can be tinted any skin colour
+	var jaw: MeshMaker # everything below the mouth
 
 static var _faces: Dictionary[Outfit.Face, Sculpture] = {}
 static var _lock := Mutex.new() # people get drawn on several threads at once
@@ -18,6 +21,10 @@ static var _lock := Mutex.new() # people get drawn on several threads at once
 static func draw(model: MeshMaker, look: Outfit) -> void:
 	var clay := _sculpture(look.face)
 	model.stamp(clay.face, Transform3D.IDENTITY, look.skin)
+	model.bones_by = _pull_jaw
+	model.stamp(clay.jaw, Transform3D.IDENTITY, look.skin)
+	model.bones_by = Callable()
+	_draw_mouth(model)
 	_draw_eyes(model, look)
 	if look.beard != Outfit.Beard.NONE:
 		_draw_beard(model, clay, look)
@@ -42,15 +49,24 @@ static func _sculpture(face: Outfit.Face) -> Sculpture:
 		var model := MeshMaker.new(5)
 		model.shade_by = func(point: Vector3) -> float: # less light gets into the eye sockets and under the chin
 			var side := Vector3(absf(point.x), point.y, point.z)
-			return 1.0 - 0.35 * _near(side, Vector3(0.115, 0.005, -0.36), 0.1) - 0.45 * smoothstep(-0.38, -0.5, point.y) * smoothstep(-0.3, 0.1, point.z) - 0.3 * _near(side, Vector3(0.0, -0.19, -0.4), 0.06)
+			return 1.0 - 0.35 * _near(side, Vector3(0.115, 0.005, -0.36), 0.1) - 0.45 * smoothstep(-0.38, -0.5, point.y) * smoothstep(-0.3, 0.1, point.z) - 0.3 * _near(side, Vector3(0.0, -0.19, -0.4), 0.06) \
+					- 0.42 * _near(side, Vector3(0.075, -0.1, -0.375), 0.075) - 0.5 * _near(side, Vector3(0.035, -0.172, -0.43), 0.03) - 0.16 * _near(side, Vector3(0.13, -0.2, -0.35), 0.08)
 		model.paint_by = func(point: Vector3) -> Color:
 			var side := Vector3(absf(point.x), point.y, point.z)
 			var lips := 1.0 - smoothstep(0.7, 1.2, ((side - Vector3(0.0, -0.263, -0.4)) / Vector3(0.1, 0.045, 0.09)).length())
 			var flush := maxf(_near(side, Vector3(0.18, -0.1, -0.33), 0.13), _near(side, Vector3(0.0, -0.14, -0.5), 0.09)) * 0.4
-			return Color.WHITE.lerp(Color(0.85, 0.7, 0.7), lips).lerp(Color(1.0, 0.86, 0.83), flush)
+			var up := rad_to_deg(asin(clampf(point.y / point.length(), -1.0, 1.0)))
+			var line := (1.0 - smoothstep(0.3, 1.5, absf(up + 33.0))) * (1.0 - smoothstep(0.075, 0.105, side.x)) * smoothstep(-0.2, -0.3, point.z)
+			return Color.WHITE.lerp(Color(0.82, 0.62, 0.62), lips).lerp(Color(1.0, 0.86, 0.83), flush).lerp(Color(0.42, 0.26, 0.25), line)
 		model.use(Surface.SKIN, Color.WHITE)
 		model.grain = 1.0 / BodyMaker.HEAD_SIZE # heads get shrunk, but the pores shouldn't
-		model.shell(clay.rows)
+		var jaw := MeshMaker.new(6)
+		jaw.shade_by = model.shade_by
+		jaw.paint_by = model.paint_by
+		jaw.use(Surface.SKIN, Color.WHITE)
+		jaw.grain = model.grain
+		model.shell_in_two(clay.rows, LIPS, jaw)
+		clay.jaw = jaw
 		model.paint_by = Callable()
 		model.shade_by = Callable()
 		for side: float in [-1.0, 1.0]: # ears
@@ -76,7 +92,7 @@ static func _solid(point: Vector3, face: Outfit.Face) -> float:
 	var p := Vector3(absf(point.x), point.y, point.z)
 	var wide: float = [1.05, 0.95, 0.98][face]
 	var jaw: float = [0.13, 0.08, 0.1][face]
-	var nose: float = [1.0, 0.8, 1.25][face]
+	var nose: float = [1.2, 1.0, 1.4][face]
 	var gap := Clay.egg(p, Vector3(0.0, 0.13, 0.055), Vector3(0.335 * wide, 0.365, 0.41))
 	gap = Clay.melt(gap, Clay.egg(p, Vector3(0.0, -0.1, -0.1), Vector3(0.275 * wide, 0.34, 0.285)), 0.1)
 	gap = Clay.melt(gap, Clay.block(p, Vector3(0.0, -0.375, -0.16), Vector3(jaw, 0.025, 0.09), 0.09), 0.12) # jaw
@@ -94,6 +110,32 @@ static func _solid(point: Vector3, face: Outfit.Face) -> float:
 	return Clay.carve(gap, Clay.bar(p, Vector3(0.0, -0.264, -0.45), Vector3(0.09, -0.262, -0.405), 0.014), 0.014)
 
 
+## How far something below the mouth moves when it opens. It's the most in the middle of the lips and nothing at the
+## corners, so that the mouth opens like a mouth and not like a letterbox.
+static func _pull_jaw(point: Vector3) -> Vector3:
+	var p := (point - BodyMaker.HEAD_MIDDLE) / BodyMaker.HEAD_SIZE
+	var below := (-33.0 - rad_to_deg(asin(clampf(p.y / maxf(p.length(), 0.01), -1.0, 1.0)))) / 13.0
+	var at_the_lips := 1.0 - smoothstep(0.035, 0.1, absf(p.x))
+	var moved := lerpf(at_the_lips, 1.0, smoothstep(0.0, 1.0, below)) * smoothstep(0.14, -0.14, p.z)
+	return Vector3(Figure.Joint.HEAD, Figure.Joint.JAW, moved)
+
+
+## It's dark in there, apart from the teeth. You only see it when they talk.
+static func _draw_mouth(model: MeshMaker) -> void:
+	for lower: bool in [false, true]:
+		model.bone = Figure.Joint.JAW if lower else Figure.Joint.HEAD
+		model.light = 0.35
+		model.use(Surface.PLAIN, Color("3a1513")).ball(Vector3(0.0, -0.29 if lower else -0.247, -0.322), Vector3(0.19, 0.11, 0.115), 12)
+		model.light = 0.8
+		model.use(Surface.SKIN, TEETH)
+		var y := -0.288 if lower else -0.246
+		for i in 6:
+			var turn := (i - 2.5) * 0.3
+			model.ball(Vector3(sin(turn) * 0.075, y, -0.31 - cos(turn) * 0.072), Vector3(0.023, 0.03, 0.014), 6)
+	model.light = 1.0
+	model.bone = Figure.Joint.HEAD
+
+
 static func _draw_eyes(model: MeshMaker, look: Outfit) -> void:
 	for side: float in [-1.0, 1.0]:
 		var eye := Vector3(0.122 * side, 0.004, -0.336)
@@ -101,17 +143,22 @@ static func _draw_eyes(model: MeshMaker, look: Outfit) -> void:
 		model.use(Surface.GEM, look.eye_color).ball(eye + Vector3(-0.002 * side, 0.0, -0.037), Vector3(0.05, 0.05, 0.05), 10)
 		model.use(Surface.GEM, Color("0b0908")).ball(eye + Vector3(-0.002 * side, 0.0, -0.05), Vector3(0.027, 0.027, 0.03), 8)
 		model.use(Surface.SKIN, look.skin.darkened(0.06))
+		model.bone = Figure.Joint.LIDS
 		model.ball(eye + Vector3(0.0, 0.037, 0.01), Vector3(0.134, 0.112, 0.132), 12) # lids
+		model.bone = Figure.Joint.HEAD
 		model.ball(eye + Vector3(0.0, -0.043, 0.012), Vector3(0.128, 0.09, 0.122), 12)
 		var lashes := PackedVector3Array()
 		for i in 6:
 			var angle := lerpf(-1.05, 1.05, i / 5.0)
 			lashes.append(eye + Vector3(sin(angle) * 0.057 * side, 0.0125 - 0.022 * sin(angle) * sin(angle), -cos(angle) * 0.0595))
+		model.bone = Figure.Joint.LIDS
 		model.use(Surface.HAIR, look.hair_color.darkened(0.55)).tube(lashes, PackedFloat32Array([0.003, 0.0055, 0.0065, 0.0065, 0.006, 0.003]), 5)
+		model.bone = Figure.Joint.BROWS
 		var thick := 0.8 if look.face == Outfit.Face.FINE else 1.25
 		model.use(Surface.HAIR, look.hair_color.darkened(0.2))
 		model.tube(PackedVector3Array([Vector3(0.042 * side, 0.07, -0.408), Vector3(0.09 * side, 0.092, -0.406), Vector3(0.15 * side, 0.095, -0.368), Vector3(0.205 * side, 0.066, -0.302)]),
 				PackedFloat32Array([0.01 * thick, 0.018 * thick, 0.016 * thick, 0.005]), 6)
+		model.bone = Figure.Joint.HEAD
 
 
 # --- Hair -----------------------------------------------------------------------------
@@ -131,6 +178,12 @@ static func _grow(model: MeshMaker, clay: Sculpture, push: Callable, from := 0, 
 	model.along = Vector3.UP
 	model.shell(rows)
 	model.along = Vector3.ZERO
+
+
+## Where there isn't any hair it's hidden just under the skin. That has to be further in near the mouth, or you'd see it
+## when they open it.
+static func _behind_the_mouth(around: float, up: float) -> float:
+	return 0.24 * smoothstep(62.0, 46.0, around) * smoothstep(-8.0, -16.0, up)
 
 
 static func _draw_hair(model: MeshMaker, clay: Sculpture, look: Outfit) -> void:
@@ -163,7 +216,7 @@ static func _draw_hair(model: MeshMaker, clay: Sculpture, look: Outfit) -> void:
 		if is_bald:
 			thick = minf(thick, 1.0 - smoothstep(18.0, 34.0, up)) * smoothstep(60.0, 80.0, around)
 		var clump := 1.0 + 0.2 * sin(around * 0.42 + up * 0.11) * (0.0 if is_flat else 2.2 if style == Outfit.Hair.SHAGGY else 0.4 if is_bald else 1.0)
-		return out * (lerpf(-0.045, bulk * clump, thick) if thick > 0.0 else -0.045), 0, 25)
+		return out * (lerpf(-0.045, bulk * clump, thick) if thick > 0.0 else -0.045 - _behind_the_mouth(around, up)), 0, 25)
 	match style:
 		Outfit.Hair.LONG, Outfit.Hair.SHAGGY: # hangs down behind the ears
 			var low := -0.86 if style == Outfit.Hair.LONG else -0.62
@@ -194,6 +247,7 @@ static func _draw_beard(model: MeshMaker, clay: Sculpture, look: Outfit) -> void
 		var bulk: float = {Outfit.Beard.FULL: 0.075, Outfit.Beard.LONG: 0.1, Outfit.Beard.STUBBLE: 0.003, Outfit.Beard.GOATEE: 0.055}[style]
 		var drop: float = {Outfit.Beard.FULL: 0.05, Outfit.Beard.LONG: 0.42, Outfit.Beard.STUBBLE: 0.0, Outfit.Beard.GOATEE: 0.09}[style]
 		model.use(Surface.SKIN if style == Outfit.Beard.STUBBLE else Surface.HAIR, look.skin.lerp(color, 0.42) if style == Outfit.Beard.STUBBLE else color)
+		model.bones_by = _pull_jaw
 		_grow(model, clay, func(around: float, up: float, out: Vector3) -> Vector3:
 			# It follows the jaw, and leaves room for the mouth.
 			var top := lerpf(-37.0, -26.0, smoothstep(6.0, 26.0, around))
@@ -202,10 +256,11 @@ static func _draw_beard(model: MeshMaker, clay: Sculpture, look: Outfit) -> void
 			if style == Outfit.Beard.GOATEE:
 				thick *= 1.0 - smoothstep(18.0, 34.0, around)
 			if thick <= 0.0:
-				return out * -0.03
+				return out * (-0.03 - _behind_the_mouth(around, up))
 			var wave := 1.0 + 0.22 * sin(around * 0.5) + 0.15 * sin(around * 1.3 + up * 0.3)
 			var hang := thick * drop * (1.0 - smoothstep(10.0, 62.0, around)) * smoothstep(-28.0, -48.0, up) * wave
 			return out * lerpf(-0.03, bulk * wave * lerpf(1.0, 0.25, smoothstep(42.0, 82.0, around)), thick) + Vector3(0.0, -hang, -hang * 0.12), 8)
+		model.bones_by = Callable()
 	if style in [Outfit.Beard.FULL, Outfit.Beard.LONG, Outfit.Beard.MOUSTACHE, Outfit.Beard.GOATEE]:
 		model.use(Surface.HAIR, color)
 		var curl := 0.03 if style == Outfit.Beard.MOUSTACHE else -0.05

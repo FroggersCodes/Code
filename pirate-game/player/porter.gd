@@ -215,7 +215,7 @@ func lift(burden: Burden) -> void:
 	_hud.show_load(burden.prize)
 	lifted.emit(burden)
 	changed.emit()
-	if _player.has_fallen or _player.mode == Player.Mode.WHEEL or not _player.visible: # things have moved on since you reached for it
+	if _player.has_fallen or _player.mode in [Player.Mode.WHEEL, Player.Mode.GUN] or not _player.visible: # things have moved on since you reached for it
 		put_down()
 		return
 	if not _knows_how:

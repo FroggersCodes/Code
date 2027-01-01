@@ -108,7 +108,7 @@ sun = NodePath("../Weather/Sun")
 grass = NodePath("../Grass")
 
 [node name="Ship" parent="." instance=ExtResource("5")]
-crew = 1
+crew = 3
 has_shelves = true
 
 [node name="Gangplank" type="Node3D" parent="."]

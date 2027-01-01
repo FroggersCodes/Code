@@ -9,7 +9,7 @@ signal hammered(where: Vector3) # one of the crew is nailing something down
 signal copy_hurt(amount: float, by: Ship) # it's a friend's computer that needs to know
 signal copy_torn(by: Ship)
 
-enum Crew { NONE, SAILORS, SKELETONS }
+enum Crew { NONE, SAILORS, SKELETONS, MATES } # MATES are people you've taken on, and each of them has a name
 
 const SAIL_SPEED := 0.6 # how fast sails go up and down, in full sails per second
 const RUDDER_SPEED := 2.2
@@ -20,6 +20,10 @@ const SLOWDOWN := 1.5
 const ANCHOR := 4.0
 const MOST_TORN := 5.0
 const SLOWED := 0.06 # how much of its speed a ship loses with every hole in its sails
+const STAND_DOWN := 4.0 # seconds they wait at the cannons after the trouble's gone
+const STEP := 2.3 # metres a second your crew walks, when there's no hurry
+const RUSH := 3.9
+const WIND_KNACK := 1.06 # how much faster she goes with somebody aboard who knows sails
 const WAKE_SECONDS := 5.0
 const WAKE_POINTS := 16
 ## What tell() says, in order: where it is, which way it faces and moves, how fast, how fast it's turning,
@@ -89,6 +93,20 @@ var berth := 0 # which one, when several ships are tied up there
 var loading: Array[float] = [0.0, 0.0] # seconds until the guns on the left and on the right are ready
 var balls := 0 # cannonballs left
 var is_mending := false
+var breached := 0: # a bit for each place in the deck that's got a hole in it. Breaches shows them.
+	set(value):
+		breached = value
+		if breaches:
+			breaches.show_holes(breached, false)
+var breaches: Breaches
+var mates: Array[Shipmate] = []: # who's in your crew
+	set(value):
+		if value != mates:
+			mates = value
+			if is_node_ready():
+				_add_crew()
+var held: Array[Cannons.Gun] = [] # cannons that you or your friends are standing behind
+var stations := 0.0 # the side your crew's ready to fire on: 1 is the right, -1 the left, and 0 when there's no need
 var could_mend := false # something's badly broken, and they've got something to fix it with
 var treasure: Array[Prize] = []: # what's on the shelves
 	set(value):
@@ -111,6 +129,9 @@ var _pitch := 0.0
 var _roll := 0.0
 var _sunk := 0.0
 var _busy := false
+var _sails_were := 0.0
+var _calm := 0.0 # seconds since there was any trouble
+var _hauling := 0.0 # seconds left of pulling on ropes
 var _smoke: Smoke
 var _fire: Fire
 
@@ -136,6 +157,9 @@ func _ready() -> void:
 		totem_rail = TotemRail.new()
 		totem_rail.name = "TotemRail"
 		add_child(totem_rail)
+		breaches = Breaches.new()
+		breaches.name = "Breaches"
+		add_child(breaches)
 	_rebuild()
 
 
@@ -154,12 +178,42 @@ func max_hull() -> float:
 
 
 func top_speed() -> float:
-	return type.top_speed * (1.0 + 0.08 * sail_level) * (1.0 - SLOWED * torn)
+	return type.top_speed * (1.0 + 0.08 * sail_level) * (1.0 - SLOWED * torn) * (WIND_KNACK if has_knack(Shipmate.Knack.SAILS) else 1.0)
 
 
 ## Cannons on each side.
 func guns() -> int:
 	return type.guns + gun_level
+
+
+func has_knack(knack: Shipmate.Knack) -> bool:
+	return mates.any(func(mate: Shipmate) -> bool: return mate.knack == knack)
+
+
+## How many of the crew could be at the cannons right now. Nobody counts traders, or the dead.
+func free_hands() -> int:
+	if crew != Crew.MATES:
+		return 0 if crew == Crew.NONE else guns()
+	return maxi(mates.size() - int(is_mending), 0)
+
+
+## The cannons on one side that your crew's working. They leave the ones you're using to you.
+func crewed(side: float) -> Array[int]:
+	var list: Array[int] = []
+	for number in guns():
+		if list.size() >= free_hands():
+			break
+		if model.cannons.find(side, number) not in held:
+			list.append(number)
+	return list
+
+
+## Whoever mends things: somebody who knows how, or whoever joined last.
+func mender() -> int:
+	for i in mates.size():
+		if mates[i].knack == Shipmate.Knack.TOOLS:
+			return i
+	return mates.size() - 1
 
 
 func hurt(amount: float, by: Ship = null) -> void:
@@ -186,6 +240,9 @@ func gangway() -> Vector3:
 
 ## The crew steps aside when somebody walks up to them. `feet` is where everyone is on deck.
 func make_way(feet: PackedVector3Array, delta: float) -> void:
+	if crew == Crew.MATES:
+		_keep_busy(feet, delta)
+		return
 	for i in people.size():
 		if i >= model.crew_spots.size() or people[i].pose == Person.Pose.STEER:
 			continue
@@ -201,8 +258,83 @@ func make_way(feet: PackedVector3Array, delta: float) -> void:
 		people[i].position = people[i].position.lerp(wanted, 1.0 - exp(-7.0 * delta))
 
 
+## Sends the crew to the cannons on one side, or lets them go back once it's been quiet for a bit.
+func stand_to(side: float, delta: float) -> void:
+	_calm = 0.0 if side != 0.0 else _calm + delta
+	if side != 0.0 or _calm > STAND_DOWN:
+		stations = side
+
+
+## Your crew goes to the cannons when there's trouble, hauls on the ropes when the sails move, and somebody nails planks
+## on if you've asked for that.
+func _keep_busy(feet: PackedVector3Array, delta: float) -> void:
+	_hauling = 0.8 if absf(sails - _sails_were) > 0.001 else _hauling - delta
+	_sails_were = sails
+	var to_man: Array[int] = []
+	if stations != 0.0:
+		to_man = crewed(stations)
+	for i in people.size():
+		var person := people[i]
+		var wanted := model.crew_spots[i]
+		var facing := -PI * 0.5 * signf(wanted.x) + 0.3 * i
+		var busy := Person.Pose.HAUL if _hauling > 0.0 and i < 3 else Person.Pose.STAND
+		var tool := Person.Item.NONE
+		if busy == Person.Pose.HAUL:
+			facing = 0.3 * i
+		if is_mending and i == mender():
+			var hole := _first_hole()
+			wanted = model.keep_on_deck(hole + Vector3(-signf(hole.x) * 0.5, 0.0, 0.0), 0.25) if hole != Vector3.INF else model.at_the_rail(wanted)
+			facing = atan2(wanted.x - hole.x, wanted.z - hole.z) if hole != Vector3.INF else -PI * 0.5 * signf(wanted.x)
+			busy = Person.Pose.NAIL if hole != Vector3.INF else Person.Pose.HAMMER
+			tool = Person.Item.HAMMER
+		elif to_man:
+			var gun := model.cannons.find(stations, to_man[0])
+			to_man.remove_at(0)
+			wanted = model.cannons.stand(gun)
+			facing = -PI * 0.5 * stations + gun.aim.x
+			busy = Person.Pose.GUN
+			tool = Person.Item.LINSTOCK
+		if busy != Person.Pose.GUN:
+			for foot in feet:
+				var away := (wanted - foot) * Vector3(1, 0, 1)
+				if away.length() < 0.85:
+					wanted = model.keep_on_deck(foot + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * 0.85, 0.25)
+		_walk_to(person, wanted, facing, busy, tool, delta)
+
+
+func _walk_to(person: Person, where: Vector3, facing: float, then: Person.Pose, tool: Person.Item, delta: float) -> void:
+	var to := (where - person.position) * Vector3(1, 0, 1)
+	if to.length() > (0.06 if person.pose == Person.Pose.WALK else 0.16):
+		person.pose = Person.Pose.WALK
+		person.pace = RUSH if stations != 0.0 else STEP
+		var step := to
+		if to.length() > 0.9:
+			step = (model.way_to(person.position, where) - person.position) * Vector3(1, 0, 1)
+		var next := person.position + step.limit_length(person.pace * delta)
+		if to.length() > 0.9: # close up, they can lean over things
+			next = model.keep_on_deck(next, 0.25)
+		next.y = model.floor_at(next)
+		person.position = next
+		facing = atan2(-step.x, -step.z)
+	else:
+		person.pose = then
+		person.position.y = model.floor_at(person.position)
+		if person.holding != tool:
+			person.holding = tool
+	person.rotation.y = lerp_angle(person.rotation.y, facing, 1.0 - exp(-9.0 * delta))
+
+
+func _first_hole() -> Vector3:
+	for i in Breaches.PLACES:
+		if breached & 1 << i != 0 and breaches:
+			return breaches.place_of(i)
+	return Vector3.INF
+
+
 ## Gets one of the crew nailing on planks, or lets them rest again.
 func put_to_work(is_nailing: bool) -> void:
+	if crew == Crew.MATES: # they know what to do
+		return
 	if people.is_empty() or is_nailing == (people[0].pose == Person.Pose.HAMMER):
 		return
 	people[0].pose = Person.Pose.HAMMER if is_nailing else Person.Pose.STAND
@@ -280,6 +412,14 @@ func place(where: Vector3, new_heading: float) -> void:
 	_sunk = 0.0
 	wake.clear()
 	places += 1
+	_make_good()
+
+
+## Everything that was broken has been properly mended, in a village.
+func _make_good() -> void:
+	if breaches:
+		breaches.show_holes(0, true)
+	breached = 0
 
 
 # --- Sharing it with friends ----------------------------------------------------------
@@ -306,6 +446,7 @@ func copy(row: PackedFloat32Array) -> void:
 		hit_by.clear()
 		wake.clear()
 		_sunk = 0.0
+		_make_good()
 
 
 func forward() -> Vector3:
@@ -351,6 +492,8 @@ func float_on(ocean: Ocean, delta: float) -> void:
 
 	model.set_sails(sails)
 	model.set_holes(torn)
+	if breaches:
+		breaches.sail_spot.enabled = torn >= 1.0
 	model.set_wheel(rudder)
 	lantern.visible = Weather.darkness > 0.02
 	lantern.light_energy = 1.7 * Weather.darkness
@@ -451,6 +594,8 @@ func _rebuild() -> void:
 		shelves.show_things(treasure)
 		totem_rail.fit(type)
 		totem_rail.show_totems(totems)
+		breaches.fit(ShipShape.new(type), model)
+	held.clear()
 	model.set_sails(sails if not Engine.is_editor_hint() else 1.0)
 	_show_ladders()
 	_add_crew()
@@ -475,6 +620,14 @@ func _add_crew() -> void:
 		person.free()
 	people.clear()
 	if crew == Crew.NONE:
+		return
+	if crew == Crew.MATES:
+		for i in mini(mates.size(), model.crew_spots.size()):
+			var mate := Person.make(mates[i].kind, mates[i].look, Person.Pose.STAND)
+			mate.position = model.crew_spots[i]
+			mate.struck.connect(func() -> void: hammered.emit(mate.global_position + Vector3.UP * 0.4))
+			people.append(mate)
+			add_child(mate)
 		return
 	var kind := Person.Kind.SKELETON if crew == Crew.SKELETONS else Person.Kind.SAILOR
 	var first_seed := randi() % 1000 if has_helmsman else 40 # your own crew always looks the same

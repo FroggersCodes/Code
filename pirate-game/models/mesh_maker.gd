@@ -465,6 +465,15 @@ func shell(rows: Array[PackedVector3Array], metres := Vector2.ZERO) -> void:
 	_weave(rows, _smooth_normals(rows, true), metres)
 
 
+## The same, but everything from row `cut` down goes to another maker. The two parts still look like one.
+func shell_in_two(rows: Array[PackedVector3Array], cut: int, lower: MeshMaker) -> void:
+	var metres := _measure(rows)
+	var normals := _smooth_normals(rows, true)
+	var share := float(cut) / (rows.size() - 1)
+	_weave(rows.slice(0, cut + 1), normals.slice(0, cut + 1), Vector2(metres.x, metres.y * share))
+	lower._weave(rows.slice(cut), normals.slice(cut), Vector2(metres.x, metres.y * (1.0 - share)))
+
+
 ## The same as sheet(), but `thick` metres deep and closed all the way round.
 func slab(rows: Array[PackedVector3Array], thick: float, metres := Vector2.ZERO) -> void:
 	if metres == Vector2.ZERO:

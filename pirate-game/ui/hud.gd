@@ -71,7 +71,7 @@ func show_ship(ship: Ship, aboard: bool) -> void:
 
 ## Says that R mends the ship. Only when it needs it.
 func show_mending(ship: Ship) -> void:
-	%Mend.visible = ship.is_mending or ship.could_mend
+	%Mend.visible = (ship.is_mending or ship.could_mend) and not ship.mates.is_empty()
 	%MendText.text = "Mending..." if ship.is_mending else "Mend the ship"
 
 

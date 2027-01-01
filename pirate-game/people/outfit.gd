@@ -5,10 +5,10 @@ extends RefCounted
 ## number always gives the same person.
 
 enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN, STORYTELLER,
-		BOSUN, HARBOR_KEEPER, CHAPLAIN, BELL }
+		BOSUN, HARBOR_KEEPER, CHAPLAIN, BELL, FISHER, GUNNER, TOPHAND, APPRENTICE, NOVICE }
 enum Item { NONE, HAMMER, SHOVEL, TORCH, CUTLASS, AXE, PISTOL, BLUNDERBUSS, DEAD_MANS_BLADE, RUSTY_CUTLASS, BONE_CLUB,
 		BOMB, FORGE_HAMMER, CINDER_CUTLASS, TWIN_PISTOL, MUSKET, PIKE, HELLMOUTH, TIDECUTTER, TRIDENT, STORM_GUN,
-		HARPOON_GUN, URCHIN } # what they're holding
+		HARPOON_GUN, URCHIN, LINSTOCK } # what they're holding
 enum Face { BROAD, FINE, OLD }
 enum Hair { SHORT, LONG, TIED, BUN, SHAGGY, BALD }
 enum Beard { NONE, STUBBLE, MOUSTACHE, GOATEE, FULL, LONG }
@@ -206,6 +206,97 @@ func _init(kind: Kind, look_seed: int) -> void:
 			feet = Feet.SHOES
 			tall = 1.04
 			stout = 1.06
+		Kind.FISHER: # Mags Tarrow
+			face = Face.FINE
+			skin = SKINS[1]
+			hair = Hair.TIED
+			hair_color = Color("8a4a26")
+			beard = Beard.NONE
+			hat = Hat.BANDANA
+			hat_color = Color("2f5f63")
+			shirt = Color("cdbf9d")
+			rolled_sleeves = true
+			over = Over.VEST
+			over_color = Color("6b4a2a")
+			legs = Legs.TROUSERS
+			legs_color = Color("3b4550")
+			feet = Feet.BOOTS
+			neckerchief = Color("b6553a")
+			eye_color = Color("51603a")
+			earring = true
+			tall = 1.0
+			stout = 1.02
+		Kind.GUNNER: # Dunstan Cobb
+			face = Face.OLD
+			skin = SKINS[0]
+			hair = Hair.BALD
+			hair_color = Color("c9c4b8")
+			beard = Beard.LONG
+			hat = Hat.NONE
+			shirt = Color("77695a")
+			rolled_sleeves = true
+			over = Over.COAT
+			over_color = Color("2f3a48")
+			legs = Legs.BREECHES
+			legs_color = Color("5d4c39")
+			feet = Feet.SHOES
+			sash = Color("7a2f2a")
+			neckerchief = Color.TRANSPARENT
+			earring = false
+			tall = 1.03
+			stout = 1.2
+		Kind.TOPHAND: # Sal Whitlock
+			face = Face.FINE
+			skin = SKINS[4]
+			hair = Hair.SHORT
+			hair_color = Color("1c1613")
+			beard = Beard.NONE
+			hat = Hat.NONE
+			shirt = Color("466c86")
+			rolled_sleeves = true
+			over = Over.NONE
+			legs = Legs.TORN
+			legs_color = Color("77695a")
+			feet = Feet.BARE
+			sash = Color("c9a24a")
+			neckerchief = Color("dccfb3")
+			earring = true
+			tall = 0.95
+			stout = 0.9
+		Kind.APPRENTICE: # Tobias Rusk
+			face = Face.BROAD
+			skin = SKINS[2]
+			hair = Hair.SHAGGY
+			hair_color = Color("44301f")
+			beard = Beard.NONE
+			hat = Hat.NONE
+			shirt = LINEN
+			rolled_sleeves = true
+			over = Over.APRON
+			over_color = Color("7a5433")
+			legs = Legs.BREECHES
+			legs_color = Color("4b4138")
+			feet = Feet.BOOTS
+			sash = Color.TRANSPARENT
+			neckerchief = Color("5c7a57")
+			earring = false
+			tall = 1.06
+			stout = 0.94
+		Kind.NOVICE: # Edda
+			face = Face.FINE
+			skin = SKINS[3]
+			hair = Hair.BUN
+			hair_color = Color("2a211d")
+			beard = Beard.NONE
+			hat = Hat.NONE
+			over = Over.ROBE
+			over_color = Color("8a7c62")
+			sash = Color("6f4f2f")
+			neckerchief = Color.TRANSPARENT
+			feet = Feet.SHOES
+			earring = false
+			tall = 0.97
+			stout = 0.95
 		Kind.BELL: # Captain Bell. On the Kittiwake she's got her hat, and the sea has got into her.
 			var is_lost := look_seed == 1
 			face = Face.FINE

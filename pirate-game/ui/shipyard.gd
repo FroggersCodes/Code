@@ -49,11 +49,12 @@ func refresh() -> void:
 		button.button_pressed = type == captain.ship
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		%Ships.add_child(button)
-	%Description.text = captain.ship.description
+	%Description.text = "%s\n%s" % [captain.ship.description, _who_fits()]
 	%Speed.value = captain.ship.top_speed * (1.0 + 0.08 * captain.upgrades.sails) / 16.0
 	%Turning.value = captain.ship.turn_rate / 48.0
 	%Strength.value = captain.ship.max_hull * (1.0 + 0.25 * captain.upgrades.hull) / 245.0
 	%Guns.value = (captain.ship.guns + captain.upgrades.guns) / 7.0
+	%Crew.value = captain.ship.berths / 5.0
 	%Hold.value = captain.hold_size() / 36.0
 
 	_empty(%Upgrades)
@@ -68,6 +69,19 @@ func refresh() -> void:
 	_add_swatches(%Paints, paints, captain.paint, func(color: Color) -> void: captain.paint = color)
 	_empty(%Cloths)
 	_add_swatches(%Cloths, cloths, captain.cloth, func(color: Color) -> void: captain.cloth = color)
+
+
+## Who'd sail on the ship you've picked, and who'd have to stay ashore.
+func _who_fits() -> String:
+	var aboard := captain.aboard()
+	var waiting := Shipmate.all_of(captain.crew).filter(func(mate: Shipmate) -> bool: return mate not in aboard)
+	var names := func(list: Array) -> String: return ", ".join(list.map(func(mate: Shipmate) -> String: return mate.first_name()))
+	var text := "Bunks for %d crew" % captain.ship.berths
+	if aboard:
+		text += ". Aboard: %s" % names.call(aboard)
+	if waiting:
+		text += ". Waiting for a bigger ship: %s" % names.call(waiting)
+	return text + "."
 
 
 func _take_ship(type: ShipType) -> void:

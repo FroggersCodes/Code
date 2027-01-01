@@ -7,15 +7,16 @@ extends Skeleton3D
 ##
 ## Each frame: call relax(), then bend() and reach() to set the pose you want, then settle().
 
-enum Joint { HIPS, CHEST, HEAD, JAW, ARM_L, ELBOW_L, HAND_L, ARM_R, ELBOW_R, HAND_R, LEG_L, KNEE_L, FOOT_L, LEG_R, KNEE_R, FOOT_R }
+enum Joint { HIPS, CHEST, HEAD, JAW, ARM_L, ELBOW_L, HAND_L, ARM_R, ELBOW_R, HAND_R, LEG_L, KNEE_L, FOOT_L, LEG_R, KNEE_R, FOOT_R, LIDS, BROWS }
 
-const PARENTS: Array[int] = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14]
+const PARENTS: Array[int] = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14, 2, 2]
 const SPOTS: Array[Vector3] = [
 	Vector3(0.0, 0.93, 0.0), Vector3(0.0, 1.09, 0.01), Vector3(0.0, 1.53, 0.015), Vector3(0.0, 1.634, 0.0),
 	Vector3(-0.185, 1.425, 0.01), Vector3(-0.195, 1.14, 0.015), Vector3(-0.2, 0.885, 0.0),
 	Vector3(0.185, 1.425, 0.01), Vector3(0.195, 1.14, 0.015), Vector3(0.2, 0.885, 0.0),
 	Vector3(-0.092, 0.92, 0.0), Vector3(-0.095, 0.5, -0.005), Vector3(-0.095, 0.085, 0.01),
 	Vector3(0.092, 0.92, 0.0), Vector3(0.095, 0.5, -0.005), Vector3(0.095, 0.085, 0.01),
+	Vector3(0.0, 1.646, -0.0806), Vector3(0.0, 1.65, 0.0),
 ]
 const THIGH := 0.42
 const SHIN := 0.415
@@ -25,7 +26,7 @@ const GRIP := Vector3(-0.028, -0.082, 0.0)
 const STAYS_ON: Dictionary[int, Vector3] = {
 	Joint.CHEST: Vector3(0.05, 0.25, 0.1), Joint.LEG_L: Vector3(0.05, 0.2, -0.3), Joint.LEG_R: Vector3(0.05, -0.2, 0.45),
 	Joint.KNEE_L: Vector3(-0.1, 0.0, 0.2), Joint.KNEE_R: Vector3(-0.1, 0.0, -0.75),
-	Joint.FOOT_L: Vector3(-0.7, 0.0, 0.0), Joint.FOOT_R: Vector3(-0.6, 0.0, 0.0),
+	Joint.FOOT_L: Vector3(-0.7, 0.0, 0.0), Joint.FOOT_R: Vector3(-0.6, 0.0, 0.0), Joint.LIDS: Vector3.ZERO, Joint.BROWS: Vector3.ZERO,
 }
 
 var _goal: Array[Quaternion] = []

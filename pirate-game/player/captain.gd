@@ -2,6 +2,7 @@ class_name Captain
 extends Resource
 ## Everything you own. It's saved to a file, so you carry on where you left off.
 
+const EDITION := 1
 const SCROLL_PRICE := 15
 const SCROLL_REFUND := 5
 const MAX_SCROLLS := 3
@@ -15,6 +16,8 @@ const SUPPLIES: Array[Supply] = [CANNONBALLS, WOOD, SAILCLOTH]
 const FIRST_NAMES: Array[String] = ["Salty", "Stormy", "Rusty", "Lucky", "One-Eyed", "Mad", "Barnacle", "Grim", "Peg-Leg", "Old", "Quick", "Silver"]
 const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", "Hook", "Wren", "Flint", "Teach", "Pike", "Gale", "Crow"]
 
+## Which version of the game this was saved by.
+@export var edition := 0
 @export var nickname := "" # what your friends call you
 @export var look := 0 # which face and clothes they see you with
 @export var gold := 30
@@ -48,6 +51,9 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 ## Levels from 0 to 3. They stay with you when you change ships.
 @export var upgrades: Dictionary[String, int] = {"hull": 0, "sails": 0, "guns": 0, "hold": 0}
 
+## Everyone who's joined your crew, in the order they came. They're in Shipmate.EVERYONE.
+@export var crew: Array[String] = []
+
 @export_group("Gear")
 @export var gear: Array[Gear] = []
 ## What you're holding. Null when your hands are empty.
@@ -79,8 +85,12 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 		captain = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Captain
 	if not captain or not captain.ship:
 		captain = Captain.new()
+		captain.edition = EDITION
 		captain.ship = first_ship
 		captain.owned = [first_ship]
+	if captain.edition < 1: # everybody used to start with a crew
+		captain.crew.assign(["mags", "cobb", "tobias", "sal", "edda"].slice(0, captain.ship.berths))
+	captain.edition = EDITION
 	for item in first_gear: # older saves don't have any
 		if item not in captain.gear:
 			captain.gear.append(item)
@@ -376,6 +386,29 @@ func make(recipe: Recipe) -> void:
 ## You've got one already, so there's no point in making another.
 func has_made(recipe: Recipe) -> bool:
 	return recipe.gear in gear if recipe.gear else scroll_to(recipe.opens) != null
+
+
+# --- The crew -------------------------------------------------------------------------
+
+## Who's sailing with you. A smaller ship doesn't have room for everyone, and the rest wait for a bigger one.
+func aboard() -> Array[Shipmate]:
+	var room := ship.berths
+	var list: Array[Shipmate] = []
+	for mate in Shipmate.all_of(crew):
+		if mate.id != Shipmate.DOORMAN:
+			room -= 1
+		if room >= 0 or mate.id == Shipmate.DOORMAN:
+			list.append(mate)
+	return list
+
+
+func has_free_berth() -> bool:
+	return crew.filter(func(id: String) -> bool: return id != Shipmate.DOORMAN).size() < ship.berths
+
+
+func take_on(mate: Shipmate) -> void:
+	if mate.id not in crew:
+		crew.append(mate.id)
 
 
 # --- Ships and upgrades ---------------------------------------------------------------

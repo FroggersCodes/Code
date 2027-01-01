@@ -681,13 +681,23 @@ static func coil(model: MeshMaker, foot: Vector3) -> void:
 
 ## A cannon on a wooden carriage, pointing along +Z.
 static func cannon(model: MeshMaker, wood := Color("6b4a30")) -> void:
-	_copy(model, "cannon" + wood.to_html(), func(part: MeshMaker) -> void:
+	carriage(model, wood)
+	barrel_of_a_cannon(model)
+
+
+static func carriage(model: MeshMaker, wood: Color) -> void:
+	_copy(model, "carriage" + wood.to_html(), func(part: MeshMaker) -> void:
 		part.use(Surface.WOOD, wood)
 		for side: float in [-1.0, 1.0]:
 			part.box(Vector3(side * 0.24, 0.42, 0.0), Vector3(0.1, 0.34, 1.15))
 			for z: float in [-0.38, 0.4]:
 				part.spar(Vector3(side * 0.18, 0.17, z), Vector3(side * 0.36, 0.17, z), 0.17, 0.17)
-		part.box(Vector3(0.0, 0.32, 0.0), Vector3(0.46, 0.1, 1.0))
+		part.box(Vector3(0.0, 0.32, 0.0), Vector3(0.46, 0.1, 1.0)))
+
+
+## Cannons.AXLE is what it tilts on.
+static func barrel_of_a_cannon(model: MeshMaker) -> void:
+	_copy(model, "cannon", func(part: MeshMaker) -> void:
 		part.place = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.68, -0.62))
 		part.use(Surface.IRON, IRON)
 		part.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.0, -0.17), Vector2(0.05, -0.16), Vector2(0.05, -0.08), Vector2(0.12, -0.06), Vector2(0.2, 0.0), Vector2(0.2, 0.08),

@@ -36,7 +36,15 @@ class Ball:
 ## Asks whether this computer gets to say what a ball from one ship does to another.
 var decides := func(_shooter: Ship, _target: Ship) -> bool: return true
 
+## Where a ball would come down if you fired it now.
+class Forecast:
+	var path := PackedVector3Array()
+	var on_target := false # it'd hit an enemy, if they carry on the way they're going
+
+
 var _shots: Array[Shot] = []
+var _world: World
+var _ocean: Ocean
 var _balls: Array[Ball] = []
 var _ball_mesh: ArrayMesh
 
@@ -48,12 +56,14 @@ func _ready() -> void:
 
 
 ## Fires the cannons on one side of a ship: 1 is the right side, -1 the left. The crew aims
-## ahead of a moving target. `spread` is how badly they aim, in radians. If there are fewer
-## balls than cannons, some of them don't fire.
-func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector3, damage: float, spread: float, balls := 99) -> void:
-	var order := range(ship.model.muzzles.size())
+## ahead of a moving target. `spread` is how badly they aim, in radians. `which` is the numbers of
+## the cannons to fire, and leaving it out means all of them.
+func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector3, damage: float, spread: float, which: Array[int] = []) -> void:
+	var order := which.duplicate()
+	if order.is_empty():
+		order.assign(range(ship.model.muzzles.size()))
 	order.shuffle()
-	for i in mini(order.size(), balls):
+	for i in order.size():
 		var shot := Shot.new()
 		shot.ship = ship
 		shot.muzzle = ship.model.muzzles[order[i]] * Vector3(side, 1.0, 1.0)
@@ -65,7 +75,35 @@ func broadside(ship: Ship, side: float, target: Vector3, target_velocity: Vector
 		_shots.append(shot)
 
 
+## Fires a cannon that somebody has aimed for themselves. It goes exactly the way it's pointing.
+func shoot(ship: Ship, muzzle: Vector3, velocity: Vector3, damage: float) -> void:
+	launch(ship, muzzle, velocity, damage)
+	launched.emit(ship, muzzle, velocity, damage)
+
+
+## Follows a ball that hasn't been fired yet. It doesn't know which way anybody's about to turn.
+func foresee(from: Vector3, velocity: Vector3, enemies: Array[Ship]) -> Forecast:
+	const STEP := 0.04
+	var ahead := Forecast.new()
+	var where := from
+	var time := 0.0
+	while _ocean and time < 8.0:
+		ahead.path.append(where)
+		velocity.y -= GRAVITY * STEP
+		where += velocity * STEP
+		time += STEP
+		for enemy in enemies:
+			if enemy.is_hit_by(where - enemy.velocity() * time):
+				ahead.on_target = true
+		if ahead.on_target or where.y < maxf(_ocean.height_at(where), _world.height_at(where)):
+			ahead.path.append(where)
+			break
+	return ahead
+
+
 func update(ships: Array[Ship], world: World, ocean: Ocean, delta: float) -> void:
+	_world = world
+	_ocean = ocean
 	for shot: Shot in _shots.duplicate():
 		shot.wait -= delta
 		if shot.wait <= 0.0:
@@ -120,6 +158,7 @@ func launch(ship: Ship, muzzle: Vector3, velocity: Vector3, damage: float) -> vo
 	ball.node.position = from
 	add_child(ball.node)
 	_balls.append(ball)
+	ship.model.cannons.go_off(muzzle, ship.global_basis.inverse() * velocity)
 	Burst.smoke(self, from, ball.velocity.normalized())
 	fired.emit(from)
 

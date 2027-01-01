@@ -52,6 +52,7 @@ static func draw(model: MeshMaker, item: Item) -> void:
 	match item:
 		Item.HAMMER: _hammer(model)
 		Item.SHOVEL: _shovel(model)
+		Item.LINSTOCK: _linstock(model)
 		Item.TORCH: _torch(model)
 		Item.CUTLASS: _cutlass(model, STEEL, BRASS)
 		Item.RUSTY_CUTLASS: _cutlass(model, RUST, RUST.darkened(0.25), true)
@@ -87,6 +88,28 @@ static func draw(model: MeshMaker, item: Item) -> void:
 static func _hammer(model: MeshMaker) -> void:
 	model.use(Surface.WOOD, ASH).spar(Vector3(0.0, -0.1, 0.0), Vector3(0.0, 0.27, 0.0), 0.015, 0.013)
 	model.use(Surface.IRON, Color("5a5f66")).box(Vector3(0.0, 0.27, 0.0), Vector3(0.05, 0.055, 0.15), 0.008)
+
+
+## A pole with a slow-burning rope wound round it, for setting off a cannon without standing next to it.
+static func _linstock(model: MeshMaker) -> void:
+	model.use(Surface.WOOD, WALNUT).tube(PackedVector3Array([Vector3(0.0, -0.3, 0.0), Vector3(0.0, 0.1, 0.0), Vector3(0.0, 0.5, 0.0)]), PackedFloat32Array([0.0165, 0.016, 0.013]), 10)
+	model.use(Surface.POLISHED, BRASS)
+	model.lathe(Vector3(0.0, 0.47, 0.0), PackedVector2Array([Vector2(0.015, 0.0), Vector2(0.021, 0.01), Vector2(0.017, 0.05), Vector2(0.009, 0.1), Vector2(0.0, 0.17)]), 10)
+	for side: float in [-1.0, 1.0]:
+		model.tube(PackedVector3Array([Vector3(0.0, 0.53, 0.0), Vector3(side * 0.03, 0.55, 0.0), Vector3(side * 0.042, 0.585, 0.0), Vector3(side * 0.026, 0.62, 0.0)]), PackedFloat32Array([0.006, 0.006, 0.005, 0.003]), 6)
+	model.use(Surface.ROPE, Color("a08a66"))
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for i in 34:
+		var turn := i * 0.75
+		path.append(Vector3(cos(turn) * 0.021, 0.2 + i * 0.0085, sin(turn) * 0.021))
+		radii.append(0.0065)
+	path.append_array([Vector3(0.03, 0.53, -0.02), Vector3(0.033, 0.6, -0.025), Vector3(0.026, 0.645, -0.02)])
+	radii.append_array([0.0065, 0.0065, 0.006])
+	model.tube(path, radii, 6)
+	model.glow = 1.0
+	model.use(Surface.PLAIN, Color("ff8a3a")).ball(Vector3(0.025, 0.65, -0.019), Vector3(0.016, 0.026, 0.016), 8)
+	model.glow = 0.0
 
 
 static func _shovel(model: MeshMaker) -> void:

@@ -20,6 +20,8 @@ const SAVE := "user://captain.tres"
 const SMITH_LINES: Array[String] = ["Not bad. For a pirate.", "I've seen worse. I've made worse.", "That hammer does half the work, you know.", "Mind where you point that."]
 const FIRST_WINDOW := 28460 # each window of the game holds on to a number of its own, from here up
 const WINDOWS := 8
+const STAND_TO := 210.0 # how close skeletons have to be for the crew to go to the cannons
+const GUN_REACH := 1.05 # how close to the back of a cannon you have to be to take it
 
 @export var first_ship: ShipType
 ## What a new captain can hold.
@@ -42,6 +44,7 @@ var _orbit := 0.6
 var _rock_cooldown := 0.0
 var _hint_cooldown := 0.0
 var _knows_cannons := false
+var _knows_guns := false
 var _knows_swords := false
 var _knows_the_plank := false
 var _knows_mending := false
@@ -126,6 +129,8 @@ func _ready() -> void:
 	player.set_up(ship, ocean)
 	gunner.set_up(captain, battle)
 	carpenter.set_up(ship, captain)
+	ship.breaches.nailed.connect(_nail)
+	ship.breaches.sewn.connect(_sew)
 	fighter.set_up(player, captain, hud)
 	item_wheel.set_up(fighter.everything, captain)
 	anvil.set_up(player)
@@ -203,6 +208,7 @@ func _ready() -> void:
 		hud.say("Only %s left." % Captain.CANNONBALLS.count(left) if left > 0 else "That was the last cannonball.", Hud.BAD, 3.0))
 	gunner.ran_out.connect(func() -> void:
 		hud.say("You're out of cannonballs. Traders sell them, and some islands have old guns.", Hud.BAD, 4.0))
+	gunner.unmanned.connect(_on_unmanned)
 	carpenter.finished.connect(func(report: String) -> void:
 		party.orders.say(report)
 		if is_on(ship):
@@ -256,6 +262,9 @@ func _connect_sounds() -> void:
 	gunner.loaded.connect(func() -> void: sounds.play("reload"))
 	gunner.ran_out.connect(func() -> void: sounds.play("click", 1.0, 0.6))
 	ship.hammered.connect(func(where: Vector3) -> void: sounds.play_at("hammer", where))
+	player.hands.struck.connect(func() -> void:
+		if player.nailing:
+			sounds.play("hammer", 0.8, randf_range(0.94, 1.08)))
 	pause_menu.volume_moved.connect(sounds.sample)
 	skeletons.noticed_you.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("horn", enemy.position))
 	skeletons.sunk.connect(func(enemy: SkeletonShip) -> void: sounds.play_at("sinking", enemy.position))
@@ -380,6 +389,7 @@ func _save() -> void:
 func _refit() -> void:
 	ship.hull_level = captain.upgrades.hull
 	ship.sail_level = captain.upgrades.sails
+	ship.mates = captain.aboard()
 	ship.gun_level = captain.upgrades.guns
 	ship.refit(captain.ship, captain.paint, captain.cloth)
 	ship.treasure = captain.shelves
@@ -466,7 +476,8 @@ func _process(delta: float) -> void:
 		for vessel in captains_ships():
 			_make_way(vessel, delta)
 		_run_the_ship(delta)
-		gunner.update(player, ship, skeletons.ships(), hud)
+		gunner.update(player, ship, skeletons.ships(), hud, delta)
+		fighter.is_nursed = ship.has_knack(Shipmate.Knack.HERBS)
 		fighter.update(_spot != null and _spot.shovel, delta)
 		anvil.update(delta)
 		ambush.update(delta)
@@ -523,7 +534,9 @@ func _process(delta: float) -> void:
 ## Your crew carries on wherever you are.
 func _run_the_ship(delta: float) -> void:
 	if player.is_aboard() and not player.frozen and Input.is_action_just_pressed("repair"):
-		if player.ship == ship:
+		if player.ship.mates.is_empty():
+			hud.say("There's nobody to mend her but you. Hold E next to a hole in the deck." if player.ship.breached else "There's nobody to mend her but you. Sew up the sails at the foot of the mast." if player.ship.torn >= 1.0 else "There's nothing to mend.", Hud.PLAIN, 4.0)
+		elif player.ship == ship:
 			carpenter.ask()
 		else:
 			party.orders.mend(player.ship)
@@ -589,15 +602,32 @@ func _set_totem(totem: Good) -> void:
 	_read_in = 6.5
 
 
-## Sailors step aside for whoever's on deck.
+## The crew steps aside for whoever's on deck, and goes to the cannons when there are skeletons about.
 func _make_way(vessel: Ship, delta: float) -> void:
 	var feet := PackedVector3Array()
+	var held: Array[Cannons.Gun] = []
 	if is_on(vessel):
 		feet.append(vessel.to_local(player.global_position))
+		if player.gun:
+			held.append(player.gun)
 	for mate in party.aboard(vessel):
 		feet.append(vessel.to_local(mate.global_position))
-	if feet:
-		vessel.make_way(feet, delta)
+		if mate.gun():
+			held.append(mate.gun())
+	vessel.held = held
+	vessel.stand_to(_which_stations(vessel), delta)
+	vessel.make_way(feet, delta)
+
+
+## Which side the crew should be ready on: wherever you're looking, or wherever the skeletons are. 0 means neither.
+func _which_stations(vessel: Ship) -> float:
+	var enemy := skeletons.hunter(vessel)
+	if not enemy or vessel.moored_at or enemy.distance_to(vessel.position) > STAND_TO:
+		return 0.0
+	if is_on(vessel) and absf(absf(player.yaw) - 90.0) < Gunner.ARC:
+		return -signf(player.yaw)
+	var off := vessel.forward().cross(Vector3.UP).dot(enemy.position - vessel.position)
+	return signf(off) if absf(off) > 14.0 or vessel.stations == 0.0 else vessel.stations
 
 
 # --- Spawning -------------------------------------------------------------------------
@@ -776,6 +806,10 @@ func _connect_friends() -> void:
 	party.loads.moved.connect(func(burden: Burden) -> void:
 		sounds.play_at("splash" if burden.is_afloat else "thud", burden.global_position, 0.7, 0.8))
 	gunner.asked.connect(party.orders.fire)
+	gunner.asked_for_one.connect(party.orders.fire_one)
+	party.orders.told_to_fire_one.connect(func(gun: Cannons.Gun, velocity: Vector3) -> void: gunner.fire_one(ship, gun, velocity))
+	party.orders.has_nailed.connect(_nail)
+	party.orders.has_sewn.connect(_sew)
 	party.orders.heard.connect(func(text: String) -> void: hud.say(text, Hud.PLAIN, 3.0))
 	party.orders.told_to_mend.connect(carpenter.ask)
 	party.orders.told_to_fire.connect(func(side: float, target: Ship, spot: Vector3) -> void: gunner.fire(ship, side, target, spot))
@@ -943,6 +977,8 @@ func _on_friend_joined(mate: Mate) -> void:
 	sounds.play("bell")
 	mate.made_noise.connect(func(title: String, where: Vector3, pitch: float) -> void: sounds.play_at(title, where, 1.0, pitch))
 	mate.ship.hammered.connect(func(where: Vector3) -> void: sounds.play_at("hammer", where))
+	mate.ship.breaches.nailed.connect(func(place: int) -> void: party.orders.nail(mate.ship, place))
+	mate.ship.breaches.sewn.connect(func() -> void: party.orders.sew(mate.ship))
 	mate.guns_loaded.connect(func() -> void: if is_on(mate.ship): sounds.play("reload"))
 	mate.bumped.connect(func() -> void: if _since_hit > 0.5: _feel_a_hit(0.4, mate.ship))
 
@@ -1379,13 +1415,13 @@ func _sail(delta: float) -> void:
 			return
 		moored_at = null
 		if not helmsman:
-			hud.explain("W lets the sails out, S rolls them up. A and D steer.\nE lets go of the wheel. Your crew holds the course.", 10.0)
+			hud.explain("W lets the sails out, S rolls them up. A and D steer.\nE lets go of the wheel, and she holds her course.", 10.0)
 		ship.anchored = false
 	elif helmsman:
 		ship.anchored = false
 
 	if not _is_manned(ship):
-		ship.anchored = true # man overboard! The crew stops the ship.
+		ship.anchored = true # man overboard! She stops and waits for you.
 		sail_input = -1.0
 	ship.wind_help = _edge_of_the_map() * (1.25 if discoveries.gift_of_wind > 0.0 else weather.push(ship))
 	if sail_input != _sail_input and sail_input != 0.0 and ship.sails != (1.0 if sail_input > 0.0 else 0.0):
@@ -1439,7 +1475,7 @@ func _gather(delta: float) -> void:
 func _keep_a_lookout(delta: float) -> void:
 	_lookout_rest -= delta
 	var from := player.ship
-	if _lookout_rest > 0.0 or not player.is_aboard() or from.moored_at or skeletons.hunter(from):
+	if _lookout_rest > 0.0 or from.mates.is_empty() or not player.is_aboard() or from.moored_at or skeletons.hunter(from):
 		return
 	var item := flotsam.spotted(from.position)
 	if not item:
@@ -1484,7 +1520,10 @@ func _on_sail_ripped(target: Ship, _where: Vector3) -> void:
 func _explain_mending() -> void:
 	if not _knows_mending and carpenter.is_needed():
 		_knows_mending = true
-		hud.explain("Press R to have your crew mend the ship. Wood patches the hull and cloth mends the sails,\nbut the cannons load at half speed while they're busy.", 12.0)
+		if ship.mates.is_empty():
+			hud.explain("She's got holes in her! Hold E next to one to nail a plank over it. Each one takes some wood.\nTorn sails slow her down. Sew them up with cloth at the foot of the mast.", 12.0)
+		else:
+			hud.explain("Press R to have %s mend the ship. That takes wood for the hull and cloth for the sails,\nand leaves one cannon with nobody behind it. You can nail planks on yourself as well." % ship.mates[ship.mender()].first_name(), 12.0)
 
 
 ## The sea gives back a treasure ship.
@@ -1556,7 +1595,20 @@ func _on_noticed(enemy: SkeletonShip) -> void:
 	hud.say("%s has seen you!" % enemy.patrol.title if enemy.patrol.has_a_name() else "Skeletons! They've spotted you.", Hud.BAD, 3.0)
 	if not _knows_cannons:
 		_knows_cannons = true
-		hud.explain("Look out over the left or right side and click to fire your cannons.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
+		if player.ship.mates.is_empty():
+			hud.explain("You're on your own, so let go of the wheel and get behind a cannon with E.\nShe holds her course while you aim. Villages are safe water.", 14.0)
+		else:
+			hud.explain("Look out over the left or right side and click. Everyone in your crew fires one cannon.\nThe ring turns gold when they can hit. Villages are safe water.", 14.0)
+
+
+## You've given the order to fire, but there's nobody to hear it.
+func _on_unmanned(vessel: Ship) -> void:
+	if not is_on(vessel) or vessel.moored_at:
+		return
+	if vessel.mates.is_empty():
+		_hint("There's nobody at the cannons. Stand behind one and press E to fire it yourself.")
+	else:
+		_hint("Everyone's busy. Press R when you want them back at the cannons.")
 
 
 func _on_skeleton_ship_sunk(enemy: SkeletonShip) -> void:
@@ -1657,6 +1709,9 @@ func _update_action(delta: float) -> void:
 			Player.Mode.WHEEL: text = _wheel_action()
 			Player.Mode.DECK: text = _deck_action()
 			Player.Mode.FOOT: text = _foot_action()
+			Player.Mode.GUN:
+				text = "Step away from the cannon" if player.at_gun_for < 5.0 else "" # it'd be in the way
+				_action = player.leave_gun
 
 	if is_instance_valid(before) and before != _spot and _held > 0.0:
 		before.held.emit(0.0) # you walked away
@@ -1667,14 +1722,17 @@ func _update_action(delta: float) -> void:
 		_held = _held + delta if pressed and before == spot else 0.0
 		spot.held.emit(minf(_held / spot.hold, 1.0))
 		player.digging = spot.shovel and _held > 0.0
+		player.nailing = spot.hammer and _held > 0.0
 		hud.offer(text, _held / spot.hold)
 		if _held >= spot.hold:
 			_held = 0.0
 			player.digging = false
+			player.nailing = false
 			spot.used.emit()
 		return
 	_held = 0.0
 	player.digging = false
+	player.nailing = false
 	hud.offer(text, anvil.progress() if text != "" and anvil.is_on else 0.0)
 	if _action.is_valid() and Input.is_action_just_pressed("use") and Engine.get_process_frames() > _page_closed + 1:
 		_action.call()
@@ -1715,6 +1773,9 @@ func _deck_action() -> String:
 		if porter.yours.prize.good.kind == Good.Kind.CARGO:
 			return "Stow the %s in the hold" % porter.yours.prize.describe()
 		return "Put the %s on the shelves" % porter.yours.prize.describe()
+	var job := "" if porter.yours else _mending_action(vessel)
+	if job != "":
+		return job
 	if feet.distance_to(vessel.model.eye - Vector3.UP * Player.EYES) < 1.7:
 		var owner_of_it := party.owner_of(vessel)
 		if party.helmsman(vessel) or owner_of_it and owner_of_it.place == Mate.Place.AWAY:
@@ -1738,7 +1799,63 @@ func _deck_action() -> String:
 	if burden:
 		_action = porter.reach_for.bind(burden)
 		return "Pick up the %s" % burden.prize.describe()
-	return ""
+	return _gun_action(vessel, feet)
+
+
+## A hole in the deck that you're looking at, or the foot of the mast when the sails are torn.
+func _mending_action(vessel: Ship) -> String:
+	if not vessel.breaches:
+		return ""
+	var spot := _nearest_spot(vessel.breaches)
+	if not spot or player.look_direction().dot((spot.global_position - player.camera.global_position).normalized()) < (0.45 if spot.hammer else 0.75):
+		return ""
+	var what := Captain.WOOD if spot.hammer else Captain.SAILCLOTH
+	if vessel == ship and captain.supplies[what] == 0:
+		_action = _hint.bind("You need %s for that. Traders sell it, and it washes up on islands." % ("wood" if spot.hammer else "sailcloth"))
+		return spot.prompt
+	_spot = spot
+	return spot.prompt
+
+
+func _gun_action(vessel: Ship, feet: Vector3) -> String:
+	var cannons := vessel.model.cannons
+	var best: Cannons.Gun = null
+	var closest := GUN_REACH
+	for gun in cannons.guns:
+		var away := Vector2(cannons.stand(gun).x - feet.x, cannons.stand(gun).z - feet.z).length()
+		if away < closest and gun not in vessel.held and player.look_direction().dot(vessel.global_basis.x * gun.side) > 0.35:
+			closest = away
+			best = gun
+	if not best:
+		return ""
+	_action = _man_gun.bind(best)
+	return "Take the cannon"
+
+
+func _man_gun(gun: Cannons.Gun) -> void:
+	player.man_gun(gun)
+	sounds.play("step_wood")
+	if not _knows_guns:
+		_knows_guns = true
+		hud.explain("Look around to aim. The ring shows where the ball will come down, so aim ahead of ships that move.\nClick to fire. It loads again as long as you stay behind it. E steps away.", 12.0)
+
+
+## You or a friend have finished nailing a plank on your ship.
+func _nail(place: int) -> void:
+	if not carpenter.nail(place):
+		_say_aboard("There's no wood left.")
+
+
+func _sew() -> void:
+	if not carpenter.sew():
+		_say_aboard("There's no sailcloth left.")
+
+
+## Tells everyone who's on your ship.
+func _say_aboard(text: String) -> void:
+	party.orders.say(text)
+	if is_on(ship):
+		hud.say(text, Hud.BAD, 3.0)
 
 
 ## The ladder you're next to on deck, if you're looking out over the side and there isn't a gangplank there.
@@ -1801,12 +1918,14 @@ func _foot_action() -> String:
 
 
 ## The closest thing you can use, favouring whatever you're looking at.
-func _nearest_spot() -> Spot:
+func _nearest_spot(on: Node = null) -> Spot:
 	var best: Spot = null
 	var best_score := INF
 	var look := player.look_direction()
 	for spot: Spot in get_tree().get_nodes_in_group("spots"):
 		var to := spot.global_position - player.global_position
+		if on and not on.is_ancestor_of(spot) or not on and spot.get_parent() is Breaches:
+			continue
 		if not spot.enabled or to.length() > spot.reach or not spot.is_visible_in_tree() or spot.shovel and porter.yours:
 			continue
 		var facing := (look * Vector3(1, 0, 1)).normalized().dot((to * Vector3(1, 0, 1)).normalized())
@@ -1984,7 +2103,8 @@ func _bearing() -> float:
 
 func _on_loot_taken(loot: Loot) -> void:
 	if loot.supply:
-		hud.say("+%s" % loot.supply.count(captain.stock(loot.supply, loot.supply_count)), Hud.GOOD)
+		var count := ceili(loot.supply_count * (1.5 if ship.has_knack(Shipmate.Knack.NETS) else 1.0))
+		hud.say("+%s" % loot.supply.count(captain.stock(loot.supply, count)), Hud.GOOD)
 	if loot.gold_max > 0:
 		var chest := Prize.chest(randi_range(loot.gold_min, loot.gold_max))
 		captain.shelve(chest.duplicate())

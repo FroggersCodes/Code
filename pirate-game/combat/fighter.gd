@@ -93,8 +93,8 @@ func update(can_dig: bool, delta: float) -> void:
 	hands.is_aiming = guard and gear.is_gun()
 	_keep_guard(delta)
 	_unhurt += delta
-	if _unhurt > HEALS_AFTER:
-		heal(HEALS * delta)
+	if _unhurt > HEALS_AFTER * (0.6 if is_nursed else 1.0):
+		heal(HEALS * (1.5 if is_nursed else 1.0) * delta)
 	_clicked -= delta
 	if not is_free or can_dig and is_holding(Outfit.Item.SHOVEL): # then clicking digs
 		_clicked = 0.0
@@ -120,7 +120,7 @@ func update(can_dig: bool, delta: float) -> void:
 
 ## Your swing has got to where it hits.
 func _land_swing() -> void:
-	if _player.is_forging:
+	if _player.is_forging or _player.nailing or _player.mode == Player.Mode.GUN:
 		return
 	var eye := _player.camera.global_position
 	var look := _player.look_direction()
@@ -287,6 +287,10 @@ func take_shot(damage: float, from: Vector3) -> void:
 ## Fire and lava. You can't block those either.
 func burn(damage: float, from: Vector3) -> void:
 	_wound(damage * powers.cool, from)
+
+
+## Somebody aboard knows their herbs, so you get better sooner.
+var is_nursed := false
 
 
 func _ward_off() -> bool:

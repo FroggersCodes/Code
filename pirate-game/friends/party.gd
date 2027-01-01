@@ -15,7 +15,7 @@ signal helped_up(by: Mate) # you were lying on the ground
 enum State { ALONE, KNOCKING, HOSTING, VISITING }
 
 ## Goes up when an older copy of the game wouldn't understand this one any more.
-const VERSION := 3
+const VERSION := 4
 const PORT := 28455
 const PORTS := 4 # how many to try, in case something else is using the first one
 const MOST := 4 # captains, counting you
@@ -259,7 +259,7 @@ func introduce(id := 0) -> void:
 	if state == State.ALONE or state == State.KNOCKING:
 		return
 	var upgrades := _captain.upgrades
-	var about := [seat, _captain.nickname, _captain.look, _ships.find(_captain.ship), _captain.paint, _captain.cloth, upgrades.hull, upgrades.sails, upgrades.guns]
+	var about := [seat, _captain.nickname, _captain.look, _ships.find(_captain.ship), _captain.paint, _captain.cloth, upgrades.hull, upgrades.sails, upgrades.guns, PackedStringArray(_captain.aboard().map(func(each: Shipmate) -> String: return each.id))]
 	if id == 0:
 		_meet.rpc.callv(about)
 	else:
@@ -267,7 +267,7 @@ func introduce(id := 0) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color, cloth: Color, hull: int, sails: int, guns: int) -> void:
+func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color, cloth: Color, hull: int, sails: int, guns: int, crew: PackedStringArray) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var mate := mate_of(id)
 	var is_new := mate == null
@@ -282,7 +282,7 @@ func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color
 		mate.trip = trip
 		mate.ship = preload("res://ship/ship.tscn").instantiate()
 		mate.ship.name = "Ship%d" % their_seat
-		mate.ship.crew = Ship.Crew.SAILORS
+		mate.ship.crew = Ship.Crew.MATES
 		mate.ship.type = _ships[clampi(vessel, 0, _ships.size() - 1)]
 		mate.ship.is_copy = true
 		mate.ship.has_shelves = true
@@ -299,6 +299,9 @@ func _meet(their_seat: int, called: String, look: int, vessel: int, paint: Color
 	mate.ship.sail_level = clampi(sails, 0, 3)
 	mate.ship.gun_level = clampi(guns, 0, 3)
 	mate.ship.refit(_ships[clampi(vessel, 0, _ships.size() - 1)], paint, cloth)
+	var crewed_by: Array[String] = []
+	crewed_by.assign(crew.slice(0, mate.ship.type.berths + 1))
+	mate.ship.mates = Shipmate.all_of(crewed_by)
 	together = true
 	if is_new:
 		joined.emit(mate)

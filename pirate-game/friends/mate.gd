@@ -10,7 +10,7 @@ signal guns_loaded # one side of their ship is ready to fire again
 signal helped # you've got them back on their feet
 
 enum Place { AWAY, WORLD, DUNGEON } # AWAY is when they're in a menu or have just sunk
-enum Doing { NOTHING, STEERING, SWIMMING, DIGGING, BLOCKING, AIMING, RELOADING, LEAPING, LYING, CLIMBING }
+enum Doing { NOTHING, STEERING, SWIMMING, DIGGING, BLOCKING, AIMING, RELOADING, LEAPING, LYING, CLIMBING, GUNNING, NAILING }
 enum Sight { HIDDEN, AFLOAT, SINKING }
 
 ## The numbers in a row about a person. DECK is 0 on foot, or 1 more than the seat of whoever owns the
@@ -18,13 +18,13 @@ enum Sight { HIDDEN, AFLOAT, SINKING }
 ## the wheel, and LACKS says which dungeon scrolls they still need.
 enum Row { PLACE, ARRIVALS, DECK, X, Y, Z, YAW, PITCH, ASIDE, AHEAD, DOING, HOLDING, HEALTH, SWINGS, SHOTS, TURN, PULL, LACKS }
 ## What comes after Ship.NEWS in a row about a ship.
-enum Extra { SIGHT, BERTH, ANCHORED, LOADING_LEFT, LOADING_RIGHT, BALLS, MENDING }
+enum Extra { SIGHT, BERTH, ANCHORED, LOADING_LEFT, LOADING_RIGHT, BALLS, MENDING, BREACHED }
 
 const G := Track.Kind.GLIDES
 const S := Track.Kind.STEPS
 const J := Track.Kind.JUMPS
 const ABOUT_PERSON: Array[Track.Kind] = [J, J, J, G, G, G, Track.Kind.TURNS, G, G, G, S, S, S, S, S, S, S, S]
-const ABOUT_SHIP: Array[Track.Kind] = [J, J, S, G, G, S, S]
+const ABOUT_SHIP: Array[Track.Kind] = [J, J, S, G, G, S, S, S]
 
 const TAG_NEAR := 40.0 # metres. Their name fades from here
 const TAG_FAR := 170.0
@@ -128,6 +128,10 @@ static func _doing_now(player: Player) -> Doing:
 		return Doing.STEERING
 	if player.mode == Player.Mode.CLIMB:
 		return Doing.CLIMBING
+	if player.mode == Player.Mode.GUN:
+		return Doing.GUNNING
+	if player.nailing:
+		return Doing.NAILING
 	if player.swimming:
 		return Doing.SWIMMING
 	if player.digging:
@@ -145,7 +149,7 @@ static func describe_ship(vessel: Ship) -> PackedFloat32Array:
 	var sight := Sight.HIDDEN if vessel.is_under_water() else Sight.SINKING if vessel.hull <= 0.0 else Sight.AFLOAT
 	var berth := _villages(vessel).find(vessel.moored_at) * Village.BERTHS + vessel.berth + 1 if vessel.moored_at else 0
 	var mending := 2 if vessel.is_mending else 1 if vessel.could_mend else 0
-	return vessel.tell() + PackedFloat32Array([sight, berth, float(vessel.anchored), vessel.loading[0], vessel.loading[1], vessel.balls, mending])
+	return vessel.tell() + PackedFloat32Array([sight, berth, float(vessel.anchored), vessel.loading[0], vessel.loading[1], vessel.balls, mending, vessel.breached])
 
 
 static func _villages(near: Node) -> Array[Node]:
@@ -229,6 +233,9 @@ func move_ship(ocean: Ocean, delta: float) -> void:
 	ship.balls = int(row[first + Extra.BALLS])
 	ship.is_mending = int(row[first + Extra.MENDING]) == 2
 	ship.could_mend = int(row[first + Extra.MENDING]) == 1
+	var broken := int(row[first + Extra.BREACHED])
+	if broken != ship.breached:
+		ship.breached = broken
 	ship.visible = sight != Sight.HIDDEN
 	if sight == Sight.SINKING:
 		ship.sink(delta)
@@ -270,6 +277,11 @@ func move(aboard: Ship, delta: float) -> void:
 	_fade_tag()
 
 
+## The cannon they're behind, or null.
+func gun() -> Cannons.Gun:
+	return on.model.cannons.nearest(on.to_local(global_position)) if on and doing == Doing.GUNNING else null
+
+
 ## The way they're looking.
 func look_direction() -> Vector3:
 	return global_basis.orthonormalized() * Vector3(0.0, sin(pitch), -cos(pitch))
@@ -307,7 +319,8 @@ func _act(delta: float) -> void:
 	var now := int(_row[Row.HOLDING]) - 1
 	_held = gear[now] if now >= 0 and now < gear.size() else null
 	var hands_full := doing in [Doing.STEERING, Doing.SWIMMING, Doing.LYING, Doing.CLIMBING] or carrying != null
-	person.holding = Outfit.Item.NONE if hands_full or not _held and doing != Doing.DIGGING else Outfit.Item.SHOVEL if doing == Doing.DIGGING else _held.item
+	var tools: Dictionary[Doing, Outfit.Item] = {Doing.DIGGING: Outfit.Item.SHOVEL, Doing.NAILING: Outfit.Item.HAMMER, Doing.GUNNING: Outfit.Item.LINSTOCK}
+	person.holding = Outfit.Item.NONE if hands_full else tools[doing] if doing in tools else _held.item if _held else Outfit.Item.NONE
 	_help.enabled = doing == Doing.LYING
 	person.watching = eye() + look_direction() * 12.0
 	person.kick = move_toward(person.kick, 0.0, delta * 4.0)
@@ -323,6 +336,12 @@ func _act(delta: float) -> void:
 		Doing.SWIMMING: person.pose = Person.Pose.SWIM
 		Doing.STEERING: person.pose = Person.Pose.STEER
 		Doing.DIGGING: person.pose = Person.Pose.DIG
+		Doing.NAILING: person.pose = Person.Pose.NAIL
+		Doing.GUNNING:
+			person.pose = Person.Pose.GUN
+			var theirs := gun()
+			if theirs:
+				on.model.cannons.point(theirs, wrapf(yaw + theirs.side * PI * 0.5, -PI, PI), pitch)
 		Doing.LEAPING: person.pose = Person.Pose.LEAP
 		Doing.CLIMBING: turned = _hold_ladder()
 		Doing.BLOCKING: person.pose = Person.Pose.BLOCK

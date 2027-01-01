@@ -35,7 +35,7 @@ func _init(shape: ShipShape, paint: ShipPaint, guns: int, has_shelves := false) 
 	_add_bulwark()
 	_add_mouldings()
 	_add_stern_rail()
-	_add_guns(guns)
+	_add_shot(guns)
 	_add_bow_sides()
 	for way: float in [1.0, -1.0]:
 		var mirror := Transform3D(Basis.from_scale(Vector3(way, 1.0, 1.0)), Vector3.ZERO)
@@ -559,24 +559,15 @@ func _anchor(model: MeshMaker, size: float) -> void:
 
 # --- On deck --------------------------------------------------------------------------
 
-func _add_guns(count: int) -> void:
-	var size := _shape.gun_size()
-	for t in _shape.guns(count):
+## Spare shot next to each cannon. Cannons draws the cannons themselves, because they move.
+func _add_shot(guns: int) -> void:
+	for t in _shape.guns(guns):
 		var deck := _shape.deck_y(t)
-		var out := _shape.half_width(t) + 0.04
-		_half.place = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * size), Vector3(out + 0.45 - 1.08 * size, deck, _shape.z(t, deck + 0.68 * size)))
-		Buildings.cannon(_half, _paint.wood.darkened(0.12))
-		# Spare shot, sponges and a rope to stop it rolling back.
-		_half_details.place = _half.place
-		_half_details.use(Surface.ROPE, Buildings.ROPE)
-		for side: float in [-1.0, 1.0]:
-			_half_details.tube(PackedVector3Array([Vector3(0.0, 0.62, -0.74), Vector3(side * 0.3, 0.42, -0.5), Vector3(side * 0.42, 0.34, 0.1), Vector3(side * 0.44, 0.45, 0.62)]), _same(0.02, 4), 5)
 		_half_details.place = Transform3D(Basis.IDENTITY, Vector3(_shape.half_width(t + 0.05) - 0.24, _shape.deck_y(t + 0.05), _shape.z(t + 0.05, deck)))
 		_half_details.use(Surface.WOOD, _paint.dark).box(Vector3(0.0, 0.05, 0.0), Vector3(0.2, 0.08, 0.62))
 		_half_details.use(Surface.IRON, Color("33363a"))
 		for i in 4:
 			_half_details.ball(Vector3(0.0, 0.13, (i - 1.5) * 0.14), Vector3.ONE * 0.125, 10)
-	_half.place = Transform3D.IDENTITY
 	_half_details.place = Transform3D.IDENTITY
 
 

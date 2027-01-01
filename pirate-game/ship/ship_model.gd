@@ -5,6 +5,7 @@ extends Node3D
 ## along -Z, which is "forward" in Godot. ShipShape works out the lines, HullMaker and
 ## RiggingMaker draw it, and this puts it together and moves the parts that move.
 
+const SQUARE := 0.2 # metres, for finding the way round on deck
 const EYE_HEIGHT := 1.7
 const RAIL_HEIGHT := ShipShape.RAIL_HEIGHT
 const PULL_UP := 0.3 # if your feet are this close to the top of the rail, you can get onto it
@@ -17,6 +18,7 @@ const CLOTH := preload("res://ship/sail.tres")
 var eye := Vector3.ZERO
 ## Where the cannonballs come out on the right-hand side. The left side is a mirror image.
 var muzzles: Array[Vector3] = []
+var cannons: Cannons
 ## Places on deck for the crew to stand.
 var crew_spots: Array[Vector3] = []
 var lantern := Vector3.ZERO
@@ -39,6 +41,7 @@ var _jib := ShaderMaterial.new() # and of the three-cornered ones, which fill si
 var _wheel: MeshInstance3D
 var _flag: Flag
 var _posts: Array[Vector3] = [] # x, z, radius of things you can't walk through
+var _map: AStarGrid2D # where you can walk, once somebody wants to know
 var _tall_posts := 0 # how many of them, from the start, you can't jump over either
 var _bars: Array[MeshInstance3D] = [] # the gates in the rail, left and right
 var _shut: Array[Transform3D] = [] # where they are when they're shut
@@ -79,6 +82,10 @@ func build(type: ShipType, hull_color: Color, cloth: Color, guns: int, style := 
 	var details := _add("Details", design.details)
 	details.visibility_range_end = 150.0
 	details.visibility_range_end_margin = 10.0
+	cannons = Cannons.new()
+	cannons.name = "Cannons"
+	add_child(cannons)
+	cannons.fit(_shape, paint.wood.darkened(0.12), guns)
 	_wheel = _add("Wheel", design.wheel)
 	_wheel.position = _wheel_spot()
 	for side: float in [-1.0, 1.0]:
@@ -212,6 +219,63 @@ func keep_on_deck(point: Vector3, radius: float, plank_side := 0.0) -> Vector3:
 	return point
 
 
+## Where to walk next to get from one spot on deck to another: round the masts and cannons, and by the stairs if one of
+## them's up on the back deck.
+func way_to(from: Vector3, to: Vector3) -> Vector3:
+	if not _map:
+		_draw_map()
+	var start := _nearest_cell(from)
+	var end := _nearest_cell(to)
+	var path := _map.get_point_path(start, end)
+	if path.size() < 2:
+		return to
+	var next := path[mini(2, path.size() - 1)]
+	return Vector3(next.x, 0.0, next.y)
+
+
+## False for corners that are closed off by barrels and the like.
+func can_reach(spot: Vector3) -> bool:
+	if not _map:
+		_draw_map()
+	var cell := _nearest_cell(spot)
+	return Vector2(cell.x * SQUARE - spot.x, cell.y * SQUARE - spot.z).length() < 0.5 and not _map.get_id_path(_nearest_cell(gangway), cell).is_empty()
+
+
+## Squares of deck, and which of them you can stand on.
+func _draw_map() -> void:
+	_map = AStarGrid2D.new()
+	var edge := _shape.z(ShipShape.STERN_DECK, 0.0)
+	var wide := ceili(_type.beam * 0.5 / SQUARE)
+	var back := ceili(_shape.z(0.0, 0.0) / SQUARE)
+	var front := floori(_shape.z(1.0, 0.0) / SQUARE)
+	_map.region = Rect2i(-wide, front, wide * 2 + 1, back - front + 1)
+	_map.cell_size = Vector2.ONE * SQUARE
+	_map.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_map.update()
+	var stairs := _shape.stairs()
+	for x in range(-wide, wide + 1):
+		for z in range(front, back + 1):
+			var spot := Vector3(x, 0.0, z) * SQUARE
+			var kept := keep_on_deck(spot, 0.22)
+			var on_edge := absf(spot.z - edge) < SQUARE and (spot.x < stairs.position.x or spot.x > stairs.end.x)
+			_map.set_point_solid(Vector2i(x, z), on_edge or Vector2(kept.x - spot.x, kept.z - spot.z).length() > 0.03)
+
+
+func _nearest_cell(spot: Vector3) -> Vector2i:
+	var middle := Vector2i(roundi(spot.x / SQUARE), roundi(spot.z / SQUARE))
+	var best := middle.clamp(_map.region.position, _map.region.end - Vector2i.ONE)
+	var closest := INF
+	var is_up := spot.z > _shape.z(ShipShape.STERN_DECK, 0.0)
+	for x in range(-5, 6):
+		for z in range(-5, 6):
+			var cell := middle + Vector2i(x, z)
+			var away := Vector2(cell.x * SQUARE - spot.x, cell.y * SQUARE - spot.z).length_squared()
+			if away < closest and _map.is_in_boundsv(cell) and not _map.is_point_solid(cell) and (cell.y * SQUARE > _shape.z(ShipShape.STERN_DECK, 0.0)) == is_up:
+				closest = away
+				best = cell
+	return best
+
+
 ## The same, but only for things like masts that you can't jump over either.
 func keep_off_posts(point: Vector3, radius: float, count := _tall_posts) -> Vector3:
 	for i in count:
@@ -303,6 +367,22 @@ func at_the_rail(point: Vector3) -> Vector3:
 	return Vector3(spot.x, floor_at(spot), spot.z)
 
 
+## True if there's nothing within `room` metres of a spot on deck that you'd have to walk round.
+func is_clear(point: Vector3, room: float) -> bool:
+	var flat := Vector2(point.x, point.z)
+	for post in _posts:
+		if flat.distance_to(Vector2(post.x, post.y)) < post.z + room:
+			return false
+	if flat.distance_to(Vector2(hatch.x, hatch.z)) < _type.beam * 0.2 + room or flat.distance_to(Vector2(eye.x, eye.z)) < 0.5 + room:
+		return false
+	for side: float in [-1.0, 1.0]: # the way aboard
+		if flat.distance_to(Vector2(gangway.x * side, gangway.z)) < 0.9 + room:
+			return false
+	if absf(point.z - _shape.z(ShipShape.STERN_DECK, 0.0)) < 0.3 + room: # the edge of the back deck
+		return false
+	return not _shape.stairs().grow(room).has_point(flat) and not _shape.rack().grow(room).has_point(flat)
+
+
 ## True if a point is over the deck rather than over the sea.
 func is_over_deck(point: Vector3) -> bool:
 	var t := _along(point.z)
@@ -325,6 +405,7 @@ func _stairs() -> Rect2:
 
 func _lay_out(guns: int) -> void:
 	_posts.clear()
+	_map = null
 	muzzles.clear()
 	crew_spots.clear()
 	# The wheel is right of centre so the mast doesn't hide what you're steering at.
@@ -349,8 +430,11 @@ func _lay_out(guns: int) -> void:
 	if _type.masts > 1:
 		_posts.append(Vector3(0.0, _shape.capstan().z, 0.5))
 	_posts.append(Vector3(_wheel_spot().x, _wheel_spot().z - 0.1, 0.35))
-	for spot: Vector2 in [Vector2(0.2, 0.7), Vector2(-0.22, 0.5), Vector2(0.24, 0.4), Vector2(0.1, 0.9)]:
+	for spot: Vector2 in [Vector2(0.2, 0.7), Vector2(-0.22, 0.5), Vector2(0.24, 0.4), Vector2(0.1, 0.9), Vector2(-0.2, 0.74), Vector2(0.13, 0.56), Vector2(-0.08, 0.82)]:
 		var stand := keep_on_deck(Vector3(_type.beam * spot.x, 0.0, _shape.z(spot.y, _type.deck_height)), 0.3)
+		while not can_reach(stand) and spot.y > 0.4:
+			spot.y -= 0.03
+			stand = keep_on_deck(Vector3(_type.beam * spot.x, 0.0, _shape.z(spot.y, _type.deck_height)), 0.3)
 		crew_spots.append(Vector3(stand.x, floor_at(stand), stand.z))
 
 

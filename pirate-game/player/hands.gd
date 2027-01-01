@@ -24,6 +24,7 @@ const FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.STORM_GUN: preload("res://people/hands/blunderbuss.res"), Item.TIDECUTTER: preload("res://people/hands/sword.res"),
 	Item.HARPOON_GUN: preload("res://people/hands/blunderbuss.res"),
 	Item.PIKE: preload("res://people/hands/shovel.res"), Item.TRIDENT: preload("res://people/hands/shovel.res"),
+	Item.HAMMER: preload("res://people/hands/axe.res"), Item.LINSTOCK: preload("res://people/hands/torch.res"),
 }
 const LEFT_FISTS: Dictionary[Item, ArrayMesh] = {
 	Item.SHOVEL: preload("res://people/hands/left_pole.res"), Item.BLUNDERBUSS: preload("res://people/hands/left_barrel.res"),
@@ -45,11 +46,15 @@ const MOST_BENT := deg_to_rad(52.0) # how far a wrist can go
 const MOST_BENT_AIMING := deg_to_rad(88.0)
 const STRIKE := 0.4 # how far through a swing it hits
 const RECOVERED := 0.62 # how far through a swing you can start the next one
+const NAILING := 0.5 # seconds for each blow
+const TOUCH := 0.55 # seconds it takes to reach out and light a cannon
 
 var holding := Item.NONE
 var is_blocking := false
 var is_aiming := false
 var is_digging := false
+var is_nailing := false
+var is_gunning := false # you're behind a cannon
 var is_swimming := false
 ## How many swings you've made and shots you've fired, so friends can see them.
 var swings := 0
@@ -205,6 +210,15 @@ func fire(seconds_to_reload: float) -> void:
 	reloading = seconds_to_reload
 
 
+## Reaches out to light a cannon.
+func touch_off() -> void:
+	if _shown == Item.LINSTOCK:
+		var down := _grip(Vector3(0.14, -0.3, -0.56), Vector3(-0.2, 0.02, -1.0), Vector3(-0.3, -1.0, 0.0))
+		_swing = [[0.0, _steady, 1.0, _elbow], [0.12, down, 0.5, ELBOWS[1]], [0.3, down, 1.0, ELBOWS[1]], [1.0, _rest(), -1.6, ELBOWS[1]]]
+		_swing_time = 0.0
+		_swing_seconds = TOUCH
+
+
 ## Puts something big in your arms. Pass null when you've put it down.
 func carry(good: Good) -> void:
 	_load = good
@@ -252,6 +266,10 @@ func update(look: Vector2, stride: float, speed: float, show_them: bool, delta: 
 	var wanted := holding if show_them and not _load and not _ladder else Item.NONE
 	if is_digging and show_them:
 		wanted = Item.SHOVEL
+	elif is_nailing and show_them:
+		wanted = Item.HAMMER
+	elif is_gunning and show_them:
+		wanted = Item.LINSTOCK
 	if wanted != _shown:
 		_swing = []
 		_raised = move_toward(_raised, 0.0, delta * 6.5)
@@ -368,6 +386,9 @@ func _carry_on(look: Vector2, stride: float, speed: float, delta: float) -> void
 ## Works out the pose, not counting the swaying.
 func _move(delta: float) -> void:
 	_dirt.visible = false
+	if is_nailing and _shown == Item.HAMMER and can_swing():
+		swing(NAILING, 2)
+		swings -= 1 # nobody needs to see this one
 	if _swing:
 		var before := _swing_time
 		_swing_time += delta / _swing_seconds
@@ -439,7 +460,8 @@ func _rest() -> Transform3D:
 		Item.PISTOL, Item.TWIN_PISTOL: return _grip(Vector3(0.19, -0.21, -0.48), Vector3(0.05, 1.0, 0.02), Vector3(-0.07, 0.04, -1.0))
 		Item.PIKE, Item.TRIDENT: return _grip(Vector3(0.25, -0.33, -0.3), Vector3(-0.13, 0.11, -1.0), Vector3.UP)
 		Item.BLUNDERBUSS, Item.MUSKET, Item.HELLMOUTH, Item.STORM_GUN, Item.HARPOON_GUN: return _grip(Vector3(0.18, -0.23, -0.34), Vector3(0.05, 1.0, 0.0), Vector3(-0.13, 0.03, -1.0))
-		Item.AXE, Item.FORGE_HAMMER: return _grip(Vector3(0.28, -0.29, -0.52), Vector3(-0.2, 0.88, -0.44), Vector3(-0.35, -0.4, -0.85))
+		Item.LINSTOCK: return _grip(Vector3(0.3, -0.3, -0.5), Vector3(-0.22, 0.62, -0.72), Vector3(-0.4, -0.3, -0.9))
+		Item.AXE, Item.FORGE_HAMMER, Item.HAMMER: return _grip(Vector3(0.28, -0.29, -0.52), Vector3(-0.2, 0.88, -0.44), Vector3(-0.35, -0.4, -0.85))
 	return _grip(Vector3(0.28, -0.27, -0.54), Vector3(-0.26, 0.85, -0.46), Vector3(-0.35, -0.45, -0.85))
 
 

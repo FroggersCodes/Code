@@ -1,7 +1,8 @@
 class_name Carpenter
 extends Node
-## Your crew mending the ship. Press R and they patch the hull with wood and the sails with
-## cloth, until there's nothing left to mend or nothing left to mend it with.
+## Mending your ship. The hull gets a hole in it for every PLANK it loses, and you can nail those shut and sew up the
+## sails yourself. With a crew, press R and one of them does it, until there's nothing left to mend or nothing left to
+## mend it with.
 
 signal began
 signal finished(report: String)
@@ -9,6 +10,7 @@ signal finished(report: String)
 const PLANK := 12.0 # hull for each piece of wood
 const PLANK_SECONDS := 3.0
 const PATCH_SECONDS := 4.0 # to close one hole in the sails
+const HANDY := 1.7 # how much faster it goes with somebody who knows how
 const CRUMB := 0.001 # adding up small steps never comes out exact, so ignore anything smaller
 
 var is_busy := false
@@ -36,6 +38,11 @@ func ask() -> void:
 
 
 func update(delta: float) -> void:
+	_break_planks()
+	if is_busy and _ship.mates.is_empty():
+		stop()
+	if _ship.has_knack(Shipmate.Knack.TOOLS):
+		delta *= HANDY
 	_ship.is_mending = is_busy
 	_ship.could_mend = is_needed() and can_mend()
 	if not is_busy:
@@ -53,6 +60,42 @@ func stop() -> void:
 	is_busy = false
 	_ship.is_mending = false
 	_ship.put_to_work(false)
+
+
+## Keeps the number of holes in the deck right. New ones turn up anywhere.
+func _break_planks() -> void:
+	if _ship.hull <= 0.0:
+		return
+	var wanted := mini(ceili((_ship.max_hull() - _ship.hull) / PLANK - 0.05), Breaches.PLACES)
+	var broken := _ship.breached
+	while Breaches.count(broken) < wanted:
+		broken |= 1 << randi() % Breaches.PLACES
+	for i in Breaches.PLACES:
+		if Breaches.count(broken) > wanted:
+			broken &= ~(1 << i)
+	if broken != _ship.breached:
+		_ship.breached = broken
+
+
+## Somebody has nailed a plank over one of the holes. Returns false if there's no wood.
+func nail(place: int) -> bool:
+	if place < 0 or place >= Breaches.PLACES or _ship.breached & 1 << place == 0:
+		return true # somebody else was quicker
+	if _captain.use(Captain.WOOD) == 0:
+		return false
+	_ship.breached &= ~(1 << place)
+	_ship.hull = minf(_ship.hull + PLANK, _ship.max_hull())
+	return true
+
+
+## Somebody has sewn up a hole in the sails.
+func sew() -> bool:
+	if _ship.torn <= 0.0:
+		return true
+	if _captain.use(Captain.SAILCLOTH) == 0:
+		return false
+	_ship.torn = maxf(_ship.torn - 1.0, 0.0)
+	return true
 
 
 ## True if something's broken and you have what it takes to mend it.

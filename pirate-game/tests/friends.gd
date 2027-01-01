@@ -335,8 +335,36 @@ func sailing() -> void:
 	_check(ship.loading[1] > 2.0 and await sam.ask("main.player.ship.loading[1] > 2.0"), "you both see them loading")
 	_check(await sam.ask("test.heard.has(\"cannon\")") and heard.has("cannon"), "you both hear them")
 
+	# They take one of your cannons, and then a hammer.
+	await sam.run("main.player.man_gun(main.player.ship.model.cannons.find(1.0, 0))\nmain.player.yaw = -80.0\nmain.player.pitch = 5.0")
+	await _pause(0.8)
+	balls = main.captain.supplies[Captain.CANNONBALLS]
+	var gun := ship.model.cannons.find(1.0, 0)
+	_check(mate.doing == Mate.Doing.GUNNING and mate.gun() == gun and gun in ship.held, "they're behind a cannon")
+	_check(absf(gun.aim.x - deg_to_rad(10.0)) < 0.03 and absf(gun.aim.y - deg_to_rad(5.0)) < 0.03, "you see where they point it (%s)" % gun.aim)
+	await sam.run("await test._tap(\"fire\")")
+	await _pause(0.5)
+	_check(main.captain.supplies[Captain.CANNONBALLS] == balls - 1 and await sam.ask("main.player.gun.loading > 0.0"), "they fire it with your cannonball")
+	await sam.run("main.player.leave_gun()")
 	ship.hurt(30.0)
 	await _pause(0.4)
+	_check(Breaches.count(ship.breached) == 3 and await sam.ask("main.player.ship.breached") == ship.breached, "you both see the same holes")
+	var hull := ship.hull
+	await sam.run("""
+		var ship: Ship = main.player.ship
+		var place := 0
+		while ship.breached & 1 << place == 0:
+			place += 1
+		main.player.board(ship.model.keep_on_deck(ship.breaches.place_of(place) + Vector3(-signf(ship.breaches.place_of(place).x) * 0.9, 0.0, 0.0), 0.3), ship)
+		await test._pause(0.2)
+		test._look_down_at(ship.to_global(ship.breaches.place_of(place)))
+		await test._pause(0.2)
+		test._hold("use", true)""".dedent().strip_edges())
+	await _pause(1.2)
+	_check(mate.doing == Mate.Doing.NAILING and mate.person.pose == Person.Pose.NAIL, "you see them hammering")
+	await _pause(1.6)
+	await sam.run("test._hold(\"use\", false)")
+	_check(is_equal_approx(ship.hull, hull + Carpenter.PLANK) and Breaches.count(ship.breached) == 2, "and that mends her")
 	_check(await sam.ask("main.hud.get_node(\"%Mend\").visible"), "they see that she's broken")
 	await sam.run("await test._tap(\"repair\")")
 	await _pause(0.6)

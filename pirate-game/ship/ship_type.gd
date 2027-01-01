@@ -18,6 +18,8 @@ extends Resource
 @export var max_hull := 100.0
 ## Cannons on each side.
 @export var guns := 3
+## How many of your crew can sleep on board.
+@export var berths := 4
 ## How many things fit in the hold.
 @export var hold := 12
 
