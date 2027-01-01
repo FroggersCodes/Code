@@ -37,6 +37,7 @@ var _calm := 0.0
 var _knocks := 0
 var _next_knock := 0.0
 var _goal := Vector3.INF # where the next captain is lying
+var _since_found := INF # seconds
 var _wreck: SunkenWreck # or the ship they went down with, once she's up
 var _next_chatter := 2.0
 var _chattering := 0.0
@@ -205,15 +206,34 @@ func _show_the_way(is_aboard: bool, delta: float) -> void:
 	if not is_looking or not is_aboard or to == Vector3.INF or _ship.moored_at or _player.frozen:
 		return
 	var away := World.flat_distance(_ship.position, to)
-	if away < HERE and not is_instance_valid(_wreck):
+	_since_found += delta
+	if away < HERE and not is_instance_valid(_wreck) and _since_found > 1.5: # it can take a moment when you're with friends
+		_since_found = 0.0
+		for wreck in _drowned.wrecks: # there's one here already
+			if World.flat_distance(wreck.position, to) < DrownedShips.ROOM * 2.0 and wreck.seconds_left() > 0.0 and wreck.piece.enabled:
+				_wreck = wreck
+				return
 		_hud.say("Tull: \"Here! Stop, please! They're right underneath us!\"", Hud.GOLD, 5.0)
-		found.emit(to)
+		_goal = _to_one_side(to)
+		found.emit(_goal)
 		return
 	_next_chatter -= delta
 	if _next_chatter <= 0.0 and him:
 		_next_chatter = TEETH + chatter_every(away)
 		_chattering = TEETH
 		_sounds.play_at("rattle", him.global_position + Vector3.UP * 1.6, 1.3, lerpf(1.2, 0.9, clampf(away / MOST, 0.0, 1.0)))
+
+
+## She shouldn't come up right in front of you.
+func _to_one_side(spot: Vector3) -> Vector3:
+	var ahead := _ship.forward()
+	var right := ahead.cross(Vector3.UP)
+	var side := signf((spot - _ship.position).dot(right) + 0.01)
+	for way: float in [side, -side]:
+		var better := (_ship.position + ahead * 54.0 + right * 30.0 * way) * Vector3(1, 0, 1)
+		if _drowned.has_room(better):
+			return better
+	return spot
 
 
 ## Seconds of quiet between one chatter of his teeth and the next.

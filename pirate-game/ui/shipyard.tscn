@@ -31,6 +31,7 @@ grow_vertical = 2
 
 [node name="Rows" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
+theme_override_constants/separation = 7
 
 [node name="Top" type="HBoxContainer" parent="Panel/Rows"]
 layout_mode = 2
@@ -63,9 +64,9 @@ autowrap_mode = 2
 
 [node name="Stats" type="GridContainer" parent="Panel/Rows"]
 layout_mode = 2
-theme_override_constants/h_separation = 16
+theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 1
-columns = 2
+columns = 4
 
 [node name="SpeedLabel" type="Label" parent="Panel/Rows/Stats"]
 layout_mode = 2
@@ -166,7 +167,7 @@ show_percentage = false
 [node name="Upgrades" type="VBoxContainer" parent="Panel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 3
 
 [node name="PaintLabel" type="Label" parent="Panel/Rows"]
 layout_mode = 2
@@ -185,6 +186,6 @@ layout_mode = 2
 
 [node name="Leave" type="Button" parent="Panel/Rows"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 text = "Leave"

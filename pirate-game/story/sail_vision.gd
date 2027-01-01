@@ -98,6 +98,10 @@ func turn_to(title: String) -> bool:
 	return true
 
 
+func next_line() -> void:
+	_play.next_line()
+
+
 func update(camera: Camera3D, delta: float) -> void:
 	super(camera, delta)
 	_lamp.light_energy = 1.6 + 0.12 * sin(time * 9.0) + 0.08 * sin(time * 23.0)

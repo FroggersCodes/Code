@@ -40,6 +40,11 @@ func turn_to(_title: String) -> bool:
 	return false
 
 
+## Whoever's telling it has started another line.
+func next_line() -> void:
+	pass
+
+
 func begin(_player: Player) -> void:
 	pass
 

@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal ended
 
+const MARGIN := 70.0 # on either side of the words
 const LETTER := 0.021 # seconds
 const READ := 0.042 # and this much longer for each letter before it moves on by itself
 const PAUSE := 1.5
@@ -94,8 +95,8 @@ func _ready() -> void:
 	_words.anchor_bottom = _words.anchor_top
 	_words.offset_top = -102.0
 	_words.offset_bottom = -14.0
-	_words.offset_left = 130.0
-	_words.offset_right = -130.0
+	_words.offset_left = MARGIN
+	_words.offset_right = -MARGIN
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
 	_help.offset_top = -40.0
@@ -290,7 +291,9 @@ func _go_on() -> void:
 		_cast[who].gesture(does)
 	if line.does.is_empty():
 		_cast[who].gesture("")
-	if not _vision:
+	if _vision:
+		_vision.next_line()
+	else:
 		_choose_shot(who, line)
 
 
@@ -458,7 +461,12 @@ func _choose_shot(who: String, line: Tale.Line) -> void:
 	# If there's a wall in the way, something else will do.
 	var best := wanted
 	var most := 0.0
-	for shot: Shot in [wanted, Shot.CLOSE if who != YOU else Shot.LISTEN, Shot.OVER, Shot.TWO]:
+	var others: Array[Shot] = [Shot.CLOSE if who != YOU else Shot.LISTEN, Shot.OVER, Shot.TWO]
+	if "bows" in line.does: # a hat in the face is a bit much
+		wanted = Shot.TWO if wanted == Shot.CLOSE else wanted
+		best = wanted
+		others = [Shot.OVER, Shot.LOW, Shot.TWO]
+	for shot: Shot in [wanted] + others:
 		if who == YOU and shot in [Shot.OVER]:
 			continue
 		var room := _room_for(shot, who)

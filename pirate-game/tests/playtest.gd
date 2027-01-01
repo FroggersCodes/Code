@@ -1644,8 +1644,8 @@ func words() -> void:
 			for line in Tale.scene(title):
 				var rows := 0
 				for part in line.text.split("\n"):
-					rows += ceili(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x / 1000.0)
-				_check(rows <= 3, "this fits on the screen: %s" % line.text)
+					rows += ceili(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x / (1280.0 - Cutscene.MARGIN * 2.0 - 10.0))
+				_check(rows <= 2, "this fits on the screen: %s" % line.text)
 				_check(line.sees in ["", "back", "black"] + Vision.ALL, "there's something to see for \"%s\"" % line.sees)
 				_check(not line.text.contains("("), "that's something people can do: %s" % line.text)
 
@@ -1741,7 +1741,7 @@ func opening(number: int) -> void:
 	ship.place(enemy.position + Vector3(70.0, 0.0, 0.0), 0.0)
 	player.board(ship.model.eye, ship)
 	await _wait(60)
-	_check(start.is_harmless() and enemy.mood == SkeletonShip.Mood.PATROL, "skeletons don't bother with you")
+	_check(start.is_harmless() and enemy.prey != ship and enemy.is_afloat(), "skeletons don't bother with you")
 	ship.place(town.berth(ship.type, 0) + Vector3(0.0, 0.0, 0.0), 0.0)
 	var spot := island.to_global(scroll.spot)
 	main.player.go_ashore(spot + (island.position - spot).normalized() * Vector3(6, 0, 6) + Vector3.UP * 8.0, 0.0)
@@ -1888,7 +1888,8 @@ func doorman() -> void:
 		_check(Doorman.chatter_every(500.0) > Doorman.chatter_every(200.0) + 1.0 and Doorman.chatter_every(70.0) < 0.2, "his teeth are worse when you're close")
 		ship.place(goal + Vector3(50.0, 0.0, 0.0), 0.0)
 		ship.anchored = true
-		_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(each: SunkenWreck) -> bool: return World.flat_distance(each.position, goal) < 1.0), 2.0), "when you're there, she comes up")
+		_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(each: SunkenWreck) -> bool: return World.flat_distance(each.position, ship.position) < 75.0), 2.0), "when you're there, she comes up")
+		_check(World.flat_distance(main.drowned.wrecks[-1].position, ship.position) > 45.0 and absf(ship.to_local(main.drowned.wrecks[-1].position).x) > 20.0, "but not right in front of you")
 		var wreck: SunkenWreck = main.drowned.wrecks[-1]
 		_check(await _until(wreck.is_up, 12.0) and wreck.piece.enabled, "with a captain who's still holding on to it")
 		wreck.piece.used.emit()
@@ -2955,7 +2956,9 @@ func _walk_to_wheel() -> bool:
 	var stairs: Rect2 = model._stairs()
 	var foot := Vector3(stairs.get_center().x, 0.0, stairs.position.y - 0.7)
 	var top := Vector3(stairs.get_center().x, 0.0, stairs.end.y + 0.8)
-	for stop: Vector3 in [foot, top, model.eye + Vector3(-0.2, 0.0, 0.4)]:
+	if not await _walk_on_deck(foot, 0.6): # round the masts and the cannons
+		return false
+	for stop: Vector3 in [top, model.eye + Vector3(-0.2, 0.0, 0.4)]:
 		if not await _walk_to_moving(func() -> Vector3: return main.player.ship.to_global(stop), 20.0, 0.6):
 			return false
 	return true

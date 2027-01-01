@@ -289,7 +289,7 @@ YOU: (shakes head)
 (shrugs) Well. I can't remember last Tuesday.
 (points) See that sloop? She belonged to your captain. Jo Bell paid for this berth a year ahead, / and then nobody ever saw her again.
 They were going to chop her up for firewood. I said she was yours. / (laughs) You're welcome.
-(hands on hips) She's got {holes} holes in her, and she hasn't got a crew. So you'll have to do everything yourself. / I'll tell you how.
+(hands on hips) She's got {holes} holes in her, and she hasn't got a crew. / So you'll have to do everything yourself. I'll tell you how.
 (holds out hand) And this was buttoned up inside your coat. It's your captain's log. / I only read the first bit. And the last bit.
 
 [mags.patch]
@@ -313,7 +313,7 @@ So you can patch her up, and you can shoot. / (sighs) Now you need money. Everyt
 (looks away) ...Nobody's listening, are they?
 (holds out hand) I caught this last spring. It was inside a fish. / It's a treasure map, and it's a real one.
 (points) It's for {island}. Follow your compass, find the X, and dig.
-(leans in) Now listen. When you start digging, somebody's going to climb out and ask you to stop. / They'll be very thin.
+(leans in) Now listen. When you start digging, somebody's going to climb out / and ask you to stop. They'll be very thin.
 (crosses arms) They're slow. Wait for them to swing, and then hit them. / Don't feel bad. They're dead already.
 Get the chest back to your ship, put it on the shelves, and sell it to a trader.
 The skeleton ships won't bother you. One person, in that? / (shrugs) You're not worth the cannonball.
@@ -347,17 +347,17 @@ Go and ask. I'll put my things on board.
 MAGS: (spreads arms) Well, that's us, then. Three of us.
 MATE: (points down) There's only two bunks down there.
 MAGS: (shrugs) Somebody can sleep in the daytime. But that's it. She's full.
-MATE: (holds up hand) If you want a proper crew, captain, you want a brig. Four bunks, and twice the cannons. / Any shipwright'll build you one for {price} gold.
+MATE: (holds up hand) If you want a proper crew, captain, you want a brig. Four bunks, / and more cannons to go with them. Any shipwright'll build you one for {price} gold.
 MAGS: And there's somebody in every village who'd jump at it.
 MAGS: (looks away) ...You'd need a brig for her, as well.
 MATE: (frowns) Don't. Not on the water, Mags.
 MAGS: (whispers) The Everburning.
 YOU: (thinks)
 > the midnight sea
-MAGS: My mother saw her, once. She was out by Mount Cinder, at midnight, with the lamps out. / She said the sea went orange from underneath.
+MAGS: My mother saw her, once. She was out by Mount Cinder, at midnight, / with the lamps out. She said the sea went orange from underneath.
 > the burning ship
 MAGS: And up she came. A whole ship, on fire from end to end, / and she'd been under the water all day long.
-MATE: They say she caught light on the day she was built, and nobody's ever been able to put her out. / Not even the sea.
+MATE: They say she caught light on the day she was built, / and nobody's ever been able to put her out. Not even the sea.
 MAGS: She goes round and round that mountain till it gets light. / As if she was guarding something.
 > the iron door
 MATE: There's a door up there. Iron. Halfway up the mountain. / I know somebody who knocked on it.
@@ -669,7 +669,7 @@ It fits. For a moment, they both hum the same note.
 (shakes head) Can't stop, these nets won't mend themsel... (surprised) Hang on. That coat.
 (leans in) That's a Kittiwake coat. You're the new deckhand. / The one who couldn't tie a knot!
 I was her bosun, eleven years. (looks down) Then the sea took my leg, / and Jo Bell left me on this beach. "For my own good."
-(holds up hand) See the five holes in your railing? / I cut those, and five just like them in the Kittiwake. / She'd never say what for.
+(holds up hand) See the five holes in your railing? I cut those, / and five just like them in the Kittiwake. She'd never say what for.
 (whispers) She buried a box on Broken Keel before she sailed. / Made me swear I'd never dig it up.
 (holds out hand) I never swore you wouldn't. Here. She drew the map herself.
 YOU: (nods)

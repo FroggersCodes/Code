@@ -17,7 +17,9 @@ var part := "":
 	set(value):
 		part = value
 		time = 0.0
+		_lines.clear()
 var time := 0.0
+var _lines: Array[float] = [] # when he started each line, so that the puppets can keep up with him
 
 
 func _process(delta: float) -> void:
@@ -39,21 +41,30 @@ func _from(start: float, end: float) -> float:
 	return smoothstep(start, end, time)
 
 
+## The same, counting from when he started the second line.
+func _then(start: float, end: float) -> float:
+	return smoothstep(start, end, time - _lines[1]) if _lines.size() > 1 else 0.0
+
+
+func next_line() -> void:
+	_lines.append(time)
+
+
 # --- What happens ---------------------------------------------------------------------
 
 func _courting() -> void:
 	var on := _from(0.0, 1.6)
 	_waves(FLOOR - 20.0, 0.55, 0.0)
 	_pier(lerpf(-420.0, 0.0, on))
-	var offer := _from(1.8, 3.0) - 0.35 * _from(7.0, 8.0)
+	var offer := _from(1.8, 3.0) - 0.35 * _then(0.2, 1.0)
 	_king(Vector2(lerpf(-160.0, 330.0, on), FLOOR - 78.0), 1.0, lerpf(0.9, 0.05, offer) + 0.05 * sin(time * 2.0), true)
 	_sea(Vector2(lerpf(1380.0, 800.0, _from(0.6, 2.6)), FLOOR + 30.0 + 8.0 * sin(time * 1.3)), 1.1, 0.5 + 0.12 * sin(time * 1.7))
-	var whale := _from(6.5, 11.0)
+	var whale := _then(1.3, 4.6)
 	if whale > 0.0:
 		_whale(Vector2(lerpf(1300.0, 560.0, whale), 330.0 + 40.0 * whale - 110.0 * sin(whale * PI)), lerpf(-0.5, 0.35, whale))
 	for i in 5: # pearls, one every morning
-		var t := fmod(time * 0.35 + i * 0.2, 1.0)
-		if time > 3.0 and whale < 0.05:
+		var t := clampf((time - _lines[1] - i * 0.35) * 0.9, 0.0, 1.0) if _lines.size() > 1 else 0.0
+		if t > 0.0 and t < 1.0:
 			var spot := Vector2(lerpf(690.0, 440.0, t), 360.0 - 190.0 * sin(t * PI))
 			draw_circle(spot, 9.0, CARD)
 			draw_circle(spot, 5.5, LIGHT)
@@ -61,9 +72,9 @@ func _courting() -> void:
 
 
 func _wedding() -> void:
-	var sink := _from(4.5, 13.0)
+	var sink := _then(1.2, 7.5)
 	_city(Vector2(600.0, FLOOR - 10.0 + 560.0 * sink), 1.0)
-	var down := 330.0 * _from(6.0, 13.0)
+	var down := 330.0 * _then(2.0, 7.5)
 	var together := _from(0.3, 2.6)
 	_king(Vector2(lerpf(180.0, 420.0, together), FLOOR - 30.0 + down), 0.95, 0.15 + 0.04 * sin(time * 2.0), false)
 	_sea(Vector2(lerpf(1180.0, 690.0, together), FLOOR + 10.0 + down * 0.6), 1.15, 0.15 + 0.06 * sin(time * 1.6))
@@ -74,15 +85,15 @@ func _wedding() -> void:
 
 func _locked_door() -> void:
 	_under_the_sea()
-	_door(Vector2(560.0, FLOOR + 10.0), 1.0, _from(3.6, 4.6))
+	_door(Vector2(560.0, FLOOR + 10.0), 1.0, _then(0.2, 1.1))
 	var walk := _from(0.4, 3.0)
-	_king(Vector2(lerpf(1240.0, 850.0, walk), FLOOR), 0.95, 0.5 - 0.5 * _from(3.0, 3.8), false, -1.0)
-	var broken := _from(7.0, 8.2)
-	var high := _from(4.6, 6.4)
+	_king(Vector2(lerpf(1240.0, 850.0, walk), FLOOR), 0.95, 0.5 - 0.5 * _then(0.0, 0.5), false, -1.0)
+	var broken := _then(2.5, 3.4)
+	var high := _then(0.9, 2.1)
 	if high > 0.0: # the key, and then three of them
 		for i in 3:
-			var away := Vector2([-330.0, 0.0, 330.0][i], [-20.0, -70.0, -20.0][i]) * broken
-			_key(Vector2(560.0, lerpf(420.0, 200.0, high)) + away, 1.25, [-0.5, 0.15, 0.6][i] * broken, i)
+			var away := Vector2([-330.0, 0.0, 330.0][i], [-20.0, -45.0, -20.0][i]) * broken
+			_key(Vector2(560.0, lerpf(420.0, 240.0, high)) + away, 1.25, [-0.5, 0.15, 0.6][i] * broken, i)
 	_bubbles(0.6, 6)
 
 
@@ -90,14 +101,14 @@ func _doorman() -> void:
 	_under_the_sea()
 	_door(Vector2(780.0, FLOOR + 10.0), 1.0, 1.0)
 	var on := _from(0.3, 2.2)
-	var beat := fmod(time, 2.6)
+	var beat := fmod(time - _lines[1], 2.6) if _lines.size() > 1 else 2.0
 	var knock := 0.0
-	if time > 3.2 and beat < 1.2:
+	if beat < 1.2:
 		knock = absf(sin(beat * PI / 0.4))
 		for i in 3:
 			var away := 16.0 + i * 15.0
 			draw_arc(Vector2(632.0, FLOOR - 196.0), away, PI * 0.72, PI * 1.28, 9, Color(CARD, knock * (0.9 - i * 0.25)), 5.0)
-	_servant(Vector2(lerpf(-140.0, 540.0, on), FLOOR), 1.0, lerpf(0.9, 0.12, _from(2.4, 3.2)) + 0.32 * knock)
+	_servant(Vector2(lerpf(-140.0, 540.0, on), FLOOR), 1.0, lerpf(0.9, 0.12, _then(-0.2, 0.3)) + 0.32 * knock)
 	_cat(Vector2(lerpf(-330.0, 320.0, _from(0.9, 3.0)), FLOOR + 4.0), 0.9)
 	_bubbles(0.5, 5)
 
@@ -106,8 +117,8 @@ func _captains() -> void:
 	draw_rect(Rect2(0, 0, SIZE.x, SIZE.y), Color(GLASS, 0.30))
 	_waves(110.0 - 40.0 * _from(0.0, 3.0), 0.35, 0.0)
 	for i in 3:
-		var fall := _from(0.4 + i * 1.5, 9.0 + i * 1.5)
-		var spot := Vector2([240.0, 560.0, 880.0][i] + 26.0 * sin(time * 0.9 + i * 2.0), lerpf(-240.0, [470.0, 560.0, 440.0][i], fall))
+		var fall := _from(-2.0 + i * 0.6, 4.0 + i * 0.8)
+		var spot := Vector2([240.0, 560.0, 880.0][i] + 26.0 * sin(time * 0.9 + i * 2.0), lerpf(-130.0, [470.0, 560.0, 440.0][i], fall))
 		_captain(spot, 0.95, 0.16 * sin(time * 0.8 + i * 1.4) + [0.12, -0.1, 0.2][i], i)
 	_bubbles(0.9, 12)
 	for i in 9: # weed

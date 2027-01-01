@@ -106,7 +106,7 @@ func _add_swatches(row: Container, colors: Dictionary[String, Color], current: C
 		button.tooltip_text = color_name
 		button.toggle_mode = true
 		button.button_pressed = color.is_equal_approx(current)
-		button.custom_minimum_size = Vector2(48, 34)
+		button.custom_minimum_size = Vector2(48, 26)
 		button.add_theme_stylebox_override("normal", _swatch(color, 0))
 		button.add_theme_stylebox_override("hover", _swatch(color.lightened(0.12), 0))
 		button.add_theme_stylebox_override("pressed", _swatch(color, 4))

@@ -15,16 +15,19 @@ download.
 | --- | --- |
 | W A S D | Walk. At the wheel, W and S work the sails, A and D steer |
 | Mouse | Look around |
-| Left click | Swing or shoot what you're holding. At the wheel, fire the cannons on that side |
+| Left click | Swing or shoot what you're holding. At a cannon, fire it. At the wheel, your crew fires the cannons on that side. In a scene, go to the next line |
 | Right click | Block. Do it just before a skeleton hits you to knock it off balance |
 | Q | Hold it and move the mouse to choose an item. Tap it to swap back to the last one |
 | 1 to 9, scroll wheel | Choose an item without opening the wheel |
-| E | Use things, talk to people, pick treasure up and put it down, climb ladders, take or leave the wheel. Hold it to dig |
-| R | Mend your ship |
+| E | Use things, talk to people, pick treasure up and put it down, climb ladders, take or leave the wheel or a cannon. Hold it to dig, to nail up a hole, or to skip a scene |
+| R | Have somebody in your crew mend the ship |
 | Shift, Space | Run, jump. Space also lets go of a ladder |
 | M | Map and scrolls |
 | J | The captain's log: your quests, and the pages you've found |
 | Esc or P | Pause, volume and graphics |
+
+The first time you play, somebody called Mags shows you how everything works, and helps you dig up
+your first chest.
 
 If it runs slowly, turn the graphics down in the pause menu.
 
@@ -48,7 +51,31 @@ right above the shelves. Nobody knows what they're for. The first two are in the
 - You can't sell a totem, and you don't lose it if your ship sinks.
 
 Every word of the story is in `story/words.txt`. Open it in any text editor and write over whatever
-you like: what people say, the pages of the log, the quests. The top of the file explains how.
+you like: what people say, the pages of the log, the quests. You can also choose what they do with
+their hands while they say it. The top of the file explains how.
+
+## Your crew
+
+You start with a sloop and nobody on her. Until you've got a crew:
+
+- Walk up to a cannon and press E to take it. The ring on the water is where the ball lands. Left click
+  fires, and then it takes a while to load.
+- Water comes in through holes in the deck. Stand over one and hold E to nail a plank on it.
+
+People join you in the villages. Each one can fire one cannon while you steer, or mend the ship when
+you press R, and each one is good at something:
+
+| Who | Where | What changes |
+| --- | --- | --- |
+| Mags Tarrow | The village where you wake up | You haul more out of anything that's floating |
+| Dunstan Cobb | Saltwick | Cannons load faster |
+| Sal Whitlock | Gannet Cove | The ship's faster |
+| Tobias Rusk | Port Ember | Mends the ship faster than anybody |
+| Edda | Heron's Rest | You heal faster on board |
+| A very polite visitor | Out at sea at night, once you've forged something | Ask him about it. He needs something first |
+
+There's room for 2 on the sloop, 4 on the brig and 5 on the galleon. The visitor doesn't need a bunk.
+Go up to any of them on deck and press E for a chat.
 
 ## What to do
 
@@ -97,6 +124,10 @@ weapons need something from a dungeon as well. Nothing is used up until you've f
 Every few minutes that you're sailing, an old wreck comes up from the bottom near you. The water
 boils first, and then she's on your compass. Swim to her low side and climb on. She goes back down
 after four minutes.
+
+You don't have to wait for one. Once you've used the forge hammer, sail at night and listen. Somebody
+will knock on your hull, and he knows where the pieces are: steer wherever he's pointing. His teeth
+chatter faster as you get closer.
 
 There's a drowned chest on deck, and her captain is holding a piece of an old key. Find three pieces
 and take them to any smith. With the forge hammer you can make them into the Key of the Drowned,
@@ -203,6 +234,7 @@ Click these in Godot and look at the Inspector:
 | --- | --- |
 | The story: what people say, the log, the quests | `story/words.txt` |
 | Threat levels: the waves, the rewards and how rare each one is | the files in `combat/threats/` |
+| Your crew: what they look like and what they're good at | `people/shipmate.gd` |
 | Skeletons that guard treasure: health, speed, weapons | the files in `combat/foes/` |
 | Weapons: damage, speed, price | the files in `combat/gear/` |
 | What you can forge, and what it takes | the files in `forge/recipes/` |
@@ -233,7 +265,9 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `friends/` has everything to do with playing together. `party.gd` looks after who's here, and the
   `shared_` files keep the sea, the fights, the digging and the dungeon the same for everyone
 - `forge/` has the materials, the recipes and the anvil
-- `story/words.txt` is the writing, and `quests/` has what has to happen before you get to read it
+- `story/words.txt` is the writing, and `quests/` has what has to happen before you get to read it.
+  `opening.gd` is the first half hour, and `doorman.gd` is the visitor
+- `ui/cutscene.gd` films people talking, and `story/` has the old tales that they act out
 - `dungeon/` has both dungeons. `plan/` draws a new map from a random number, `cave.gd` carves it out
   of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps
 - `loot/` has everything you can pick up, carry, buy or sell. `totem_maker.gd` carves the totems, and

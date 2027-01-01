@@ -390,7 +390,7 @@ func _point() -> void:
 	_stand()
 	var breath := sin(_time * 1.5)
 	figure.bend(Joint.CHEST, -0.1)
-	figure.reach(true, Vector3(0.2, 1.47 + 0.012 * breath, -0.62), Vector3(0.8, -1.0, 0.2))
+	figure.reach(true, Vector3(0.27, 1.6 + 0.012 * breath, -0.6), Vector3(0.8, -1.0, 0.2))
 	figure.reach(false, Vector3(-0.1, 1.04, 0.17), Vector3(1.0, -0.3, 0.6))
 
 

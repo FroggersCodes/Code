@@ -371,7 +371,7 @@ func at_the_rail(point: Vector3) -> Vector3:
 ## Where somebody stands to show you the way: on the back deck, just ahead of the wheel and to the left, so you can see
 ## them while you're steering.
 func beside_the_wheel() -> Vector3:
-	var stand := keep_on_deck(Vector3(eye.x - 1.5, 0.0, maxf(_shape.z(ShipShape.STERN_DECK, 0.0) + 0.55, eye.z - 2.3)), 0.3)
+	var stand := keep_on_deck(Vector3(eye.x - 1.5, 0.0, maxf(_shape.z(ShipShape.STERN_DECK, 0.0) + 0.55, eye.z - 1.45)), 0.3)
 	return Vector3(stand.x, floor_at(stand), stand.z)
 
 

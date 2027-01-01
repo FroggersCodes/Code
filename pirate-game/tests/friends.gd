@@ -1454,7 +1454,7 @@ func pointing() -> void:
 	_check(not is_finite(main.ship.lookout), "nobody's pointing on your ship")
 	var goal: Vector3 = await sam.ask("main.doorman.target()")
 	await sam.run("main.ship.place(%s, 0.0)\nmain.ship.anchored = true" % var_to_str(goal + Vector3(50.0, 0.0, 0.0)))
-	_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(wreck: SunkenWreck) -> bool: return World.flat_distance(wreck.position, goal) < 1.0), 4.0), "what he finds comes up in your game")
+	_check(await _until(func() -> bool: return main.drowned.wrecks.any(func(wreck: SunkenWreck) -> bool: return World.flat_distance(wreck.position, goal) < 130.0), 4.0), "what he finds comes up in your game")
 	_check(await sam.ask("await test._until(func(): return main.drowned.wrecks.size() == 1, 3.0)"), "and in theirs, once")
 	await _pause(11.0)
 	await sam.run("main.drowned.wrecks[0].piece.used.emit()")
