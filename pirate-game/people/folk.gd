@@ -22,6 +22,8 @@ func set_up(world: World) -> void:
 		_put(shipwright, village.island, village.shipwright_spot.translated_local(Vector3(1.0, 0.0, -0.55)))
 		var smith := Shopkeeper.new(Person.Kind.SMITH, look * 5 + 3, Person.Pose.HAMMER, "Need something sharp?")
 		_put(smith, village.island, village.smith_spot.translated_local(Vector3(0.78, 0.0, -0.26)).rotated_local(Vector3.UP, PI))
+		if village.story_spot != Transform3D.IDENTITY:
+			_put(Storyteller.new(), village.island, village.story_spot.rotated_local(Vector3.UP, PI))
 		for i in villagers_each:
 			var villager := Villager.new(village, look)
 			look += 1

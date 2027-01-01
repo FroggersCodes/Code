@@ -12,6 +12,7 @@ const CARGO_LINE := 25.5
 var _message_tween: Tween
 var _flash_tween: Tween
 var _help_tween: Tween
+var _quest_tween: Tween
 var _counts: Dictionary[Supply, Label] = {}
 
 @onready var compass: Compass = %Compass
@@ -139,10 +140,26 @@ func show_captain(captain: Captain) -> void:
 		%Special.position.y = below
 		below += CARGO_LINE
 	%Supplies.position.y = below + 3.0
+	%Quest.position.y = below + 42.0
 	for supply in _counts:
 		var left := captain.supplies[supply]
 		_counts[supply].text = str(left)
 		_counts[supply].add_theme_color_override("font_color", PLAIN if left > 0 else BAD)
+
+
+## What you're meant to be doing. Pass "" when there's nothing. `is_news` lights it up for a moment.
+func show_quest(title: String, text: String, is_news: bool) -> void:
+	%QuestTitle.text = title if text != "" else ""
+	%QuestText.text = text
+	if _quest_tween:
+		_quest_tween.kill()
+	%Quest.modulate = Color(1.0, 1.0, 1.0, 0.85)
+	if is_news and text != "":
+		%Quest.modulate = Color(1.5, 1.4, 1.0, 0.0)
+		_quest_tween = create_tween()
+		_quest_tween.tween_property(%Quest, "modulate:a", 1.0, 0.5)
+		_quest_tween.tween_interval(2.5)
+		_quest_tween.tween_property(%Quest, "modulate", Color(1.0, 1.0, 1.0, 0.85), 2.0)
 
 
 ## Your friends' names, and how they're doing. They go under whatever else is in that corner.
@@ -178,7 +195,7 @@ func show_friends(mates: Array[Mate]) -> void:
 
 ## What you've got so far on a trip into the mountain. Pass null when you're not on one.
 func show_trip(dungeon: Dungeon) -> void:
-	for each: Control in [_gold_text, _cargo_text, %Supplies, %Special]:
+	for each: Control in [_gold_text, _cargo_text, %Supplies, %Special, %Quest]:
 		each.visible = dungeon == null
 	%Trip.show_trip(dungeon)
 

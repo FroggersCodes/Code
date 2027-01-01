@@ -10,7 +10,6 @@ signal went_under(ship: SkeletonShip) # it's going back down by itself
 const SAFE_WATER := 230.0 # they don't dare come this close to a village
 const OUT_OF_SIGHT := 400.0 # how far away you have to be for a new ship to turn up
 const RISES_AWAY := 170.0 # a ship from the deep likes to come up about this far from you
-const NIGHTFALL := 19.2
 const DAWN := 5.6
 
 @export var ship_scene: PackedScene
@@ -39,7 +38,7 @@ func set_up(world: World, weather: Weather) -> void:
 		ship.patrol = patrol
 		add_child(ship)
 		ship.place(patrol.random_spot(world), randf() * TAU)
-		if patrol.only_at_night:
+		if patrol.rises_at_midnight:
 			ship.hide()
 			_waiting[patrol] = 0.0
 		ship.noticed_you.connect(func() -> void: noticed_you.emit(ship))
@@ -77,7 +76,7 @@ func update(targets: Array[Ship], eyes: PackedVector3Array, world: World, ocean:
 		if not ship.visible:
 			_waiting[ship.patrol] = _waiting.get(ship.patrol, 0.0) - delta
 			if not ship.is_copy and _waiting[ship.patrol] <= 0.0 and _is_time_for(ship.patrol):
-				if ship.patrol.only_at_night:
+				if ship.patrol.rises_at_midnight:
 					_raise(ship, eyes, world, flotsam)
 				else:
 					_bring_back(ship, eyes, world, flotsam)
@@ -150,7 +149,7 @@ func _bring_back(ship: SkeletonShip, eyes: PackedVector3Array, world: World, flo
 
 
 func _is_time_for(patrol: SkeletonPatrol) -> bool:
-	if patrol.only_at_night and _weather.hour > DAWN and _weather.hour < NIGHTFALL:
+	if patrol.rises_at_midnight and _weather.hour > DAWN: # it's midnight when the hour goes back to 0
 		return false
 	return patrol.carries == null or is_wanted.call(patrol.carries)
 

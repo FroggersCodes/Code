@@ -77,6 +77,7 @@ var _window := PacketPeerUDP.new() # holds this window's number
 @onready var fighter: Fighter = $Fighter
 @onready var porter: Porter = $Porter
 @onready var anvil: Anvil = $Anvil
+@onready var quests: Quests = $Quests
 @onready var ambush: Ambush = $Ambush
 @onready var dungeon: Dungeon = $Dungeon
 @onready var skeletons: SkeletonFleet = $SkeletonFleet
@@ -142,6 +143,7 @@ func _ready() -> void:
 	_circled = ship
 	_refit()
 	_connect_sounds()
+	quests.set_up(captain, folk, weather, sounds, hud)
 	_connect_friends()
 	for village in villages():
 		_add_shop(village, village.trader_spot, "Talk to the trader", _open_market.bind(village))
@@ -200,6 +202,7 @@ func _ready() -> void:
 	skeletons.noticed_you.connect(_on_noticed)
 	skeletons.sunk.connect(_on_skeleton_ship_sunk)
 	skeletons.rose.connect(_on_ship_rose)
+	quests.moved_on.connect(_save)
 	skeletons.went_under.connect(func(enemy: SkeletonShip) -> void:
 		if state == State.PLAYING and not dungeon.is_on and enemy.distance_to(player.global_position) < 400.0:
 			hud.say("The sun's coming up. %s goes back under the sea." % enemy.patrol.title, Hud.PLAIN, 4.0))
@@ -413,6 +416,7 @@ func _process(delta: float) -> void:
 		folk.update(player, delta)
 		wildlife.update(player, player.ship, ocean, delta)
 		_update_action(delta)
+		quests.update()
 		_update_hud()
 		graphics.watch()
 		if player.is_aboard() and player.ship.hull <= 0.0 or ship.hull <= 0.0 and not Party.together:
@@ -869,7 +873,7 @@ func _knock(gate: ForgeGate) -> void:
 		return
 	captain.hear_of(gate.delve)
 	_save()
-	hud.explain("Scratched into the iron: \"%s opens me. She who burns has it. She sails at night.\"" % gate.delve.scroll_title, 12.0)
+	hud.explain("Scratched into the iron: \"%s opens me. She who burns has it. She sleeps till midnight.\"" % gate.delve.scroll_title, 12.0)
 	await get_tree().create_timer(1.3, false).timeout
 	for i in 3: # something on the other side
 		sounds.play_at("thud", gate.global_position + Vector3.UP, 1.0, 0.6)
@@ -1066,7 +1070,7 @@ func _come_out() -> void:
 	_is_coming_out = false
 	_show_world(true)
 	if scroll:
-		scroll.move_the_tunnels()
+		scroll.move_the_tunnels(captain.boss_for(delve))
 		_save()
 	for gate: ForgeGate in get_tree().get_nodes_in_group("gates"):
 		gate.close()
@@ -1598,6 +1602,7 @@ func _update_hud() -> void:
 		hud.show_fight(null)
 	var marks := discoveries.compass_marks()
 	marks.append_array(porter.compass_marks())
+	marks.append_array(quests.compass_marks(player.global_position))
 	for village in villages():
 		marks.append({"at": village.harbor(), "kind": Compass.Kind.VILLAGE, "label": village.island.display_name})
 	for other: MerchantShip in merchants.ships():

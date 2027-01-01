@@ -31,6 +31,8 @@ static func draw(model: MeshMaker, look: Outfit, holding := Outfit.Item.NONE) ->
 		Outfit.Over.COAT: draw_coat(model, look.over_color, look)
 		Outfit.Over.APRON: _draw_apron(model, look)
 		Outfit.Over.ROBE: _draw_robe(model, look)
+	if look.shawl.a > 0.0:
+		_draw_shawl(model, look.shawl)
 	if look.neckerchief.a > 0.0:
 		_draw_neckerchief(model, look.neckerchief)
 
@@ -412,6 +414,30 @@ static func _draw_robe(model: MeshMaker, look: Outfit) -> void:
 	for at: Vector2 in [Vector2(1.04, 0.032), Vector2(1.04, 0.046), Vector2(1.012, 0.046), Vector2(1.012, 0.032)]:
 		cord.append(around(look, at.x, at.y, 20))
 	model.use(Surface.ROPE, GOLD).shell(cord)
+
+
+## A big knitted triangle round the shoulders, with a fringe.
+static func _draw_shawl(model: MeshMaker, color: Color) -> void:
+	model.bones_by = Callable()
+	model.bone = Joint.CHEST
+	var rows: Array[PackedVector3Array] = []
+	const SIDES := 30
+	for i in 10:
+		var down := i / 9.0
+		var row := PackedVector3Array()
+		for j in SIDES + 1:
+			var turn := TAU * j / SIDES
+			var front := maxf(-cos(turn), 0.0) # it's pulled together at the front
+			var half := Vector2(lerpf(0.082, 0.345, pow(down, 0.4)), lerpf(0.078, 0.225, pow(down, 0.45)))
+			var drop := lerpf(0.0, 0.3 + 0.12 * maxf(cos(turn), 0.0) ** 2.0 + 0.1 * front ** 3.0, down)
+			var fold := 0.011 * down * sin(turn * 9.0 + 2.0 * down)
+			row.append(Vector3(sin(turn) * (half.x + fold), 1.51 - drop, 0.012 + cos(turn) * (half.y + fold)))
+		rows.append(row)
+	model.use(Surface.CLOTH, color).slab(rows, 0.012)
+	model.use(Surface.CLOTH, color.lightened(0.3))
+	for j in range(0, SIDES * 2): # the fringe
+		var spot := rows[-1][j >> 1].lerp(rows[-1][mini((j >> 1) + 1, SIDES)], 0.5 * (j % 2))
+		model.spar(spot, spot + Vector3(0.0, -0.045, 0.0), 0.005, 0.002, 4)
 
 
 static func _draw_neckerchief(model: MeshMaker, color: Color) -> void:

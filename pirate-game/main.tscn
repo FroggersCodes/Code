@@ -78,6 +78,7 @@
 [ext_resource type="Script" path="res://friends/shared_trip.gd" id="68"]
 [ext_resource type="Script" path="res://player/porter.gd" id="69"]
 [ext_resource type="Script" path="res://forge/anvil.gd" id="70"]
+[ext_resource type="Script" path="res://quests/quests.gd" id="71"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -136,6 +137,9 @@ everything = Array[ExtResource("43")]([ExtResource("36"), ExtResource("37"), Ext
 [node name="Porter" type="Node3D" parent="."]
 script = ExtResource("69")
 
+[node name="Quests" type="Node" parent="."]
+script = ExtResource("71")
+
 [node name="Anvil" type="Node3D" parent="."]
 script = ExtResource("70")
 
@@ -192,7 +196,7 @@ circles = true
 hull_level = 3
 bite = 1.12
 is_burning = true
-only_at_night = true
+rises_at_midnight = true
 carries = ExtResource("57")
 gold_min = 120
 gold_max = 170

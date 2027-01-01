@@ -11,6 +11,11 @@ extends Resource
 @export_multiline var rumour := ""
 @export var color := Color("ff8c2a")
 
+@export_group("The first time")
+## Who's at the bottom until you've got what they carry. It's a number from RoomShapes.Boss, and -1 is for anybody.
+@export var first_boss := -1
+@export var first_prize: Gear
+
 @export_group("Forging")
 ## What's in its better strongboxes.
 @export var steel: Stuff

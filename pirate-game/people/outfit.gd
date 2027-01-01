@@ -4,7 +4,7 @@ extends RefCounted
 ## What somebody looks like and wears. Worked out from their job and a number, so the same
 ## number always gives the same person.
 
-enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN }
+enum Kind { SAILOR, VILLAGER, TRADER, MAP_SELLER, SHIPWRIGHT, SMITH, CASTAWAY, SKELETON, CAPTAIN, STORYTELLER }
 enum Item { NONE, HAMMER, SHOVEL, TORCH, CUTLASS, AXE, PISTOL, BLUNDERBUSS, DEAD_MANS_BLADE, RUSTY_CUTLASS, BONE_CLUB,
 		BOMB, FORGE_HAMMER, CINDER_CUTLASS, TWIN_PISTOL, MUSKET, PIKE, HELLMOUTH, TIDECUTTER, TRIDENT, STORM_GUN } # what they're holding
 enum Face { BROAD, FINE, OLD }
@@ -41,6 +41,7 @@ var over := Over.NONE
 var over_color := Color.WHITE
 var sash := Color.TRANSPARENT # no sash, just a belt
 var neckerchief := Color.TRANSPARENT
+var shawl := Color.TRANSPARENT
 var eye_color := Color("4a3324")
 var earring := false
 var stout := 1.0 # how wide they are
@@ -136,6 +137,22 @@ func _init(kind: Kind, look_seed: int) -> void:
 			legs = Legs.TORN
 			feet = Feet.BARE
 			stout = 0.92
+		Kind.STORYTELLER:
+			face = Face.OLD
+			skin = SKINS[1]
+			hair = Hair.BUN
+			hair_color = Color("cfcac0")
+			beard = Beard.NONE
+			hat = Hat.SCARF
+			hat_color = Color("5a3a4a")
+			legs = Legs.SKIRT
+			legs_color = Color("3d3a4e")
+			shirt = Color("7a6a5c")
+			rolled_sleeves = false
+			over = Over.NONE
+			shawl = Color("8c3b30")
+			tall = 0.9
+			stout = 1.02
 		Kind.CAPTAIN:
 			var first := look_seed < FINE_COATS.size()
 			hat = Hat.TRICORN if first else Hat.BANDANA

@@ -9,10 +9,10 @@ extends Resource
 @export var times_robbed := 0
 
 
-static func make(for_delve: Delve) -> DungeonScroll:
+static func make(for_delve: Delve, boss := -1) -> DungeonScroll:
 	var scroll := DungeonScroll.new()
 	scroll.delve = for_delve
-	scroll.move_the_tunnels()
+	scroll.move_the_tunnels(boss)
 	return scroll
 
 
@@ -21,6 +21,8 @@ func left_over() -> float:
 	return pow(0.5, times_robbed)
 
 
-## Nothing down there will be where it was.
-func move_the_tunnels() -> void:
+## Nothing down there will be where it was. You can ask for one of the bosses, or -1 for any of them.
+func move_the_tunnels(boss := -1) -> void:
 	number = randi_range(1, 0x7fffffff)
+	while boss >= 0 and DungeonPlan.boss_of(number) != boss:
+		number = randi_range(1, 0x7fffffff)

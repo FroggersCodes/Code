@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "scroll", "dungeon"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "guardians", "sights", "battle", "sinking", "rescue", "weather", "wildlife", "quest", "scroll", "dungeon"]
 
 var main: Node
 var failures := 0
@@ -1206,6 +1206,69 @@ func _duel() -> void:
 
 # --- The way into the mountain --------------------------------------------------------
 
+## Listens to Granny Brine, works out the riddle and does what it says.
+func quest() -> void:
+	var town: Village = main.villages()[2]
+	main.spawn_menu.spawned.emit(town)
+	await _wait(5)
+	var captain: Captain = main.captain
+	var quests: Quests = main.quests
+	var granny := quests.teller
+	_check(quests.step() == Quests.Step.LISTEN and "Port Ember" in main.hud.get_node("%QuestText").text, "you're told where to start")
+	_check(not quests.compass_marks(main.player.global_position).is_empty(), "she's on your compass when you're close")
+	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
+	_check(await _press_for("Listen to Granny Brine") and granny.is_telling(), "you can listen to her")
+	await _wait(30 * 4)
+	_check(granny.is_telling() and captain.riddles == 0, "it takes a while")
+	main.player.go_ashore(town.to_global(town.center) + Vector3.UP * 0.5, 0.0)
+	await _wait(5)
+	_check(not granny.is_telling() and captain.riddles == 0, "she stops if you walk off")
+	await _go_to(town, town.story_spot * Vector3(-0.3, 0.0, 2.6))
+	await _press_for("Listen to Granny Brine")
+	_check(await _until(func() -> bool: return not granny.is_telling(), 40.0), "she tells you all of it by herself")
+	await _wait(3)
+	_check(captain.riddles == 1 and quests.step() == Quests.Step.RIDDLE and "nobody" in quests.words(), "now you've got a riddle")
+	_check(quests.compass_marks(main.player.global_position).is_empty(), "but nobody tells you what it means")
+	for hint in Quests.HINTS.size():
+		await _press_for("Listen to Granny Brine")
+		for line: String in Quests.HINTS[hint]:
+			await _wait(4)
+			await _press_for("Go on...")
+		await _wait(20)
+	_check(captain.riddles == 3 and "midnight" in quests.words(), "unless you ask her twice")
+	_check(quests.compass_marks(main.player.global_position).size() == 1, "and then it's on your compass")
+
+	var burning: SkeletonShip = main.skeletons._ships.filter(func(ship: SkeletonShip) -> bool: return ship.patrol.is_burning)[0]
+	main.weather.hour = 21.0
+	await _wait(20)
+	_check(not burning.visible, "she isn't there in the evening")
+	main.weather.hour = 23.97
+	_check(await _until(func() -> bool: return burning.visible, 10.0) and main.weather.hour < 1.0, "she comes up at midnight")
+	_check_heard(["chime", "toll"])
+
+	for i in 6:
+		captain.dungeon_scrolls.clear()
+		captain.take_scroll_to(Quests.CINDER)
+		_check(DungeonPlan.boss_of(captain.dungeon_scrolls[0].number) == RoomShapes.Boss.FORGEMASTER, "it's always the Forgemaster until you have his hammer")
+	await _wait(3)
+	_check(quests.step() == Quests.Step.DOOR, "the scroll goes to the iron door")
+	captain.gear.append(Smithing.HAMMER)
+	await _wait(3)
+	_check(quests.step() == Quests.Step.FORGE, "the hammer goes to a smith")
+	var bosses := {}
+	for i in 40:
+		captain.dungeon_scrolls.clear()
+		captain.take_scroll_to(Quests.CINDER)
+		bosses[DungeonPlan.boss_of(captain.dungeon_scrolls[0].number)] = true
+	_check(bosses.size() == 3, "after that it could be anybody")
+	captain.gather(Smithing.RECIPES[0].needs)
+	captain.make(Smithing.RECIPES[0])
+	await _wait(3)
+	_check(quests.step() == Quests.Step.DONE and main.hud.get_node("%QuestText").text == "", "and then you're done")
+	await _press_for("Listen to Granny Brine")
+	_check(granny.is_talking(), "she still has something to say")
+
+
 ## Hears about the burning ship, sleeps until nightfall, sinks her and picks up what she carries.
 func scroll() -> void:
 	await _set_sail()
@@ -1234,7 +1297,8 @@ func scroll() -> void:
 	_check(await _press_for("Rest until nightfall"), "you can sleep at the inn")
 	await _wait(60)
 	_check(main.weather.hour > 18.0 and not main.player.frozen, "they wake you when it's getting dark")
-	_check(await _until(func() -> bool: return burning.visible, 60.0), "then she comes up")
+	main.weather.hour = 23.9
+	_check(await _until(func() -> bool: return burning.visible, 60.0), "then she comes up at midnight")
 	_check(burning.mood == SkeletonShip.Mood.RISE and burning.is_under_water() and burning not in main.skeletons.ships(), "from the bottom of the sea")
 	_check(await _until(func() -> bool: return burning.mood == SkeletonShip.Mood.PATROL, 20.0), "and sails off")
 
@@ -1271,7 +1335,7 @@ func scroll() -> void:
 	_check(main.map_screen.visible, "you can read it")
 	_press_key("map")
 	await _until(func() -> bool: return not burning.visible, 30.0)
-	main.weather.hour = 22.0
+	main.weather.hour = 2.0
 	main.skeletons._waiting[burning.patrol] = 0.0
 	await _wait(5)
 	_check(not burning.visible, "she doesn't come back while you have it")

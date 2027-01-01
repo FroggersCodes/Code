@@ -26,6 +26,16 @@ static func make(with_seed: int) -> DungeonPlan:
 	return plan
 
 
+## Who's at the bottom of the dungeon with this number. That's quick to find out, because nothing has to be laid out.
+static func boss_of(with_seed: int) -> int:
+	var plan := DungeonPlan.new()
+	plan._random.seed = hash(with_seed)
+	for room in plan._choose():
+		if room.kind == Kind.ARENA:
+			return room.variant
+	return -1
+
+
 # --- Which rooms ----------------------------------------------------------------------
 
 ## The way through: three parts, each with a fight and something to get past. The first two end

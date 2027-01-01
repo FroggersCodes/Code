@@ -25,7 +25,7 @@ const CASTAWAY_LINES: Array[String] = [
 	"\"Skeletons sail these waters. Port Ember keeps watch for a reason.\"",
 	"\"Clams in Pearl Lagoon. Big as your head. Mind your fingers.\"",
 	"\"There's a gold idol on top of the old temple. I'd get it, but the stairs...\"",
-	"\"Every night there's a ship on fire off Mount Cinder. Every night! And it never burns down.\"",
+	"\"I don't sleep much. Middle of every night, there's a ship on fire off Mount Cinder. Every night!\"",
 	"\"Mount Cinder has rubies in its crater. And lava. Mostly lava.\"",
 	"\"The Whispering Stones like to be listened to. Good for the wind, they say.\"",
 	"\"A trader pays best for what his village can't get. Ask around.\"",

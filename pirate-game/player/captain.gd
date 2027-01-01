@@ -23,6 +23,8 @@ const LAST_NAMES: Array[String] = ["Finch", "Reed", "Drake", "Marlow", "Quill", 
 @export var chests := 0 # how many treasures you've dug up
 @export var trips := 0 # how many times you've brought something back from a dungeon
 @export var heard_of: Array[Delve] = [] # dungeons somebody has told you about
+@export var riddles := 0 # how much Granny Brine has told you
+@export var has_forged := false
 
 @export_group("Ship")
 @export var ship: ShipType
@@ -73,6 +75,10 @@ static func load_or_start(file: String, first_ship: ShipType, first_gear: Array[
 		if good.kind != Good.Kind.CARGO:
 			captain.shelve(Prize.make(good, -1, captain.cargo[good]), true)
 			captain.cargo.erase(good)
+	for scroll in captain.dungeon_scrolls: # or a boss they could count on
+		var boss := captain.boss_for(scroll.delve)
+		if boss >= 0 and DungeonPlan.boss_of(scroll.number) != boss:
+			scroll.move_the_tunnels(boss)
 	for prize in captain.left_behind:
 		if prize.good.kind == Good.Kind.CARGO:
 			captain.cargo[prize.good] = captain.cargo.get(prize.good, 0) + 1
@@ -248,8 +254,13 @@ func scroll_to(delve: Delve) -> DungeonScroll:
 
 func take_scroll_to(delve: Delve) -> void:
 	if not scroll_to(delve):
-		dungeon_scrolls.append(DungeonScroll.make(delve))
+		dungeon_scrolls.append(DungeonScroll.make(delve, boss_for(delve)))
 	hear_of(delve)
+
+
+## Who has to be at the bottom of a dungeon, until you've got what they carry. -1 means it could be anybody.
+func boss_for(delve: Delve) -> int:
+	return delve.first_boss if delve.first_prize and delve.first_prize not in gear else -1
 
 
 func hear_of(delve: Delve) -> void:
@@ -276,6 +287,7 @@ func make(recipe: Recipe) -> void:
 		stuff[each] -= recipe.needs[each]
 		if stuff[each] <= 0:
 			stuff.erase(each)
+	has_forged = true
 	if recipe.gear:
 		gear.append(recipe.gear)
 

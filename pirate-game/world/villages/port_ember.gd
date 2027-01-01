@@ -53,6 +53,7 @@ func _lay_out() -> void:
 	_block(Vector3.ZERO, 1.3)
 	_join_path(island.on_ground(-5.6, 19.5), 4.0)
 	_stop(island.on_ground(-5.6, 19.5), island.on_ground(-8.0, 19.5))
+	_add_story_corner()
 	_add_tower()
 	for spot: Vector3 in [Vector3(-3.6, 46.2, 1.0), Vector3(3.6, 38.6, -1.0), Vector3(-3.6, 31.0, 1.0), Vector3(3.6, 23.4, -1.0)]:
 		_stand(spot.x, spot.y, spot.x + spot.z, spot.y)
@@ -348,6 +349,67 @@ func _add_shops() -> void:
 	_solid(Vector3(0.6, 0.45, -0.9), Vector3(5.2, 0.95, 0.9))
 	shipwright_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.5))
 	_shop(shipwright_spot)
+
+
+## Where Granny Brine sits, in half a boat on the corner of the quay. She's got a burning ship of her own.
+func _add_story_corner() -> void:
+	var front := pier_start + 4.0
+	_stand_at(Vector3(14.6, QUAY, front - 6.3), Vector3(4.0, QUAY, front - 7.6))
+	Buildings.boat_seat(_model, Color("3f5f63"))
+	_solid(Vector3(0.0, 1.0, -0.15), Vector3(1.6, 2.0, 0.95))
+	story_spot = _model.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.16))
+	_model.use(Surface.CLOTH, Color("a8683c")).box(Vector3(0.0, 0.41, 0.08), Vector3(0.62, 0.07, 0.5), 0.03) # a cushion
+	_model.use(Surface.CLOTH, Color("5f3a33")).box(Vector3(0.0, 0.012, 1.05), Vector3(2.3, 0.02, 1.5), 0.0) # a rug
+	_model.use(Surface.CLOTH, Color("c09a5a"))
+	for x: float in [-0.95, -0.75, 0.75, 0.95]:
+		_model.box(Vector3(x, 0.014, 1.05), Vector3(0.06, 0.022, 1.5), 0.0)
+	var blanket: Array[PackedVector3Array] = [] # over her knees
+	for spot: Vector3 in [Vector3(0.2, 0.585, 0.16), Vector3(0.24, 0.625, 0.3), Vector3(0.27, 0.64, 0.48), Vector3(0.285, 0.62, 0.64), Vector3(0.3, 0.53, 0.725), Vector3(0.31, 0.36, 0.76), Vector3(0.325, 0.2, 0.785), Vector3(0.34, 0.1, 0.8)]:
+		var row := PackedVector3Array()
+		for i in 17:
+			var side := 1.0 - i / 8.0
+			var hang := maxf(absf(side) - 0.62, 0.0) / 0.38
+			row.append(Vector3(side * spot.x * (1.0 - 0.1 * hang), lerpf(spot.y, maxf(spot.y - 0.2, 0.08), hang * hang) - 0.035 * (1.0 - minf(absf(side * 2.2), 1.0)) , spot.z + 0.012 * sin(side * 11.0 + spot.y * 4.0) * (1.0 - spot.y)))
+		blanket.append(row)
+	_model.use(Surface.CLOTH, Color("4d6a63")).slab(blanket, 0.014)
+	# A crate with a little ship on it, full of candles.
+	Buildings.crate(_model, Vector3(1.28, 0.34, 0.55), 0.68, 0.25)
+	_solid(Vector3(1.28, 0.34, 0.55), Vector3(0.75, 0.7, 0.75))
+	_little_ship(Vector3(1.28, 0.7, 0.55))
+	for spot: Vector3 in [Vector3(-1.05, 0.0, 0.75), Vector3(-1.25, 0.0, 0.45), Vector3(-0.95, 0.0, 0.35), Vector3(1.0, 0.68, 0.8), Vector3(1.56, 0.68, 0.36)]:
+		HeartProps.candle(_model, spot, 0.1 + 0.17 * absf(sin(spot.x * 9.0)))
+	for i in 5: # shells on a string
+		var along := (i - 2) * 0.24
+		_model.use(Surface.BONE, [Color("e8d8c4"), Color("d9a58c")][i % 2]).ball(Vector3(along, 1.72 - 0.1 * sin(i * PI / 4.0) + 0.06, 0.56), Vector3(0.07, 0.09, 0.05), 8, 0.1)
+	_model.use(Surface.ROPE, Buildings.ROPE).tube(PackedVector3Array([Vector3(-0.64, 1.82, 0.52), Vector3(-0.3, 1.73, 0.56), Vector3(0.0, 1.7, 0.56), Vector3(0.3, 1.73, 0.56), Vector3(0.64, 1.82, 0.52)]), PackedFloat32Array([0.008, 0.008, 0.008, 0.008, 0.008]), 5)
+	_lamp(_model.place * Vector3(0.35, 1.5, 1.0), 7.0, 1.3)
+	_block(Vector3(0.3, 0.0, 0.3), 1.5)
+	var listening := _model.place * Vector3(-0.3, 0.0, 2.7)
+	_join_path(listening, 2.0)
+	_stop(listening, _model.place * Vector3.ZERO)
+
+
+## A model of a ship as long as your arm, with a flame where the mast should be.
+func _little_ship(foot: Vector3) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for i in 9:
+		var on := i / 8.0
+		var wide := 0.085 * pow(sin(PI * clampf(on * 0.88 + 0.1, 0.0, 1.0)), 0.7)
+		var row := PackedVector3Array()
+		for j in 9:
+			var turn := lerpf(-PI * 0.5, PI * 0.5, j / 8.0)
+			row.append(foot + Vector3((on - 0.5) * 0.52, 0.14 + 0.07 * pow(absf(on * 2.0 - 1.0), 2.0) - cos(turn) * 0.12, sin(turn) * wide))
+		rows.append(row)
+	_model.use(Surface.WOOD, Color("2c211b")).slab(rows, 0.012)
+	_model.use(Surface.WOOD, DARK_WOOD)
+	_model.box(foot + Vector3(0.0, 0.01, 0.0), Vector3(0.3, 0.03, 0.14), 0.0)
+	for x: float in [-0.11, 0.09]:
+		_model.spar(foot + Vector3(x, 0.05, 0.0), foot + Vector3(x, 0.47, 0.0), 0.009, 0.006, 6)
+		_model.spar(foot + Vector3(x, 0.36, -0.1), foot + Vector3(x, 0.36, 0.1), 0.006, 0.006, 5)
+		_model.use(Surface.SAIL, Color("2b2826"))
+		Buildings.cloth(_model, foot + Vector3(x + 0.008, 0.36, -0.09), Vector3(0.0, 0.0, 0.18), Vector3(0.0, -0.17, 0.0), Color("2b2826"), 0.02)
+		_model.use(Surface.WOOD, DARK_WOOD)
+	_fire(foot + Vector3(-0.01, 0.13, 0.0), 0.16)
 
 
 func _shop(shop: Transform3D) -> void:

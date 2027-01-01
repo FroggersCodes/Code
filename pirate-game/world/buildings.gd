@@ -506,6 +506,42 @@ static func forge(model: MeshMaker, stone := STONE) -> void:
 # --- By the water ---------------------------------------------------------------------
 
 ## An open rowing boat about 4 m long.
+## Half an old rowboat, stood on end, with a seat in it. Keeps the wind off.
+static func boat_seat(model: MeshMaker, paint: Color) -> void:
+	const HIGH := 2.35
+	const RIBS := 14
+	const ROUND := 16
+	var shape := func(up: float, turn: float, smaller := 0.0) -> Vector3: # turn goes from one edge round the back to the other
+		var wide := 0.78 * pow(maxf(1.0 - pow(up, 3.2), 0.0), 0.75) - smaller
+		var deep := 0.82 * pow(maxf(1.0 - pow(up, 4.0), 0.0), 0.6) - smaller
+		var angle := lerpf(-PI * 0.5, PI * 0.5, turn)
+		return Vector3(sin(angle) * maxf(wide, 0.0), up * HIGH, 0.34 - cos(angle) * maxf(deep, 0.0) + 0.3 * pow(up, 2.0))
+	for inside: bool in [false, true]:
+		var rows: Array[PackedVector3Array] = []
+		for i in RIBS:
+			var row := PackedVector3Array()
+			for j in ROUND + 1:
+				row.append(shape.call(i / (RIBS - 1.0), j / float(ROUND) if not inside else 1.0 - j / float(ROUND), 0.035 if inside else 0.0))
+			rows.append(row)
+		model.use(Surface.PLANKS, PLANK if inside else paint).sheet(rows)
+	for i: int in [3, 7, 10]: # ribs
+		var rib := PackedVector3Array()
+		var thick := PackedFloat32Array()
+		for j in ROUND + 1:
+			rib.append(shape.call(i / (RIBS - 1.0), j / float(ROUND), 0.045))
+			thick.append(0.026)
+		model.use(Surface.WOOD, TIMBER).tube(rib, thick, 6)
+	var rail := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for side: float in [0.0, 1.0]:
+		for i in RIBS:
+			rail.append(shape.call((i if side == 0.0 else RIBS - 1 - i) / (RIBS - 1.0), side))
+			radii.append(0.042)
+	model.use(Surface.WOOD, TIMBER).tube(rail, radii, 7)
+	model.use(Surface.WOOD, PLANK.darkened(0.1)).box(Vector3(0.0, 0.36, 0.05), Vector3(1.34, 0.06, 0.62))
+	model.box(Vector3(0.0, 0.17, 0.3), Vector3(1.3, 0.34, 0.05))
+
+
 static func rowboat(model: MeshMaker, paint: Color) -> void:
 	_copy(model, "rowboat " + paint.to_html(), _draw_rowboat.bind(paint))
 

@@ -31,7 +31,7 @@ func refresh() -> void:
 				_button("Yours" if is_mine else "%d gold" % gear.price, not is_mine and captain.gold >= gear.price, _buy.bind(gear)),
 			], Color.TRANSPARENT, gear.icon, 48.0)
 	var has_hammer := Smithing.HAMMER in captain.gear
-	%AtTheAnvil.text = "You've got the Forge Hammer, so the anvil's yours to use." if has_hammer else "Nobody can forge these without the Forge Hammer, and there's only the one.\nThey tell a story about it in Port Ember."
+	%AtTheAnvil.text = "You've got the Forge Hammer, so the anvil's yours to use." if has_hammer else "Nobody can forge these without the Forge Hammer, and there's only the one.\nGranny Brine in Port Ember knows the story."
 	var mine := Smithing.describe(captain.stuff)
 	%Stuff.text = "In your bag: %s" % mine if mine != "" else "Your bag's empty. There's iron, brass and hardwood at the bottom of every chest."
 	_empty(%Recipes)

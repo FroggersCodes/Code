@@ -17,8 +17,8 @@ extends Marker3D
 ## How much harder its cannons hit.
 @export var bite := 1.0
 @export var is_burning := false
-## Comes up out of the sea at nightfall and goes back down at dawn.
-@export var only_at_night := false
+## Comes up out of the sea at midnight and goes back down when it gets light.
+@export var rises_at_midnight := false
 ## The dungeon scroll it has on board. It stays away while you've got one of those already.
 @export var carries: Delve
 

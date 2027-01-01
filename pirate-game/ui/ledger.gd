@@ -32,7 +32,7 @@ func _draw_marks() -> void:
 	y += 32.0
 	for text: String in [
 		"Caught fire on the slipway and won't go out. Won't burn down either.",
-		"The sun doesn't agree with her. She comes up at nightfall, sails round the mountain till dawn, then goes back under.",
+		"The sun doesn't agree with her. She comes up at midnight, sails round the mountain till it gets light, then goes back under.",
 		"Gave her the Ember Scroll to look after. The iron door won't open without it, and nobody will ever get it off her.",
 	]:
 		y += _write_lines(text, Vector2(LEFT + 44.0, y), right - LEFT - 44.0, 18) + 11.0

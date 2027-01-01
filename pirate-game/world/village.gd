@@ -39,6 +39,8 @@ var trader_spot := Transform3D.IDENTITY
 var map_spot := Transform3D.IDENTITY
 var shipwright_spot := Transform3D.IDENTITY
 var smith_spot := Transform3D.IDENTITY
+## Where somebody sits and tells stories, if there's anybody who does.
+var story_spot := Transform3D.IDENTITY
 
 var _model: MeshMaker
 var _leaves: MeshMaker
