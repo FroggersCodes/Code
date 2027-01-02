@@ -80,6 +80,12 @@ static func has(title: String) -> bool:
 	return not _under(title).is_empty()
 
 
+## Every name there is, in order.
+static func titles() -> Array[String]:
+	_under("")
+	return _words.keys()
+
+
 static func _under(title: String) -> PackedStringArray:
 	if _words.is_empty():
 		_read(FileAccess.get_file_as_string(FILE))

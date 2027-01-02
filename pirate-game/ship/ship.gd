@@ -656,6 +656,7 @@ func _add_crew() -> void:
 	if crew == Crew.MATES:
 		for i in mini(mates.size(), model.crew_spots.size()):
 			var mate := Person.make(mates[i].kind, mates[i].look, Person.Pose.STAND)
+			mate.voice = mates[i].id
 			mate.position = model.crew_spots[i]
 			if mates[i].id == Shipmate.DOORMAN:
 				mate.rank = CoralBones.DOORMAN

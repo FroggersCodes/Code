@@ -1,0 +1,222 @@
+AMBROSE TULL
+47 lines, about 4 minutes of talking
+
+Doorman to the Drowned King. He's a skeleton, and he's been dead for four hundred
+years.
+The best manners you've ever heard. He speaks slowly and finishes every word, like
+somebody announcing guests at a palace. Underneath he's lonely, and you should hear
+a little of that whenever he talks about the king. He isn't a monster, so no
+growling.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it tull_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+You've looked over the side.
+
+    1   (bows) Good evening. I did knock.
+
+              [The player: surprised]
+
+              Mags Tarrow: (points) Captain. Captain, that's a skeleton.
+
+    2   (hand on heart) Ambrose Tull. Doorman to His Majesty the Drowned King. Four
+        hundred years next Thursday. May I come aboard?
+
+              Mags Tarrow: (whispers) It's asking. They never ask.
+
+    3   (looks down) I would wipe my feet. I'm afraid I'm wet all the way through.
+
+              [The player: nods]
+
+    4   (bows) Most kind. I heard you using that hammer, and I've waited a long time
+        for somebody who can mend things.
+
+    5   (looks away) You see, I've been locked out. It's a little embarrassing. For
+        a doorman.
+
+    6   (holds up hand) If I could borrow a lantern, and that spare sail, I'll show
+        you.
+
+              [On the screen: the king and the sea]
+
+    7   There was a king who loved the sea. He took her flowers every morning, off
+        the end of the pier.
+
+    8   She gave him pearls. She once gave him a whale. We didn't know where to put
+        it.
+
+              [On the screen: the wedding]
+
+    9   So they got married. She came all the way up the palace steps, and she asked
+        him to come home with her.
+
+   10   He never could say no to her. So down he went, and the whole city went with
+        him.
+
+              [On the screen: the locked door]
+
+   11   Then somebody gave him a thing to look after. He wouldn't tell me what, or
+        who, and he stopped sleeping.
+
+   12   One night he locked the door from the inside, and he broke the key in three,
+        so that nobody could ever come in.
+
+              [On the screen: the doorman]
+
+   13   He counted everybody first. He was always very careful. But I'd just popped
+        out to get the cat.
+
+   14   So I knocked. I've been knocking ever since.
+
+              [On the screen: the three captains]
+
+   15   Three captains found a piece of that key. Not one of them would let go of
+        it. Not even to swim.
+
+              [Back to whoever's talking]
+
+   16   (shivers) I can feel them in my teeth. The closer they are, the worse it
+        gets.
+
+   17   (points) If I stood next to you at the wheel, and pointed, would you be kind
+        enough to go that way?
+
+              Mags Tarrow: (shrugs) He's got better manners than you, captain.
+
+              [The player: holds out hand]
+
+   18   (surprised) Oh. (bows) Nobody's shaken that one in a while. Mind the thumb.
+
+
+------------------------------------------------------------------------------------
+Back on your ship with the first piece.
+
+   19   (hand on heart) That was Captain Hask. He was the first one to find us. He
+        tried to sell it back to the king, through the letterbox.
+
+              Mags Tarrow: (surprised) The door's got a letterbox?
+
+   20   (looks away) Not any more.
+
+   21   (shivers) Oh dear. There goes the next one. It's all down my left side.
+
+
+------------------------------------------------------------------------------------
+Back on your ship with the second piece.
+
+   22   (nods) Captain Oriel. She was a locksmith. She made the other two pieces
+        herself, out of brass.
+
+              Mags Tarrow: Did they fit?
+
+   23   (sighs) Very nearly.
+
+   24   (holds up hand) You don't want to very nearly fit a door like that. It
+        noticed.
+
+
+------------------------------------------------------------------------------------
+Back on your ship with the last piece. This one's a bit sad.
+
+   25   (looks down) And that's Captain Dunmore. He only wanted to give it back.
+
+   26   He knocked, and nobody came. So we waited together. He was very good
+        company. For eleven years.
+
+              [The player: hand on heart]
+
+   27   (surprised) They've stopped. My teeth. That must be all of it!
+
+   28   (points) Any anvil will do, with that hammer. (looks away) I won't watch, if
+        that's all right. I get emotional about hinges.
+
+
+------------------------------------------------------------------------------------
+You've got the key, and you can see Crown Reef.
+
+   29   (points) There. Where the water goes black. (looks down) It's smaller than I
+        remember.
+
+   30   (holds up hand) One moment, please. I've been practising this.
+
+   31   (bows) "His Majesty will see you now."
+
+   32   (looks away) I'd better stay up here. Somebody ought to mind the door.
+
+              [The player: nods]
+
+   33   If he asks where I've been... (shakes head) No. Don't worry him. Mind the
+        step.
+
+
+------------------------------------------------------------------------------------
+The first time you come back from the palace.
+
+   34   (surprised) You came back! People don't, as a rule. Did he... was there a
+        message?
+
+              [The player: looks down]
+
+   35   (nods) No. No, of course not. He'll have been busy.
+
+   36   (looks away) I did think there might be a note.
+
+              Mags Tarrow: (sighs) Oh, for... (holds out hand) You can stay with us,
+              you know. If you want.
+
+   37   (looks down) That's very kind. But what would I do? You haven't got a door.
+
+              Mags Tarrow: (points) We've got a gangplank.
+
+   38   (surprised) ...You have got a gangplank.
+
+   39   (hand on heart) I don't sleep, as it happens. I could do the nights. I'm
+        told I've got a steady hand with a cannon, as long as it stays on.
+
+              [The player: salutes]
+
+   40   (bows) Then, captain, I accept.
+
+
+------------------------------------------------------------------------------------
+Small talk on deck. These don't belong together.
+
+   41   (bows) Good evening, captain. Or morning. I stopped checking.
+
+   42   (hand on heart) Somebody asked me if I'd like some soup. It went straight
+        through, but it was a lovely thought.
+
+   43   (thinks) The trick with a door is to open it as if you'd been just about to
+        anyway.
+
+   44   (looks away) I wonder who's feeding the cat.
+
+
+------------------------------------------------------------------------------------
+While you're tied up in a village, he doesn't want to frighten anybody.
+
+   45   (whispers) I'm a decoration. Please keep walking.
+
+   46   (whispers) A child just put a hat on me. I've already got a hat. I've got
+        two hats now.
+
+   47   (whispers) Somebody asked Mags how much I was. (looks down) She said she'd
+        think about it.
+

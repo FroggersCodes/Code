@@ -31,6 +31,8 @@ const MIX: Dictionary[String, Vector2] = {
 ## These play all the time, louder or quieter depending on what's going on.
 const BACKGROUND: Array[String] = ["waves", "wind", "rain", "wake", "crickets", "drums", "tune", "cave"]
 
+var is_hushed := false # somebody's talking
+
 var _streams: Dictionary[String, AudioStream] = {}
 var _background: Dictionary[String, AudioStreamPlayer] = {}
 var _loops: Array[AudioStreamPlayer3D] = [] # fires and other things that stay in one place
@@ -225,6 +227,7 @@ func _call_of_the_birds(delta: float) -> void:
 
 
 func _set_level(title: String, loudness: float, delta: float) -> void:
+	loudness *= 0.3 if is_hushed else 1.0
 	var player := _background[title]
 	player.volume_linear = lerpf(player.volume_linear, loudness, 1.0 - exp(-1.6 * delta))
 	player.stream_paused = player.volume_linear < 0.002 and loudness == 0.0

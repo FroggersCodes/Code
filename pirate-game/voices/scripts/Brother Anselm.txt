@@ -1,0 +1,92 @@
+BROTHER ANSELM
+14 lines, about 2 minutes of talking
+
+Keeps a lantern lit for everybody who's lost at sea.
+Gentle and amused. He's been around the dead for so long that he finds them a bit
+annoying. Read the lines in quotation marks slowly, like something very old that he
+knows by heart.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it anselm_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+Before you've got a crew.
+
+    1   (bows) Peace be with you. You look like somebody who's got something else to
+        be doing.
+
+
+------------------------------------------------------------------------------------
+The first proper talk. He gives you a riddle about some standing stones.
+
+    2   (spreads arms) There's a lantern here for everybody the sea has kept. Three
+        hundred and twelve of them.
+
+    3   (points) That one's yours. I'm delighted to say that I'll have to blow it
+        out.
+
+              [The player: surprised]
+
+    4   (looks down) I lit three when the Kittiwake didn't come home: one for the
+        cook, one for you, and one for Captain Bell.
+
+    5   Yours went out every night, however much oil I gave it. (leans in) Hers
+        won't go out at all. I stopped filling it months ago.
+
+    6   She came here to ask me about the dead. (shrugs) I told her to ask them.
+        (points) The Whispering Stones, east of here. After dark.
+
+    7   (holds up hand) You have to wake them in the right order. Listen.
+
+    8   "Wake the one who fell. Then the one with a hole through the heart."
+
+    9   "Then the one who wears a crown that he never asked for. Then the one who
+        turned his back on the rest."
+
+   10   (shakes head) Touch the wrong one and they'll all stop talking to you.
+        They're very old, and they're very easily offended.
+
+
+------------------------------------------------------------------------------------
+You're asking him to say the riddle again.
+
+    8   (holds up hand) "Wake the one who fell. Then the one with a hole through the
+        heart."
+
+    9   "Then the one who wears a crown that he never asked for. Then the one who
+        turned his back on the rest."
+
+   11   After dark, mind. They sleep all day. (sighs) I'm jealous.
+
+
+------------------------------------------------------------------------------------
+You've solved it.
+
+   12   (nods) You've talked to them. You've got that look, as if somebody's told
+        you the end of a joke.
+
+
+------------------------------------------------------------------------------------
+Both totems are on your ship.
+
+   13   (points) Hers is still burning. I thought you'd want to know.
+
+   14   (leans in) It leans, lately. There's no draught in here, but the flame leans
+        over, as if somebody was pulling it towards the sea.
+

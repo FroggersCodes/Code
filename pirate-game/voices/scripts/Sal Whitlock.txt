@@ -1,0 +1,143 @@
+SAL WHITLOCK
+20 lines, about 2 minutes of talking
+
+Top hand, which means climbing masts for a living. Only happy ninety feet up.
+Quiet, a bit dreamy, and always listening to something else. Sal is honestly
+frightened of the ground. Play that completely straight.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it sal_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+What happens on deck, once there are three of you. MATE is whoever you found in the
+village.
+
+              Mags Tarrow: (spreads arms) Well, that's us, then. Three of us.
+
+    1   (points down) There's only two bunks down there.
+
+              Mags Tarrow: (shrugs) Somebody can sleep in the daytime. But that's
+              it. She's full.
+
+    2   (holds up hand) If you want a proper crew, captain, you want a brig. Four
+        bunks, and more cannons to go with them. Any shipwright'll build you one for
+        500 gold.
+
+              Mags Tarrow: And there's somebody in every village who'd jump at it.
+
+              Mags Tarrow: (looks away) ...You'd need a brig for her, as well.
+
+    3   (frowns) Don't. Not on the water, Mags.
+
+              Mags Tarrow: (whispers) The Everburning.
+
+              [The player: thinks]
+
+              [On the screen: the midnight sea]
+
+              Mags Tarrow: My mother saw her, once. She was out by Mount Cinder, at
+              midnight, with the lamps out. She said the sea went orange from
+              underneath.
+
+              [On the screen: the burning ship]
+
+              Mags Tarrow: And up she came. A whole ship, on fire from end to end,
+              and she'd been under the water all day long.
+
+    4   They say she caught light on the day she was built, and nobody's ever been
+        able to put her out. Not even the sea.
+
+              Mags Tarrow: She goes round and round that mountain till it gets
+              light. As if she was guarding something.
+
+              [On the screen: the iron door]
+
+    5   There's a door up there. Iron. Halfway up the mountain. I know somebody who
+        knocked on it.
+
+              Mags Tarrow: And?
+
+    6   Something knocked back.
+
+              [Back to whoever's talking]
+
+              Mags Tarrow: (crosses arms) Whoever sinks her gets whatever's behind
+              that door. That's how my mother told it.
+
+    7   (shakes head) Nobody sinks her. Nobody even knows what she wants.
+
+              Mags Tarrow: (points) There's an old woman in Port Ember who does.
+              Granny Brine. It's her family's story. She tells it properly, with the
+              riddle and everything.
+
+    8   (sighs) And now I'm not going to sleep. Thank you, Mags.
+
+
+------------------------------------------------------------------------------------
+Before you need anybody.
+
+    9   (looks up) Shh. I'm listening to the wind. It says you haven't got a job for
+        me.
+
+
+------------------------------------------------------------------------------------
+You ask Sal to join your crew.
+
+   10   (shivers) Do you feel that? No, you wouldn't. It's the ground. It isn't
+        moving.
+
+   11   I don't trust it. Anything that big that sits that still is waiting for
+        something.
+
+   12   (looks up) I was top hand on a whaler. Ninety feet up, in the wind, with
+        nothing to hold. Best year of my life.
+
+   13   Then I fell in love and moved to a cottage. (sighs) The cottage didn't move
+        at all.
+
+   14   (points) That's your ship? Her sails are on upside down. No, they are.
+        Nearly.
+
+   15   (salutes) I'll get you two more knots out of her before breakfast. Show me
+        the mast.
+
+              [It goes dark]
+
+
+------------------------------------------------------------------------------------
+There isn't a bunk left.
+
+   16   (looks away) Two hammocks, and there's somebody in both of them. Get a
+        bigger ship, and get it soon. I think the ground's noticed me.
+
+
+------------------------------------------------------------------------------------
+Small talk on deck. These don't belong together.
+
+   17   (looks up) It's nice up there. Nobody asks you to do anything. (looks down)
+        ...Did you want something?
+
+   18   (holds up hand) Wind's going round. Give it an hour. (shrugs) Or don't. It's
+        going to do it anyway.
+
+   19   (shivers) I went ashore last time. It didn't move. Not once. I hated it.
+
+   20   (crosses arms) I've never fallen off anything in my life. I've let go of a
+        few things.
+

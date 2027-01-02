@@ -34,6 +34,7 @@ var watching := Vector3.ZERO
 var is_watching := false
 var is_talking := false
 var is_acting := false # they're in a scene, so nobody else may tell them what to do
+var voice := "" # whose recordings they talk with, like "mags"
 var mouth := -1.0 # how far open, from 0 to 1. Below 0 it moves by itself while they're talking.
 
 # These are for fighting, and FightMoves explains them.

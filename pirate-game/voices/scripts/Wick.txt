@@ -1,0 +1,100 @@
+WICK
+20 lines, about 2 minutes of talking
+
+Used to be the cook on Captain Bell's ship. He's been alone on a small island for
+ten months.
+Hoarse, and talks too much, because he hasn't had anybody to talk to. He saw the
+ship disappear and he still can't explain it. When he talks about that, everything
+else stops.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it wick_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+The first time you meet him. He gives you a treasure map.
+
+    1   (waves) A visitor! Take this map. I've got no ship to use it.
+
+
+------------------------------------------------------------------------------------
+If you meet him before you know who he is.
+
+    2   (leans in) You look like somebody I used to cook for. (shakes head) You
+        can't be, though. They're gone.
+
+
+------------------------------------------------------------------------------------
+He's just realised who you are.
+
+    3   (waves) Hey! Over h... (surprised) No. No, no, no. I watched you go.
+
+    4   (points) I was standing right here, boiling a crab. The Kittiwake came round
+        the point with all her lamps lit.
+
+    5   (looks away) There wasn't any wind. She was moving anyway.
+
+    6   (looks down) I looked down to turn the crab over. (looks up) When I looked
+        up, there wasn't a ship.
+
+    7   No wreck. No planks. No noise. Only a ring on the water, getting bigger.
+
+    8   (leans in) Is she with you? Is the captain with you?
+
+              [The player: shakes head]
+
+    9   (looks down) ...No. No, I suppose she isn't.
+
+   10   (holds out hand) She gave me this when she put me ashore, and told me to
+        keep it dry. I've read it every night since.
+
+   11   (whispers) It wasn't the cheese.
+
+
+------------------------------------------------------------------------------------
+Any time after that.
+
+   12   (holds out hand) Do you want some crab? (spreads arms) There's a lot of
+        crab.
+
+
+------------------------------------------------------------------------------------
+Both totems are on your ship.
+
+   13   (shivers) Are they looking at me? They're not looking at me. What are they
+        looking at?
+
+
+------------------------------------------------------------------------------------
+The other things he says. He goes through them one at a time.
+
+   14   Skeletons sail these waters. Port Ember keeps watch for a reason.
+
+   15   Clams in Pearl Lagoon. Big as your head. Mind your fingers.
+
+   16   There's a gold idol on top of the old temple. I'd get it, but the stairs...
+
+   17   I don't sleep much. Middle of every night, there's a ship on fire off Mount
+        Cinder. Every night!
+
+   18   Mount Cinder has rubies in its crater. And lava. Mostly lava.
+
+   19   The Whispering Stones like to be listened to. Good for the wind, they say.
+
+   20   A trader pays best for what his village can't get. Ask around.
+

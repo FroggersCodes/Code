@@ -74,6 +74,7 @@ func set_up(captain: Captain, folk: Folk, weather: Weather, sounds: Sounds, hud:
 
 func listen_to(who: String) -> void:
 	tellers[who].asked.connect(_on_asked.bind(who))
+	tellers[who].person.voice = who
 
 
 # --- How far you are ------------------------------------------------------------------

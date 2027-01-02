@@ -9,6 +9,7 @@ const MARGIN := 70.0 # on either side of the words
 const LETTER := 0.021 # seconds
 const READ := 0.042 # and this much longer for each letter before it moves on by itself
 const PAUSE := 1.5
+const BREATH := 0.55 # after a line that somebody's recorded
 const SILENCE := 1.3 # for a line with nothing in it but something to do
 const BLACK := 0.9 # how long it takes to go dark
 const SKIP := 0.8 # seconds to hold the key
@@ -43,6 +44,9 @@ var _from := Transform3D.IDENTITY
 var _drift := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _vision: Vision
+var _recording: Recording # if somebody's recorded this line
+var _voice: AudioStreamPlayer
+var _spoken := 0.0 # seconds
 var _letters := 0.0
 var _waited := 0.0
 var _held := 0.0
@@ -163,6 +167,11 @@ func play(lines: Array[Tale.Line], cast: Dictionary[String, Person], names: Dict
 	camera.make_current()
 
 
+## True while you can hear somebody.
+func is_speaking() -> bool:
+	return is_on and _recording != null and _spoken < _recording.length
+
+
 ## Ends it at once, without anything coming of it. They'll say it all again if you ask them.
 func stop() -> void:
 	if not is_on:
@@ -262,6 +271,7 @@ func _face(person: Person, place: Vector3) -> void:
 
 func _go_on() -> void:
 	_at += 1
+	_hush()
 	if _at >= _lines.size():
 		_finish()
 		return
@@ -291,10 +301,33 @@ func _go_on() -> void:
 		_cast[who].gesture(does)
 	if line.does.is_empty():
 		_cast[who].gesture("")
+	_speak(_cast[who].voice, line.text)
 	if _vision:
 		_vision.next_line()
 	else:
 		_choose_shot(who, line)
+
+
+func _speak(who: String, text: String) -> void:
+	_recording = Voices.find(who, text)
+	_spoken = 0.0
+	if _recording:
+		_voice = AudioStreamPlayer.new()
+		_voice.stream = _recording.stream
+		_voice.volume_linear = _recording.gain
+		_voice.bus = Voices.BUS
+		add_child(_voice)
+		_voice.play(_recording.start)
+
+
+## It fades for a moment, because it clicks if you cut somebody off in the middle of a word.
+func _hush() -> void:
+	_recording = null
+	if _voice:
+		var tween := create_tween()
+		tween.tween_property(_voice, "volume_linear", 0.0, 0.08)
+		tween.tween_callback(_voice.queue_free)
+		_voice = null
 
 
 func _process(delta: float) -> void:
@@ -311,12 +344,20 @@ func _process(delta: float) -> void:
 	_lamp.light_energy = lerpf(0.22, 0.75, Weather.darkness)
 	_lamp.visible = _vision == null
 	var was_typing := _letters < line.text.length()
-	_letters += delta / LETTER
+	var before := _letters
+	_spoken += delta
+	if _recording: # the words come up as they say them
+		_letters = maxf(_letters, _recording.told(_spoken) * line.text.length())
+	else:
+		_letters += delta / LETTER
 	_words.visible_characters = mini(int(_letters), line.text.length())
 	for at: int in line.later:
-		if _letters >= at and _letters - delta / LETTER < at:
+		if _letters >= at and before < at:
 			_cast[who].gesture(line.later[at])
-	if _letters < line.text.length():
+	if is_speaking():
+		_cast[who].is_talking = true
+		_cast[who].mouth = _recording.mouth(_spoken)
+	elif _letters < line.text.length():
 		var letter := line.text[int(_letters)].to_lower()
 		_cast[who].is_talking = true
 		_cast[who].mouth = MOUTHS.get(letter, 0.3)
@@ -341,7 +382,7 @@ func _process(delta: float) -> void:
 		else:
 			_go_on()
 		return
-	var long := PAUSE + READ * line.text.length() if line.text != "" else SILENCE
+	var long := BREATH if _recording else PAUSE + READ * line.text.length() if line.text != "" else SILENCE
 	if _waited > long:
 		_go_on()
 
@@ -364,6 +405,7 @@ func _finish() -> void:
 	if _is_closing:
 		return
 	_is_closing = true
+	_hush()
 	_words.text = ""
 	_name.text = ""
 	_help.hide()

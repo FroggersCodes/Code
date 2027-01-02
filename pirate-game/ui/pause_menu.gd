@@ -25,7 +25,7 @@ func _ready() -> void:
 		respawn_pressed.emit())
 	var settings := ConfigFile.new()
 	settings.load(SETTINGS) # there isn't one the first time, and that's fine
-	var sliders: Dictionary[String, HSlider] = {"Master": %Sound, "Music": %Music}
+	var sliders: Dictionary[String, HSlider] = {"Master": %Sound, "Music": %Music, "Voices": %Voices}
 	for bus in sliders:
 		sliders[bus].value_changed.connect(func(value: float) -> void:
 			AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), (value / 100.0) ** 2.0)

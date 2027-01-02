@@ -54,6 +54,28 @@ Every word of the story is in `story/words.txt`. Open it in any text editor and 
 you like: what people say, the pages of the log, the quests. You can also choose what they do with
 their hands while they say it. The top of the file explains how.
 
+## Voices
+
+Anybody in the story can be played by a real actor. Lines that nobody's recorded just have words on the
+screen, so you can add them a few at a time.
+
+1. Open `voices/voice_desk.tscn` and press F6. It writes a script for every actor in `voices/scripts/`.
+   Every line in there has a number.
+2. Give everybody their script. It tells them who they are, what's going on, and how to record it.
+3. Put what they send you in their character's folder, like `voices/mags/mags_014.wav`. The name can be
+   anything with the right number in it. WAV, MP3 and OGG all work.
+4. Press F6 on the voice desk again. It counts what you've got, and it tells you if a file's too quiet,
+   too loud, empty, or if it belongs to a line that's changed.
+
+The game cuts off the silence, makes everybody equally loud, moves their mouths and brings up the words
+as they say them. You don't have to do any of that yourself.
+
+Finish the writing before you record it. If you change a line, its recording stops playing, because it
+gets a new number. Commas and capitals don't count. Some lines have a name in them that depends on the
+village you start in, and the script asks for all of those.
+
+What the villagers say when you walk past isn't in the scripts. Neither are the log and the quests.
+
 ## Your crew
 
 You start with a sloop and nobody on her. Until you've got a crew:
@@ -267,6 +289,7 @@ To use your own recording for a sound, save it over the WAV file with the same n
 - `forge/` has the materials, the recipes and the anvil
 - `story/words.txt` is the writing, and `quests/` has what has to happen before you get to read it.
   `opening.gd` is the first half hour, and `doorman.gd` is the visitor
+- `voices/` has the recordings, and the number of every line. `voice_desk.gd` writes the scripts
 - `ui/cutscene.gd` films people talking, and `story/` has the old tales that they act out
 - `dungeon/` has both dungeons. `plan/` draws a new map from a random number, `cave.gd` carves it out
   of the rock, `rooms/` has a file for each kind of room, and `traps/` has the traps

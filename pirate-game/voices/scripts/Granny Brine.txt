@@ -1,0 +1,205 @@
+GRANNY BRINE
+41 lines, about 4 minutes of talking
+
+The oldest person in Port Ember. Tells stories.
+Low, creaky and in no hurry at all. She loves having somebody to scare. In the
+riddle, every line is a picture, so leave room after each one. Outside the stories
+she's sharp, and quite funny.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it granny_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+Before you've got a crew.
+
+    1   (looks up) You're early, dear. It isn't time for that one yet. Find yourself
+        a crew first. It isn't a story for one.
+
+
+------------------------------------------------------------------------------------
+The big one. She tells you the riddle of the burning ship. Take your time over it.
+
+    2   (waves) Sit down, captain. You've got her coat on, haven't you? She sat just
+        there, and wrote down every word I said.
+
+    3   So you've heard of the Everburning. (shakes head) You've heard the short
+        one. The short one's for sailors.
+
+    4   My gran told me this, and her gran told her.
+
+    5   (leans in) There was a ship with a light in every window. The sea drowned
+        her, and the lights stayed lit.
+
+              [On the screen: the midnight sea]
+
+    6   When the day belongs to nobody, not the old one and not the new one,
+
+              [On the screen: the burning ship]
+
+    7   up she comes, burning, where the mountain smokes.
+
+    8   Send her down again and she'll leave you a key. It fits a door that hasn't
+        got a keyhole.
+
+              [On the screen: the iron door]
+
+    9   Behind it there's a smith who never sleeps. With his hammer, you could make
+        anything.
+
+   10   And behind him there's something he's been told to look after. He's never
+        asked what it is.
+
+              [Back to whoever's talking]
+
+              [The player: thinks]
+
+   11   (holds out hand) Your captain left this with me, when she'd finished
+        writing. "Somebody will come for it," she said.
+
+
+------------------------------------------------------------------------------------
+If you don't understand the riddle, you can ask her again. Twice.
+
+   12   (thinks) Which day does midnight belong to? Not the old one, and not the new
+        one.
+
+   13   (points) So that's when. Now, do you know a mountain that smokes?
+
+
+------------------------------------------------------------------------------------
+The second time you ask.
+
+   14   (sighs) Mount Cinder, dear. At midnight. A ship, on fire.
+
+   15   (spreads arms) I can't make it any plainer than that.
+
+   16   (holds up hand) And take plenty of cannonballs. She's built like a wall.
+
+
+------------------------------------------------------------------------------------
+You've sunk the burning ship, and got what it was guarding.
+
+   17   (surprised) That's it. That's the key! It's still warm.
+
+   18   (points) The door's halfway up Mount Cinder. There's a trail from the beach.
+
+   19   (whispers) Mind the smith. He won't want to share.
+
+
+------------------------------------------------------------------------------------
+You've beaten what was inside the mountain, and brought back its hammer.
+
+   20   (surprised) Is that... You've got his hammer. You've actually got it!
+
+   21   Any smith will lend you their anvil now. Bring them iron and brass, and
+        whatever you found inside the mountain.
+
+   22   (leans in) He wasn't on his own, dear. (holds up hand) My gran always held
+        up three fingers, and drew a face on every one.
+
+
+------------------------------------------------------------------------------------
+You're about to find a page of the log in your own pocket.
+
+   23   (points) You've got something sticking out of your pocket, dear. That's her
+        writing, isn't it?
+
+
+------------------------------------------------------------------------------------
+The same again, later on.
+
+   24   (holds out hand) Open your hand, dear. You've been holding on to that ever
+        since you washed up.
+
+
+------------------------------------------------------------------------------------
+She tells you to listen out for knocking.
+
+   25   (looks away) My gran had another story. She'd never tell me that one.
+
+   26   (knocks) She only ever did that. Three times, on the table. Then she looked
+        at the door.
+
+   27   (leans in) "If anybody ever knocks on a ship," she said, "a long way out,
+        when it's dark..."
+
+   28   (holds up hand) "...be polite."
+
+
+------------------------------------------------------------------------------------
+The doorman's just moved in on your ship.
+
+   29   (leans in) There's a skeleton on your ship, dear.
+
+   30   (nods) He's very well dressed.
+
+
+------------------------------------------------------------------------------------
+You're still looking for the pieces of his key.
+
+   31   (thinks) Three captains, each with a bit of that key in their hand. My gran
+        wouldn't say what happened to them.
+
+   32   (points) He'd know. Ask him about hinges. (shakes head) No, don't. He'll
+        cry.
+
+
+------------------------------------------------------------------------------------
+You've got all three pieces, but you haven't put them together.
+
+   33   (surprised) Three pieces! Don't let them touch the water.
+
+   34   (nods) Any anvil will do, as long as it's that hammer.
+
+
+------------------------------------------------------------------------------------
+You've made the key.
+
+   35   (leans in) It hums. Can you hear it?
+
+   36   (points) Crown Reef's out west. There's a hole in the middle where the water
+        goes black.
+
+   37   (shakes head) He's been on his own for a very long time. Be polite. Then
+        run.
+
+
+------------------------------------------------------------------------------------
+After all of that.
+
+   38   (looks away) My gran's story never had an ending. (leans in) I've started to
+        think that you're in it.
+
+
+------------------------------------------------------------------------------------
+After all of that, if you ask again.
+
+   39   (points) She still comes up, you know. Every midnight. I can see her from
+        here.
+
+
+------------------------------------------------------------------------------------
+Both totems are on your ship.
+
+   40   (nods) Two of them, dear. (holds up hand) My gran used to hold up her whole
+        hand.
+
+   41   I asked her once what happened after five. (closes hand) She closed her
+        hand, like this, and she blew out the candle.
+

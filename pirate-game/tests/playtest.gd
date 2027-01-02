@@ -5,7 +5,7 @@ extends SceneTree
 
 ## A number at the end is passed on to the test, so "village_2" visits the third village.
 const TESTS: Array[String] = ["spawning", "village_0", "village_1", "village_2", "village_3", "people_0", "people_1", "people_2", "people_3",
-		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "gunning", "patching", "crew", "sinking", "rescue", "weather", "wildlife", "words", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts", "opening_0", "opening_1", "opening_2", "opening_3", "doorman"]
+		"voyage", "trading", "gear", "forging", "supplies", "gathering", "treasure", "carrying", "boarding", "ladders", "guardians", "sights", "battle", "gunning", "patching", "crew", "sinking", "rescue", "weather", "wildlife", "words", "voices", "journal", "story", "quest", "totems", "sunken", "scroll", "dungeon", "court", "drifting", "beasts", "opening_0", "opening_1", "opening_2", "opening_3", "doorman"]
 
 const CREW: Array[String] = ["mags", "cobb", "tobias", "sal", "edda"] # most tests don't start with an empty ship
 
@@ -1650,6 +1650,109 @@ func words() -> void:
 				_check(rows <= 2, "this fits on the screen: %s" % line.text)
 				_check(line.sees in ["", "back", "black"] + Vision.ALL, "there's something to see for \"%s\"" % line.sees)
 				_check(not line.text.contains("("), "that's something people can do: %s" % line.text)
+
+
+## Half a second of nothing, somebody talking for a second, a breath, another second of talking, and nothing again.
+func _pretend_recording(loud: float) -> AudioStreamWAV:
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = 22050
+	var data := PackedByteArray()
+	data.resize(int(3.6 * 22050) * 2)
+	for i in int(3.6 * 22050):
+		var time := i / 22050.0
+		var is_talking := (time > 0.5 and time < 1.5) or (time > 2.1 and time < 3.1)
+		data.encode_s16(i * 2, int(sin(time * TAU * 180.0) * 32000.0 * loud) if is_talking else 0)
+	sound.data = data
+	return sound
+
+
+## Hearing people, if somebody's recorded them.
+func voices() -> void:
+	var desk: Control = load("res://voices/voice_desk.gd").new()
+	desk._prepare()
+	var lines := 0
+	for who: String in desk._actors:
+		for scene: Dictionary in desk._script_for(who):
+			for row: Variant in scene.rows:
+				for cue: Variant in row.cues:
+					lines += 1
+					if Voices.number(who, cue.text) != cue.number:
+						_check(false, "%s %d has a number. Run voices/voice_desk.tscn: %s" % [who, cue.number, cue.text])
+	_check(lines > 200 and desk._actors.size() == 11, "every line has a number (%d lines)" % lines)
+	desk.free()
+
+	# What they say depends on where you start, and there has to be a number for all of it.
+	var captain: Captain = main.captain
+	var opening_of: Opening = main.opening
+	for town: Village in main.villages():
+		captain.start = town.island.display_name
+		captain.lesson = "map"
+		opening_of._next_map = null
+		var names := opening_of.names()
+		names.holes = 2
+		for title: String in ["mags.hello", "mags.map", "mags.dig", "mags.again", "mags.join", "crew.legend"]:
+			for line in Tale.scene(title, names):
+				if line.text != "" and line.who != Cutscene.YOU:
+					var who: String = opening_of.second().id if line.who == "MATE" else "mags"
+					_check(Voices.number(who, line.text) > 0, "%s has a number for this in %s: %s" % [who, captain.start, line.text])
+		captain.crew.assign(["mags", opening_of.second().id])
+		main._refit()
+		await _wait(3)
+		main._play_aboard("crew.legend", names, Callable())
+		_check(main.cutscene._cast["MATE"].voice == opening_of.second().id and main.cutscene._cast["MAGS"].voice == "mags", "%s has their own voice" % opening_of.second().called)
+		main.cutscene.stop()
+	opening_of._next_map = null
+	captain.lesson = ""
+	captain.crew.clear()
+	main.spawn_menu.spawned.emit(main.villages()[0])
+	await _wait(3)
+	main._refit()
+	main.folk.send_guide_to(main.villages()[0])
+	await _wait(3)
+
+	# Two people with very different microphones.
+	for take: Array in [[1, 0.9], [2, 0.03]]:
+		ResourceSaver.save(_pretend_recording(take[1]), "user://voice_%d.res" % take[0])
+	var quiet := Recording.of(load("user://voice_2.res"))
+	var loud := Recording.of(load("user://voice_1.res"))
+	_check(absf(loud.start - 0.45) < 0.08 and absf(loud.length - 2.75) < 0.2, "the silence at the ends doesn't count (%.2f, %.2f)" % [loud.start, loud.length])
+	_check(absf(quiet.loudness * quiet.gain - loud.loudness * loud.gain) < 0.01, "everybody's as loud as each other (%.2f, %.2f)" % [quiet.gain, loud.gain])
+	_check(loud.mouth(0.5) > 0.4 and loud.mouth(1.35) == 0.0 and loud.mouth(2.0) > 0.4, "their mouth's shut while they breathe")
+	_check(absf(loud.told(1.35) - 0.5) < 0.08 and loud.told(9.0) == 1.0, "and the words wait for them")
+	Voices.files("mags").clear()
+	Voices.files("mags")[1] = "user://voice_1.res"
+	Voices.files("mags")[14] = "user://voice_2.res"
+	var mags: Storyteller = main.quests.tellers["mags"]
+	main.player.go_ashore(mags.to_global(Vector3(0.0, 0.1, -1.6)), 0.0)
+	await _wait(3)
+	main.quests.tell("mags", "hello", Callable(), {"holes": 2})
+	var scene: Cutscene = main.cutscene
+	await _wait(6)
+	_check(scene._at == 1 and scene.is_speaking() and scene._voice.playing and scene._voice.bus == "Voices", "you can hear her")
+	_check(main.sounds.is_hushed, "and the sea's a bit quieter")
+	var lasted := 0
+	var open := 0.0
+	while scene._at == 1 and lasted < 300:
+		await process_frame
+		lasted += 1
+		open = maxf(open, mags.person.mouth)
+	_check(lasted > 80 and lasted < 110, "the line lasts as long as the recording (%d frames)" % lasted)
+	_check(open > 0.4, "her mouth moves")
+	_check(scene._at == 2 and not scene.is_speaking() and scene._voice == null and scene.is_on, "a line that nobody's recorded still works")
+	scene.stop()
+	_check(not main.cutscene.is_speaking() and mags.person.mouth < 0.0, "then she's quiet")
+	mags.say(Tale.line("mags.shout.patched"), 1.0)
+	await _wait(25)
+	_check(mags._voice and mags._voice.playing and mags.person.mouth > 0.2 and mags.is_talking(), "you can hear her shout")
+	await _wait(100)
+	_check(mags._recording == null and mags.person.mouth < 0.0, "and then she stops")
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Voices"), 0.0)
+	_check(Voices.find("mags", Tale.as_line(Tale.lines("mags.hello")[1]).text) == null, "with the voices turned off you've got time to read")
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Voices"), 0.64)
+	Voices.forget()
+	for take: int in [1, 2]:
+		DirAccess.remove_absolute("user://voice_%d.res" % take)
 
 
 ## Everything Mags teaches you, from waking up to the story of the Everburning.

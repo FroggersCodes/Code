@@ -12,6 +12,9 @@ var called := "" # their name, if you know it
 
 var _bubble := Label3D.new()
 var _bubble_left := 0.0
+var _recording: Recording
+var _voice: AudioStreamPlayer3D
+var _spoken := 0.0 # seconds
 
 
 func _init(kind := Person.Kind.VILLAGER, look := 1, pose := Person.Pose.STAND) -> void:
@@ -42,6 +45,26 @@ func say(text: String, seconds := 5.0) -> void:
 	_bubble.text = text
 	_bubble.show()
 	_bubble_left = seconds
+	_hush()
+	_recording = Voices.find(person.voice, text)
+	if _recording:
+		_bubble_left = maxf(seconds, _recording.length + 1.0)
+		_spoken = 0.0
+		_voice = AudioStreamPlayer3D.new()
+		_voice.stream = _recording.stream
+		_voice.volume_linear = _recording.gain
+		_voice.unit_size = 14.0
+		_voice.bus = Voices.BUS
+		_voice.position.y = 1.6
+		add_child(_voice)
+		_voice.play(_recording.start)
+
+
+func _hush() -> void:
+	if _recording:
+		_recording = null
+		_voice.queue_free()
+		person.mouth = -1.0
 
 
 func is_talking() -> bool:
@@ -55,6 +78,12 @@ func update(player: Player, delta: float) -> void:
 	_bubble.outline_modulate.a = 0.9 * _bubble.modulate.a
 	_bubble.visible = _bubble_left > 0.0
 	person.is_talking = _bubble_left > 1.0
+	if _recording:
+		_spoken += delta
+		person.mouth = _recording.mouth(_spoken)
+		person.is_talking = true
+		if _spoken > _recording.length or person.is_acting:
+			_hush()
 	person.is_watching = global_position.distance_to(player.global_position) < NOTICE
 	person.watching = player.camera.global_position
 

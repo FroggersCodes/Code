@@ -1,0 +1,83 @@
+TAM PELL
+13 lines, about 1 minute of talking
+
+Used to be Captain Bell's bosun, until he lost a leg. Sixty or so.
+Gruff and quick, with a soft spot for his old captain that he can't hide. He's been
+waiting to tell somebody all this.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it pell_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+Before you've got a crew.
+
+    1   (shakes head) Can't stop, these nets won't mend themselves. Come back when
+        you've got a crew, and I might have a story for you.
+
+
+------------------------------------------------------------------------------------
+The first proper talk. He sends you to dig up a box.
+
+    2   (shakes head) Can't stop, these nets won't mend themsel... (surprised) Hang
+        on. That coat.
+
+    3   (leans in) That's a Kittiwake coat. You're the new deckhand. The one who
+        couldn't tie a knot!
+
+    4   I was her bosun, eleven years. (looks down) Then the sea took my leg, and Jo
+        Bell left me on this beach. "For my own good."
+
+    5   (holds up hand) See the five holes in your railing? I cut those, and five
+        just like them in the Kittiwake. She'd never say what for.
+
+    6   (whispers) She buried a box on Broken Keel before she sailed. Made me swear
+        I'd never dig it up.
+
+    7   (holds out hand) I never swore you wouldn't. Here. She drew the map herself.
+
+              [The player: nods]
+
+    8   (points) Take a shovel, and a sword. She never buried anything without
+        asking somebody to sit on it.
+
+
+------------------------------------------------------------------------------------
+You haven't dug it up yet.
+
+    9   (points) Broken Keel's north of here. It's the one with half a ship on the
+        beach.
+
+   10   (shrugs) X marks the spot. It's not complicated, deckhand.
+
+
+------------------------------------------------------------------------------------
+You've dug it up, and there were boots in it for him.
+
+   11   (surprised) Her good boots? She left me her good boots? (looks down) ...I've
+        only got the one foot, Jo.
+
+
+------------------------------------------------------------------------------------
+Everybody has something to say when both totems are on your ship.
+
+   12   (surprised) Two of them! It took Jo the best part of a year to get that far.
+
+   13   (nods) They fit, then. I measured those holes twice. (shivers) ...Do they
+        have to look like that?
+

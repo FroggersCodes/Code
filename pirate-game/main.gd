@@ -527,6 +527,7 @@ func _process(delta: float) -> void:
 		_circle_ship(delta)
 	var hunter := skeletons.hunter(player.ship)
 	var hunted := state == State.PLAYING and player.is_aboard() and hunter != null and hunter.distance_to(player.ship.position) < 300.0
+	sounds.is_hushed = cutscene.is_speaking()
 	if dungeon.is_on:
 		sounds.update_below(dungeon.busy != null, dungeon.is_sea(), delta)
 	else:

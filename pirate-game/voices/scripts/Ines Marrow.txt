@@ -1,0 +1,100 @@
+INES MARROW
+16 lines, about 2 minutes of talking
+
+Counts the fishing boats out, and counts them back in. Two of her boys are missing.
+Tired, exact, and holding it together. She says numbers as if they mattered more
+than anything else. She never asks for help, she just tells you what to do.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it ines_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+Before you've got a crew.
+
+    1   (holds up hand) Seven, eight... Don't talk to me. I'm counting. Come back
+        when you've got a crew to count.
+
+
+------------------------------------------------------------------------------------
+The first proper talk. She sends you after a skeleton ship.
+
+    2   I count the boats out, and I count them back in. That's the whole job.
+        (sighs) I used to like it.
+
+    3   (leans in) You're off the Kittiwake. I counted her out, ten months ago. Flat
+        calm. Six minutes past seven in the evening.
+
+    4   (looks down) I looked down to write it in my book. (looks up) When I looked
+        up, there wasn't any ship.
+
+    5   I've still got the line open, waiting to count her in.
+
+              [The player: looks away]
+
+    6   (hand on heart) Jo left a strongbox with me. "Give it to whoever comes
+        asking," she said, "as long as they look like they can swim."
+
+    7   (points) But the Grinning Widow's got it. Skeleton sloop, comes by every
+        month. She took the box, and she took a boat with two of my boys in it.
+
+    8   (crosses arms) Sink her, and bring me that box. Don't try to open it. I've
+        got the only key.
+
+
+------------------------------------------------------------------------------------
+You haven't sunk it yet.
+
+    9   (points) She likes the water between here and Mount Cinder. You'll know her.
+        She's the one that's smiling.
+
+
+------------------------------------------------------------------------------------
+You've got the box, but it's still on your ship.
+
+   10   (surprised) You've got it? Then bring it here! I can't open it from a
+        hundred metres away.
+
+
+------------------------------------------------------------------------------------
+You've brought her the box.
+
+   11   (hand on heart) That's it. That's Jo's box. Hold it still...
+
+   12   (looks down) One page. (shakes head) All that trouble, for one page.
+
+   13   (holds out hand) Take this, too. We'd been saving up, in case somebody ever
+        sank that ship.
+
+
+------------------------------------------------------------------------------------
+Any time after that.
+
+   14   Nine boats out this morning. Nine boats back. (nods) I might get to like
+        this job again.
+
+
+------------------------------------------------------------------------------------
+Both totems are on your ship.
+
+   15   (points) I can see them from my window, you know. Four little lights on your
+        railing... No. Six. (scratches head) Twelve?
+
+   16   (frowns) I've counted them three times and I get a different number. Stay
+        where I can see you, will you?
+

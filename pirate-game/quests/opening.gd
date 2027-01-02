@@ -140,11 +140,15 @@ func _map() -> Scroll:
 	if not _next_map:
 		_next_map = Scroll.new()
 		_next_map.level = 1
-		var from := village().island.position if village() else _ship.position
-		var near: Array[Island] = _world.islands.filter(func(island: Island) -> bool: return not island.harbor and island.display_name not in DANGEROUS)
-		near.sort_custom(func(a: Island, b: Island) -> bool: return World.flat_distance(a.position, from) < World.flat_distance(b.position, from))
-		_world.hide_treasure(_next_map, near[0])
+		_world.hide_treasure(_next_map, first_island(_world.islands, village().island.position if village() else _ship.position))
 	return _next_map
+
+
+## Where your first treasure is: the closest island where nothing too bad lives.
+static func first_island(islands: Array[Island], from: Vector3) -> Island:
+	var near: Array[Island] = islands.filter(func(island: Island) -> bool: return not island.harbor and island.display_name not in DANGEROUS)
+	near.sort_custom(func(a: Island, b: Island) -> bool: return World.flat_distance(a.position, from) < World.flat_distance(b.position, from))
+	return near[0]
 
 
 func _give_map() -> void:

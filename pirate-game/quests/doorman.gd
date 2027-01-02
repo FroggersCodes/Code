@@ -125,6 +125,7 @@ func at_the_ladder() -> Vector3:
 func answer() -> void:
 	var who := Shipmate.of(Shipmate.DOORMAN)
 	var guest := Person.make(who.kind, who.look)
+	guest.voice = who.id
 	guest.rank = CoralBones.DOORMAN
 	guest.position = at_the_ladder()
 	guest.position.y = _ship.model.floor_at(guest.position)

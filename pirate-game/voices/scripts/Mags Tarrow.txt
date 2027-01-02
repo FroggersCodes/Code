@@ -1,0 +1,420 @@
+MAGS TARROW
+67 lines, about 6 minutes of talking
+
+Used to fish. Fifty or so. She pulled you out of the sea, and now she's teaching you
+how to sail.
+Dry, warm and never in a hurry. She says ridiculous things as if they were perfectly
+normal, so don't play the jokes as jokes. She's very fond of you, and she'd rather
+fall in than say so.
+
+
+HOW TO RECORD
+
+- Pick the quietest, softest room you've got. Beds, curtains and a cupboard full of clothes are all good.
+  Kitchens and bathrooms echo.
+- Keep the microphone about a hand away from your mouth, a bit to one side so that it doesn't catch
+  your breath, and keep it there for every line.
+- Do a few takes of each line, and keep the one you like best.
+- Each line is its own file. Call it mags_001.wav for number 1, and so on. Anything with the right number
+  in its name works.
+- WAV is best. MP3 and OGG are fine too.
+- Don't add any music, echo or other effects. You don't have to cut off the silence or make everything
+  the same volume, because the game does that.
+- Say the words as they're written. If something's hard to say, ask if it can be changed.
+- (whispers) and things like that are what your character's doing. Don't read them out. You don't have
+  to do all of it, but it should sound as if you are.
+- Lines without a number are somebody else's. They're only there so that you know what's going on.
+- "You" is the player, and so is "captain".
+
+------------------------------------------------------------------------------------
+The very first thing in the game.
+
+              [On the screen: the rowing boat]
+
+    1   Three weeks ago my net caught on something heavy. I thought it was a tuna. I
+        was so happy.
+
+    2   It was you. In a rowing boat, without any oars, singing in your sleep.
+
+              [Back to whoever's talking]
+
+    3   (waves) And now look at you! Standing up!
+
+    4   (leans in) Do you remember any of it yet?
+
+              [The player: shakes head]
+
+    5   (shrugs) Well. I can't remember last Tuesday.
+
+    6   (points) See that sloop? She belonged to your captain. Jo Bell paid for this
+        berth a year ahead, and then nobody ever saw her again.
+
+    7   They were going to chop her up for firewood. I said she was yours. (laughs)
+        You're welcome.
+
+    8   (hands on hips) She's got 2 holes in her, and she hasn't got a crew. So
+        you'll have to do everything yourself. I'll tell you how.
+
+    9   (holds out hand) And this was buttoned up inside your coat. It's your
+        captain's log. I only read the first bit. And the last bit.
+
+
+------------------------------------------------------------------------------------
+You're asking her again what you have to do about the holes.
+
+   10   (points) The holes are on the deck. You can't miss them. You'll be standing
+        in one.
+
+   11   Planks are on board. Get next to a hole, hold E, and hit your thumb as
+        little as you can.
+
+
+------------------------------------------------------------------------------------
+You're asking her again what you have to do about the barrel.
+
+   12   (points) See that barrel out there, with the flag? I don't like it.
+
+   13   Get behind a cannon, point it a bit higher than you think, and get rid of it
+        for me.
+
+
+------------------------------------------------------------------------------------
+What she shouts from the pier.
+
+   14   That'll float! Now the cannon. See that barrel? I've never liked it.
+
+
+------------------------------------------------------------------------------------
+She shouts this one from the pier too. You've just hit the barrel.
+
+   15   Ha! Come here, I've got something for you.
+
+
+------------------------------------------------------------------------------------
+The barrel's gone, and you've come back to her. She gives you your first treasure
+map.
+
+   16   (laughs) You've murdered a barrel. We'll all sleep better.
+
+   17   So you can patch her up, and you can shoot. (sighs) Now you need money.
+        Everything with sails costs money.
+
+   18   (looks away) ...Nobody's listening, are they?
+
+   19   (holds out hand) I caught this last spring. It was inside a fish. It's a
+        treasure map, and it's a real one.
+
+        [One of these, depending on the game. Please record all 3.]
+   20   (points) It's for Whispering Stones. Follow your compass, find the X, and
+        dig.
+
+   21   (points) It's for Crab Cay. Follow your compass, find the X, and dig.
+
+   22   (points) It's for Broken Keel. Follow your compass, find the X, and dig.
+
+   23   (leans in) Now listen. When you start digging, somebody's going to climb out
+        and ask you to stop. They'll be very thin.
+
+   24   (crosses arms) They're slow. Wait for them to swing, and then hit them.
+        Don't feel bad. They're dead already.
+
+   25   Get the chest back to your ship, put it on the shelves, and sell it to a
+        trader.
+
+   26   The skeleton ships won't bother you. One person, in that? (shrugs) You're
+        not worth the cannonball.
+
+              [The player: nods]
+
+   27   (hands on hips) And no, I'm not coming. Not until that boat's made somebody
+        some money.
+
+
+------------------------------------------------------------------------------------
+You're asking her again where you have to go.
+
+        [One of these, depending on the game. Please record all 3.]
+   28   (points) Whispering Stones. Find the X, dig, and bring back whatever's in
+        the hole.
+
+   29   (points) Crab Cay. Find the X, dig, and bring back whatever's in the hole.
+
+   30   (points) Broken Keel. Find the X, dig, and bring back whatever's in the
+        hole.
+
+   31   If you get lost, press M. If you get bitten, that's the sword's job.
+
+
+------------------------------------------------------------------------------------
+You're back with a chest, and you haven't sold it yet.
+
+   32   (surprised) Is that a chest on your shelves? Don't show it to me! Sell it to
+        the trader!
+
+
+------------------------------------------------------------------------------------
+If you've lost the map, and you can't pay for another one.
+
+   33   (sighs) You lost it. Of course you did.
+
+        [One of these, depending on the game. Please record all 3.]
+   34   (holds out hand) It was a very big fish. There was another one inside. This
+        one's for Whispering Stones.
+
+   35   (holds out hand) It was a very big fish. There was another one inside. This
+        one's for Crab Cay.
+
+   36   (holds out hand) It was a very big fish. There was another one inside. This
+        one's for Broken Keel.
+
+
+------------------------------------------------------------------------------------
+You've sold your first treasure.
+
+   37   (surprised) You came back. You came back with money.
+
+   38   (leans in) How much? ...Say that again, slowly.
+
+   39   (looks away) I've been pulling up fish for twenty-six years, and you did
+        that in an afternoon with a shovel.
+
+   40   (salutes) Right. I'm coming with you. Give me one of those cannons. I've
+        always wanted one.
+
+              [The player: nods]
+
+        [One of these, depending on the game. Please record all 4.]
+   41   (thinks) We could do with one more, though. Dunstan Cobb lives here, and
+        wants to get off this island more than anybody I know.
+
+   42   (thinks) We could do with one more, though. Sal Whitlock lives here, and
+        wants to get off this island more than anybody I know.
+
+   43   (thinks) We could do with one more, though. Tobias Rusk lives here, and
+        wants to get off this island more than anybody I know.
+
+   44   (thinks) We could do with one more, though. Edda lives here, and wants to
+        get off this island more than anybody I know.
+
+   45   Go and ask. I'll put my things on board.
+
+              [It goes dark]
+
+
+------------------------------------------------------------------------------------
+What happens on deck, once there are three of you. MATE is whoever you found in the
+village.
+
+   46   (spreads arms) Well, that's us, then. Three of us.
+
+              Whoever's second: (points down) There's only two bunks down there.
+
+   47   (shrugs) Somebody can sleep in the daytime. But that's it. She's full.
+
+              Whoever's second: (holds up hand) If you want a proper crew, captain,
+              you want a brig. Four bunks, and more cannons to go with them. Any
+              shipwright'll build you one for 500 gold.
+
+   48   And there's somebody in every village who'd jump at it.
+
+   49   (looks away) ...You'd need a brig for her, as well.
+
+              Whoever's second: (frowns) Don't. Not on the water, Mags.
+
+   50   (whispers) The Everburning.
+
+              [The player: thinks]
+
+              [On the screen: the midnight sea]
+
+   51   My mother saw her, once. She was out by Mount Cinder, at midnight, with the
+        lamps out. She said the sea went orange from underneath.
+
+              [On the screen: the burning ship]
+
+   52   And up she came. A whole ship, on fire from end to end, and she'd been under
+        the water all day long.
+
+              Whoever's second: They say she caught light on the day she was built,
+              and nobody's ever been able to put her out. Not even the sea.
+
+   53   She goes round and round that mountain till it gets light. As if she was
+        guarding something.
+
+              [On the screen: the iron door]
+
+              Whoever's second: There's a door up there. Iron. Halfway up the
+              mountain. I know somebody who knocked on it.
+
+   54   And?
+
+              Whoever's second: Something knocked back.
+
+              [Back to whoever's talking]
+
+   55   (crosses arms) Whoever sinks her gets whatever's behind that door. That's
+        how my mother told it.
+
+              Whoever's second: (shakes head) Nobody sinks her. Nobody even knows
+              what she wants.
+
+   56   (points) There's an old woman in Port Ember who does. Granny Brine. It's her
+        family's story. She tells it properly, with the riddle and everything.
+
+              Whoever's second: (sighs) And now I'm not going to sleep. Thank you,
+              Mags.
+
+
+------------------------------------------------------------------------------------
+You've looked over the side.
+
+              Ambrose Tull: (bows) Good evening. I did knock.
+
+              [The player: surprised]
+
+   57   (points) Captain. Captain, that's a skeleton.
+
+              Ambrose Tull: (hand on heart) Ambrose Tull. Doorman to His Majesty the
+              Drowned King. Four hundred years next Thursday. May I come aboard?
+
+   58   (whispers) It's asking. They never ask.
+
+              Ambrose Tull: (looks down) I would wipe my feet. I'm afraid I'm wet
+              all the way through.
+
+              [The player: nods]
+
+              Ambrose Tull: (bows) Most kind. I heard you using that hammer, and
+              I've waited a long time for somebody who can mend things.
+
+              Ambrose Tull: (looks away) You see, I've been locked out. It's a
+              little embarrassing. For a doorman.
+
+              Ambrose Tull: (holds up hand) If I could borrow a lantern, and that
+              spare sail, I'll show you.
+
+              [On the screen: the king and the sea]
+
+              Ambrose Tull: There was a king who loved the sea. He took her flowers
+              every morning, off the end of the pier.
+
+              Ambrose Tull: She gave him pearls. She once gave him a whale. We
+              didn't know where to put it.
+
+              [On the screen: the wedding]
+
+              Ambrose Tull: So they got married. She came all the way up the palace
+              steps, and she asked him to come home with her.
+
+              Ambrose Tull: He never could say no to her. So down he went, and the
+              whole city went with him.
+
+              [On the screen: the locked door]
+
+              Ambrose Tull: Then somebody gave him a thing to look after. He
+              wouldn't tell me what, or who, and he stopped sleeping.
+
+              Ambrose Tull: One night he locked the door from the inside, and he
+              broke the key in three, so that nobody could ever come in.
+
+              [On the screen: the doorman]
+
+              Ambrose Tull: He counted everybody first. He was always very careful.
+              But I'd just popped out to get the cat.
+
+              Ambrose Tull: So I knocked. I've been knocking ever since.
+
+              [On the screen: the three captains]
+
+              Ambrose Tull: Three captains found a piece of that key. Not one of
+              them would let go of it. Not even to swim.
+
+              [Back to whoever's talking]
+
+              Ambrose Tull: (shivers) I can feel them in my teeth. The closer they
+              are, the worse it gets.
+
+              Ambrose Tull: (points) If I stood next to you at the wheel, and
+              pointed, would you be kind enough to go that way?
+
+   59   (shrugs) He's got better manners than you, captain.
+
+              [The player: holds out hand]
+
+              Ambrose Tull: (surprised) Oh. (bows) Nobody's shaken that one in a
+              while. Mind the thumb.
+
+
+------------------------------------------------------------------------------------
+Back on your ship with the first piece.
+
+              Ambrose Tull: (hand on heart) That was Captain Hask. He was the first
+              one to find us. He tried to sell it back to the king, through the
+              letterbox.
+
+   60   (surprised) The door's got a letterbox?
+
+              Ambrose Tull: (looks away) Not any more.
+
+              Ambrose Tull: (shivers) Oh dear. There goes the next one. It's all
+              down my left side.
+
+
+------------------------------------------------------------------------------------
+Back on your ship with the second piece.
+
+              Ambrose Tull: (nods) Captain Oriel. She was a locksmith. She made the
+              other two pieces herself, out of brass.
+
+   61   Did they fit?
+
+              Ambrose Tull: (sighs) Very nearly.
+
+              Ambrose Tull: (holds up hand) You don't want to very nearly fit a door
+              like that. It noticed.
+
+
+------------------------------------------------------------------------------------
+The first time you come back from the palace.
+
+              Ambrose Tull: (surprised) You came back! People don't, as a rule. Did
+              he... was there a message?
+
+              [The player: looks down]
+
+              Ambrose Tull: (nods) No. No, of course not. He'll have been busy.
+
+              Ambrose Tull: (looks away) I did think there might be a note.
+
+   62   (sighs) Oh, for... (holds out hand) You can stay with us, you know. If you
+        want.
+
+              Ambrose Tull: (looks down) That's very kind. But what would I do? You
+              haven't got a door.
+
+   63   (points) We've got a gangplank.
+
+              Ambrose Tull: (surprised) ...You have got a gangplank.
+
+              Ambrose Tull: (hand on heart) I don't sleep, as it happens. I could do
+              the nights. I'm told I've got a steady hand with a cannon, as long as
+              it stays on.
+
+              [The player: salutes]
+
+              Ambrose Tull: (bows) Then, captain, I accept.
+
+
+------------------------------------------------------------------------------------
+Small talk on deck. These don't belong together.
+
+   64   (points) That's good water for mackerel, over there. I'm not saying we
+        should stop. I'm only saying that it's good water.
+
+   65   (laughs) I told the herring I'd be back in a week. They didn't look worried.
+
+   66   (crosses arms) You still hum in your sleep, you know. It's always the same
+        tune. I don't know that one, and I know all of them.
+
+   67   (nods) She's a good ship. She leans a bit. (shrugs) So do I.
+

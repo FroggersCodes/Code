@@ -75,6 +75,17 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 80.0
 
+[node name="VoicesName" type="Label" parent="Panel/Rows/Settings"]
+layout_mode = 2
+text = "Voices"
+
+[node name="Voices" type="HSlider" parent="Panel/Rows/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 80.0
+
 [node name="GraphicsName" type="Label" parent="Panel/Rows/Settings"]
 layout_mode = 2
 text = "Graphics"
